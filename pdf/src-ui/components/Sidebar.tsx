@@ -1,55 +1,59 @@
-import { useEffect, useRef, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import type { OutlineNode } from '../types'
 
-const THUMB_DPI = 40
+interface NodeProps {
+  node: OutlineNode
+  depth: number
+  activePage: number
+  onJump: (pageIndex: number) => void
+}
 
-// 썸네일은 사이드바에 스크롤해서 보일 때만 렌더링 요청한다 (수천 페이지짜리 문서에서
-// 전체 페이지를 한꺼번에 렌더링하면 IPC가 폭주해 창이 "응답 없음" 상태가 된다).
-function Thumbnail({ pageIndex, active, onClick }: { pageIndex: number; active: boolean; onClick: () => void }) {
-  const [src, set_src] = useState<string | null>(null)
-  const [visible, set_visible] = useState(false)
-  const el_ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const el = el_ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      (entries) => { if (entries[0]?.isIntersecting) set_visible(true) },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!visible || src) return
-    let cancelled = false
-    invoke<string>('render_page', { pageIndex, dpi: THUMB_DPI })
-      .then((b64) => { if (!cancelled) set_src(`data:image/png;base64,${b64}`) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [visible, pageIndex, src])
+function Node({ node, depth, activePage, onJump }: NodeProps) {
+  const [open, set_open] = useState(depth < 1)
+  const has_children = node.children.length > 0
+  const is_active = node.pageIndex !== null && node.pageIndex === activePage
 
   return (
-    <div ref={el_ref} className={`pdf-thumb ${active ? 'pdf-thumb-active' : ''}`} onClick={onClick}>
-      {src ? <img src={src} alt="" /> : <div className="pdf-thumb-placeholder" />}
-      <span className="pdf-thumb-num">{pageIndex + 1}</span>
+    <div>
+      <div
+        className={`pdf-outline-row ${is_active ? 'pdf-outline-row-active' : ''}`}
+        style={{ paddingLeft: 6 + depth * 14 }}
+        onClick={() => {
+          if (has_children) set_open((o) => !o)
+          if (node.pageIndex !== null) onJump(node.pageIndex)
+        }}
+      >
+        <span className="pdf-outline-chevron">
+          {has_children ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : null}
+        </span>
+        <span className="pdf-outline-title">{node.title}</span>
+      </div>
+      {has_children && open && node.children.map((child, i) => (
+        <Node key={i} node={child} depth={depth + 1} activePage={activePage} onJump={onJump} />
+      ))}
     </div>
   )
 }
 
 interface SidebarProps {
-  pageCount: number
-  activeIndex: number
-  onSelect: (index: number) => void
+  outline: OutlineNode[] | null
+  activePage: number
+  onJump: (pageIndex: number) => void
 }
 
-export function Sidebar({ pageCount, activeIndex, onSelect }: SidebarProps) {
+// "페이지" 패널: 썸네일 미리보기 대신 PDF의 목차(북마크)를 트리 구조로 보여준다.
+export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
   return (
-    <div className="pdf-sidebar">
-      {Array.from({ length: pageCount }, (_, i) => (
-        <Thumbnail key={i} pageIndex={i} active={i === activeIndex} onClick={() => onSelect(i)} />
-      ))}
+    <div className="pdf-panel">
+      <div className="pdf-panel-header">탐색기</div>
+      <div className="pdf-outline">
+        {!outline && <div className="pdf-searchpanel-hint">열린 문서가 없습니다</div>}
+        {outline && outline.length === 0 && <div className="pdf-searchpanel-hint">목차 정보가 없습니다</div>}
+        {outline?.map((node, i) => (
+          <Node key={i} node={node} depth={0} activePage={activePage} onJump={onJump} />
+        ))}
+      </div>
     </div>
   )
 }

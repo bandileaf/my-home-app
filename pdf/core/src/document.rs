@@ -55,6 +55,40 @@ pub struct SearchMatch {
     pub snippet: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct OutlineNode {
+    pub title: String,
+    #[serde(rename = "pageIndex")]
+    pub page_index: Option<usize>,
+    pub children: Vec<OutlineNode>,
+}
+
+fn build_outline_node(bookmark: &PdfBookmark) -> OutlineNode {
+    let title = bookmark.title().unwrap_or_default();
+    let page_index = bookmark
+        .destination()
+        .and_then(|d| d.page_index().ok())
+        .map(|i| i as usize);
+    let children = match bookmark.first_child() {
+        Some(child) => collect_outline_siblings(child),
+        None => Vec::new(),
+    };
+    OutlineNode { title, page_index, children }
+}
+
+// first_child()/next_sibling()는 소유권을 넘겨주므로 참조로 돌지 않고
+// Option<PdfBookmark>를 그대로 받아 체인을 따라간다.
+fn collect_outline_siblings(first: PdfBookmark) -> Vec<OutlineNode> {
+    let mut nodes = Vec::new();
+    let mut current = Some(first);
+    while let Some(bookmark) = current {
+        let next = bookmark.next_sibling();
+        nodes.push(build_outline_node(&bookmark));
+        current = next;
+    }
+    nodes
+}
+
 pub struct Document {
     inner: PdfDocument<'static>,
 }
@@ -126,6 +160,13 @@ impl Document {
         let page = self.page_at(page_index)?;
         let text = page.text().map_err(|e| CoreError::Render(e.to_string()))?;
         Ok(text.all())
+    }
+
+    pub fn outline(&self) -> Vec<OutlineNode> {
+        match self.inner.bookmarks().root() {
+            Some(root) => collect_outline_siblings(root),
+            None => Vec::new(),
+        }
     }
 
     pub fn search_text(&self, query: &str) -> Vec<SearchMatch> {

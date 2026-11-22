@@ -6,31 +6,30 @@ interface ActivityBarProps {
   active: SidePanelKind
   onChange: (v: SidePanelKind) => void
   onOpen: () => void
-  disabled: boolean
 }
 
-export function ActivityBar({ active, onChange, onOpen, disabled }: ActivityBarProps) {
+// VS Code의 Activity Bar처럼 열린 문서 유무와 상관없이 항상 클릭 가능하게 둔다
+// (패널 쪽에서 빈 상태를 보여주는 방식 — 아이콘을 비활성화하지 않음).
+export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
   return (
     <div className="pdf-activitybar">
       <button className="pdf-activity-btn" onClick={onOpen} title="파일 열기">
-        <FolderOpen size={22} />
+        <FolderOpen size={20} />
       </button>
       <div className="pdf-activity-sep" />
       <button
         className={`pdf-activity-btn ${active === 'pages' ? 'pdf-activity-active' : ''}`}
         onClick={() => onChange('pages')}
-        disabled={disabled}
-        title="페이지"
+        title="탐색기"
       >
-        <Layers size={22} />
+        <Layers size={20} />
       </button>
       <button
         className={`pdf-activity-btn ${active === 'search' ? 'pdf-activity-active' : ''}`}
         onClick={() => onChange('search')}
-        disabled={disabled}
         title="검색"
       >
-        <Search size={22} />
+        <Search size={20} />
       </button>
     </div>
   )

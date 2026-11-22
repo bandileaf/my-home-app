@@ -1,7 +1,7 @@
 mod system;
 
 use base64::Engine;
-use family_pdf_core::{Document, Metadata, SearchMatch};
+use family_pdf_core::{Document, Metadata, OutlineNode, SearchMatch};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{Manager, State};
@@ -81,6 +81,28 @@ async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<Strin
 }
 
 #[tauri::command]
+async fn get_outline(state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+    let started = Instant::now();
+
+    let result: Result<Vec<OutlineNode>, String> = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.doc.lock().unwrap();
+        let doc = guard.as_ref().ok_or("열려 있는 문서가 없습니다")?;
+        Ok(doc.outline())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let elapsed_ms = started.elapsed().as_millis();
+    match &result {
+        Ok(nodes) => log_state.log(&format!("get_outline: 성공 top_level={} elapsed_ms={}", nodes.len(), elapsed_ms)),
+        Err(e) => log_state.log(&format!("get_outline: 실패 err={} elapsed_ms={}", e, elapsed_ms)),
+    }
+    result
+}
+
+#[tauri::command]
 async fn search_pdf(query: String, state: AS<'_>) -> Result<Vec<SearchMatch>, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
@@ -129,7 +151,7 @@ pub fn run() {
             }
         }))
         .manage(Arc::new(AppState { doc: Mutex::new(None), log_path: log_path.clone() }))
-        .invoke_handler(tauri::generate_handler![open_pdf, render_page, search_pdf])
+        .invoke_handler(tauri::generate_handler![open_pdf, render_page, get_outline, search_pdf])
         .setup(|app| {
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")

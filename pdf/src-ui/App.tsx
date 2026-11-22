@@ -10,7 +10,7 @@ import { StatusBar } from './components/StatusBar'
 import { Viewer } from './components/Viewer'
 import { HomeScreen } from './components/HomeScreen'
 import { load_recent, push_recent } from './recent'
-import type { Metadata, RecentFile, SearchMatch } from './types'
+import type { Metadata, OutlineNode, RecentFile, SearchMatch } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
@@ -26,6 +26,7 @@ export function App() {
   const [error, set_error] = useState<string | null>(null)
   const [panel, set_panel] = useState<SidePanelKind>('pages')
   const [search_results, set_search_results] = useState<SearchMatch[] | null>(null)
+  const [outline, set_outline] = useState<OutlineNode[] | null>(null)
 
   useEffect(() => { set_recent(load_recent()) }, [])
 
@@ -52,6 +53,7 @@ export function App() {
       set_meta(m)
       set_page_index(0)
       set_recent(push_recent(target_path))
+      invoke<OutlineNode[]>('get_outline').then(set_outline).catch(() => set_outline([]))
       await load_page(0, dpi)
     } catch (e) {
       set_error(String(e))
@@ -69,6 +71,7 @@ export function App() {
     set_image(null)
     set_page_index(0)
     set_search_results(null)
+    set_outline(null)
     set_error(null)
   }
 
@@ -99,39 +102,37 @@ export function App() {
   return (
     <div className="pdf-app">
       <div className="pdf-main-row">
-        <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} disabled={!meta} />
+        <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} />
 
-        {meta && (
-          <div className="pdf-sidepanel">
-            {panel === 'pages' ? (
-              <Sidebar pageCount={meta.pageCount} activeIndex={page_index} onSelect={handle_go_to_page} />
-            ) : (
-              <SearchPanel onSearch={handle_search} results={search_results} onJump={handle_go_to_page} />
-            )}
-          </div>
-        )}
+        <div className="pdf-sidepanel">
+          {panel === 'pages' ? (
+            <Sidebar outline={outline} activePage={page_index} onJump={handle_go_to_page} />
+          ) : (
+            <SearchPanel hasDoc={!!meta} onSearch={handle_search} results={search_results} onJump={handle_go_to_page} />
+          )}
+        </div>
 
         <div className="pdf-editor-area">
+          {meta && <TabBar title={title ?? 'Family PDF'} onClose={handle_close_doc} />}
+          {meta && (
+            <Toolbar
+              pageIndex={page_index}
+              pageCount={meta.pageCount}
+              dpi={dpi}
+              onGoToPage={handle_go_to_page}
+              onZoom={handle_zoom}
+            />
+          )}
           {meta ? (
-            <>
-              <TabBar title={title ?? 'Family PDF'} onClose={handle_close_doc} />
-              <Toolbar
-                pageIndex={page_index}
-                pageCount={meta.pageCount}
-                dpi={dpi}
-                onGoToPage={handle_go_to_page}
-                onZoom={handle_zoom}
-              />
-              <Viewer
-                image={image}
-                loading={loading}
-                error={error}
-                canPrev={page_index > 0}
-                canNext={page_index < meta.pageCount - 1}
-                onPrevPage={() => handle_go_to_page(page_index - 1)}
-                onNextPage={() => handle_go_to_page(page_index + 1)}
-              />
-            </>
+            <Viewer
+              image={image}
+              loading={loading}
+              error={error}
+              canPrev={page_index > 0}
+              canNext={page_index < meta.pageCount - 1}
+              onPrevPage={() => handle_go_to_page(page_index - 1)}
+              onNextPage={() => handle_go_to_page(page_index + 1)}
+            />
           ) : (
             <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
           )}

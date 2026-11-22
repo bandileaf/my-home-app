@@ -9,6 +9,12 @@ export interface SearchMatch {
   snippet: string
 }
 
+export interface OutlineNode {
+  title: string
+  pageIndex: number | null
+  children: OutlineNode[]
+}
+
 export interface RecentFile {
   path: string
   name: string

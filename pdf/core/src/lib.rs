@@ -1,3 +1,3 @@
 mod document;
 
-pub use document::{CoreError, Document, Metadata, SearchMatch};
+pub use document::{CoreError, Document, Metadata, OutlineNode, SearchMatch};
