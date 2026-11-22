@@ -21,6 +21,30 @@ html, body, #root, button, input {
 
 button { cursor: pointer; }
 
+/* VS Code의 모나코 스크롤바 느낌: 얇고(세로 14px/가로 12px), 각지고(둥글지 않음),
+   평소엔 옅다가 hover/active 시 짙어지는 반투명 그레이 슬라이더 */
+*::-webkit-scrollbar {
+  width: 14px;
+  height: 12px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(100, 100, 100, 0.3);
+  border-radius: 0;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 100, 100, 0.5);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  background: rgba(0, 0, 0, 0.5);
+  background-clip: padding-box;
+}
+
 .pdf-app {
   display: flex;
   flex-direction: column;
@@ -262,8 +286,15 @@ button { cursor: pointer; }
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 24px;
+  padding: 24px 24px 0;
   background: #ffffff;
+}
+
+.pdf-page-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
 }
 
 .pdf-page-image {
@@ -274,6 +305,13 @@ button { cursor: pointer; }
 }
 .pdf-page-image-loading {
   opacity: 0.55;
+}
+
+/* scrollBeyondLastLine과 동일한 취지: 문서 끝 너머로 화면 하나 정도 더 스크롤되게 둔다 */
+.pdf-scroll-beyond {
+  flex-shrink: 0;
+  height: 60vh;
+  width: 1px;
 }
 
 .pdf-loading, .pdf-empty-hint {

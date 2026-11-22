@@ -124,15 +124,7 @@ export function App() {
             />
           )}
           {meta ? (
-            <Viewer
-              image={image}
-              loading={loading}
-              error={error}
-              canPrev={page_index > 0}
-              canNext={page_index < meta.pageCount - 1}
-              onPrevPage={() => handle_go_to_page(page_index - 1)}
-              onNextPage={() => handle_go_to_page(page_index + 1)}
-            />
+            <Viewer image={image} loading={loading} error={error} />
           ) : (
             <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
           )}
