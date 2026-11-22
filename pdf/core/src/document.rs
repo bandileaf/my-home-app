@@ -6,12 +6,21 @@ use thiserror::Error;
 
 static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
 
+// 실행 파일과 같은 폴더를 우선 탐색 (배포 시 exe 옆에 pdfium.dll/libpdfium.so를 둔다).
+fn exe_dir() -> std::path::PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+}
+
 // Pdfium 바인딩을 프로세스 전역에서 한 번만 로드해서 'static 참조로 공유한다.
 // 이렇게 하면 PdfDocument<'static>을 그대로 구조체에 담아 Tauri AppState / Mutex에
 // 보관할 수 있어 self-referential 구조 없이 여러 명령 호출에서 재사용 가능하다.
 fn engine() -> &'static Pdfium {
     PDFIUM.get_or_init(|| {
-        let bindings = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
+        let dir = exe_dir();
+        let bindings = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&dir))
             .or_else(|_| Pdfium::bind_to_system_library())
             .expect(
                 "pdfium 라이브러리를 찾을 수 없습니다. 실행 파일과 같은 폴더에 \

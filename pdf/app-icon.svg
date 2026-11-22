@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="doc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eef0f3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 문서 본체 (우상단 접힌 모서리) -->
+  <path d="M232 96
+           H660
+           L792 228
+           V860
+           Q792 928 724 928
+           H232
+           Q164 928 164 860
+           V164
+           Q164 96 232 96 Z"
+        fill="url(#doc)" stroke="#d1d5db" stroke-width="10"/>
+
+  <!-- 접힌 모서리 삼각형 -->
+  <path d="M660 96 L660 228 L792 228 Z" fill="#d1d5db"/>
+
+  <!-- 텍스트 라인 -->
+  <rect x="268" y="320" width="320" height="28" rx="8" fill="#c7cbd1"/>
+  <rect x="268" y="380" width="260" height="28" rx="8" fill="#c7cbd1"/>
+
+  <!-- PDF 뱃지 -->
+  <rect x="232" y="560" width="440" height="190" rx="24" fill="#ef4444"/>
+  <text x="452" y="697" font-family="Arial, Helvetica, sans-serif" font-size="128"
+        font-weight="700" fill="#ffffff" text-anchor="middle">PDF</text>
+</svg>
