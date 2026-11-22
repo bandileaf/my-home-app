@@ -136,6 +136,11 @@ html, body, #root {
 .pdf-page-image {
   box-shadow: 0 2px 12px rgba(0,0,0,0.4);
   max-width: 100%;
+  opacity: 1;
+  transition: opacity 0.12s ease;
+}
+.pdf-page-image-loading {
+  opacity: 0.55;
 }
 
 .pdf-loading, .pdf-empty-hint {
