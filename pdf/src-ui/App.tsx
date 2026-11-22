@@ -106,7 +106,15 @@ export function App() {
       {meta ? (
         <div className="pdf-body">
           <Sidebar pageCount={meta.pageCount} activeIndex={page_index} onSelect={handle_go_to_page} />
-          <Viewer image={image} loading={loading} error={error} />
+          <Viewer
+            image={image}
+            loading={loading}
+            error={error}
+            canPrev={page_index > 0}
+            canNext={page_index < (meta.pageCount ?? 1) - 1}
+            onPrevPage={() => handle_go_to_page(page_index - 1)}
+            onNextPage={() => handle_go_to_page(page_index + 1)}
+          />
         </div>
       ) : (
         <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
