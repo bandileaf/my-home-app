@@ -1,0 +1,13 @@
+[package]
+name = "family_pdf"
+version = "0.1.0"
+edition = "2021"
+description = "Family PDF reader CLI (headless, GUI 라이브러리 의존성 없음 — 기능은 추후 구현)"
+
+[[bin]]
+name = "family_pdf"
+path = "src/main.rs"
+
+[dependencies]
+family_pdf_core = { path = "../core" }
+clap = { version = "4", features = ["derive"] }
