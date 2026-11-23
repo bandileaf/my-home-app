@@ -50,12 +50,12 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
     result
 }
 
+// 페이지 넘길 때마다(썸네일 포함) 아주 자주 호출되므로 성공 시에는 로그를 남기지
+// 않고, 실패했을 때만 남긴다 — 그 외 명령은 호출 빈도가 낮아 성공도 계속 남긴다.
 #[tauri::command]
 async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    log_state.log(&format!("render_page: 요청 page_index={} dpi={}", page_index, dpi));
-    let started = Instant::now();
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.doc.lock().unwrap();
@@ -66,16 +66,8 @@ async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<Strin
     .await
     .map_err(|e| e.to_string())?;
 
-    let elapsed_ms = started.elapsed().as_millis();
-    match &result {
-        Ok(b64) => log_state.log(&format!(
-            "render_page: 성공 page_index={} dpi={} bytes={} elapsed_ms={}",
-            page_index, dpi, b64.len(), elapsed_ms
-        )),
-        Err(e) => log_state.log(&format!(
-            "render_page: 실패 page_index={} dpi={} err={} elapsed_ms={}",
-            page_index, dpi, e, elapsed_ms
-        )),
+    if let Err(e) = &result {
+        log_state.log(&format!("render_page: 실패 page_index={} dpi={} err={}", page_index, dpi, e));
     }
     result
 }
