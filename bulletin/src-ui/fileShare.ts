@@ -18,3 +18,16 @@ export function format_file_size(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
 }
+
+// 알림장 파일공유 공지: 제목 + 파일 목록. 게시 후에도 같은 공지에 파일을 이어서 추가할 수 있다.
+export const FILES_PREFIX = '[[FILES]]'
+
+export interface FileShareMeta {
+  title: string
+  files: FileMeta[]
+}
+
+export function decode_file_share(text: string): FileShareMeta | null {
+  if (!text.startsWith(FILES_PREFIX)) return null
+  try { return JSON.parse(text.slice(FILES_PREFIX.length)) } catch { return null }
+}

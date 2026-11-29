@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Pencil, Check, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Pencil, Check, Trash2, Paperclip, X, Plus } from 'lucide-react'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import type { Notice, UserProfile, UserSession } from '../types'
 import { display_name_of, initials_of } from '../utils'
-import { decode_file_message } from '../fileShare'
+import { decode_file_share } from '../fileShare'
 import { SharedFileMessage } from './SharedFileMessage'
 
 interface NoticeCardProps {
@@ -13,6 +14,7 @@ interface NoticeCardProps {
   on_edit: (noticeId: string, text: string) => void
   on_vote: (noticeId: string, vote: 'yes' | 'no') => void
   on_delete: (noticeId: string) => void
+  on_add_files: (noticeId: string, paths: string[]) => void
 }
 
 function format_relative_time(ms: number): string {
@@ -29,7 +31,7 @@ function Avatar({ profile, size = 40 }: { profile: UserProfile | null; size?: nu
   return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{initials_of(profile)}</span>
 }
 
-export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete }: NoticeCardProps){
+export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete, on_add_files }: NoticeCardProps){
   const is_mine = session?.userId === notice.userId
   const my_vote = notice.votes.find((v) => v.userId === session?.userId)?.vote ?? null
   const yes_count = notice.votes.filter((v) => v.vote === 'yes').length
@@ -40,9 +42,24 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
   const [replying,   set_replying]   = useState(false)
   const [leaving,    set_leaving]    = useState(false)
   const [reply_text, set_reply_text] = useState('')
+  const [adding_files, set_adding_files] = useState(false)
 
   const author_profile = get_profile(notice.userId)
   const my_profile = session?.userId ? get_profile(session.userId) : null
+
+  const adding_ref = useRef(adding_files)
+  useEffect(() => { adding_ref.current = adding_files }, [adding_files])
+
+  // 파일공유 공지에 파일을 이어서 추가 — "+ 파일 추가"로 이 카드만 드롭을 받도록 해둔 뒤 드롭.
+  useEffect(() => {
+    if (notice.kind !== 'file_share' || !is_mine) return
+    const unsub = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type !== 'drop' || !adding_ref.current) return
+      on_add_files(notice.id, event.payload.paths)
+      set_adding_files(false)
+    })
+    return () => { unsub.then(f => f()) }
+  }, [notice.kind, notice.id, is_mine])
 
   function handle_edit_save(): void {
     if (!edit_text.trim()) return
@@ -59,7 +76,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
     set_leaving(true)
   }
 
-  const file_meta = notice.kind === 'file_share' ? decode_file_message(notice.text) : null
+  const file_share = notice.kind === 'file_share' ? decode_file_share(notice.text) : null
   const can_edit = is_mine && notice.kind !== 'file_share'
 
   return (
@@ -94,8 +111,24 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
                 <button className="edit-save-btn" onClick={handle_edit_save}><Check size={14} /> 저장</button>
               </div>
             </div>
-          ) : file_meta ? (
-            <SharedFileMessage senderUserId={notice.userId} meta={file_meta} />
+          ) : file_share ? (
+            <div className="card-fileshare">
+              <div className="card-text">{file_share.title}</div>
+              <div className="card-fileshare-list">
+                {file_share.files.map((f) => <SharedFileMessage key={f.id} senderUserId={notice.userId} meta={f} />)}
+              </div>
+              {is_mine && (
+                adding_files ? (
+                  <div className="card-filedrop-hint">
+                    <Paperclip size={16} strokeWidth={1.5} />
+                    <span>파일을 끌어다 놓으세요</span>
+                    <button className="card-filedrop-cancel" onClick={() => set_adding_files(false)}><X size={13} /></button>
+                  </div>
+                ) : (
+                  <button className="card-fileshare-add-btn" onClick={() => set_adding_files(true)}><Plus size={14} /> 파일 추가</button>
+                )
+              )}
+            </div>
           ) : (
             <div className="card-text">{notice.text}</div>
           )}

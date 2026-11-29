@@ -27,9 +27,16 @@ export function useNotices() {
     await refresh()
   }
 
-  const share_file = async (path: string) => {
+  const share_files = async (title: string, paths: string[]) => {
     try {
-      await invoke('notice_share_file', { path })
+      await invoke('notice_share_file', { title, paths })
+      await refresh()
+    } catch (e) { report_error(e) }
+  }
+
+  const add_files = async (noticeId: string, paths: string[]) => {
+    try {
+      await invoke('notice_add_files', { noticeId, paths })
       await refresh()
     } catch (e) { report_error(e) }
   }
@@ -54,5 +61,5 @@ export function useNotices() {
     await refresh()
   }
 
-  return { notices, error, refresh, create, share_file, reply, vote, update, remove, report_error }
+  return { notices, error, refresh, create, share_files, add_files, reply, vote, update, remove, report_error }
 }

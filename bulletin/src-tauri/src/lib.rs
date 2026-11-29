@@ -374,21 +374,51 @@ async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Resul
     Ok(())
 }
 
-// 알림장 파일공유 공지도 같은 흐름(파일을 shared_files에 등록 → FileMeta 마커 텍스트)을 쓰므로
-// DB에는 파일 자체가 아닌 메타정보만 저장됨 — 실제 바이트는 download_shared_file이 전송자 기기에서 받아온다.
-#[tauri::command]
-async fn notice_share_file(state: State<'_, Arc<AppState>>, path: String) -> Result<notice::Notice, String> {
-    let user_id = state.get_user_id().await?;
-    let pb = PathBuf::from(&path);
-    let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
-    let size = std::fs::metadata(&pb).map_err(|e| e.to_string())?.len();
-    let file_id = uuid::Uuid::new_v4().to_string();
-    state.shared_files.lock().await.insert(file_id.clone(), pb);
+// path 하나당 shared_files에 등록하고 FileMeta(id/name/size)로 반환 — 실제 바이트는 DB에
+// 저장하지 않고, 전송자 기기에서 download_shared_file로 직접 받아간다.
+async fn register_shared_files(state: &AppState, paths: &[String]) -> Result<Vec<chat::FileMeta>, String> {
+    let mut metas = Vec::new();
+    for path in paths {
+        let pb = PathBuf::from(path);
+        let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
+        let size = std::fs::metadata(&pb).map_err(|e| e.to_string())?.len();
+        let file_id = uuid::Uuid::new_v4().to_string();
+        state.shared_files.lock().await.insert(file_id.clone(), pb);
+        metas.push(chat::FileMeta { id: file_id, name, size });
+    }
+    Ok(metas)
+}
 
-    let text = chat::encode_file_message(&chat::FileMeta { id: file_id, name, size });
+// 알림장 파일공유 공지는 제목 + 파일 목록(FileShareBody)을 text 컬럼에 마커로 저장.
+#[tauri::command]
+async fn notice_share_file(state: State<'_, Arc<AppState>>, title: String, paths: Vec<String>) -> Result<notice::Notice, String> {
+    let user_id = state.get_user_id().await?;
+    let metas = register_shared_files(&state, &paths).await?;
+    let text = notice::encode_file_share(&title, &metas);
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
     notice::create_notice(db, &user_id, &text, "file_share").await
+}
+
+// 이미 게시된 파일공유 공지에 파일을 이어서 추가 — 작성자 본인만 가능.
+#[tauri::command]
+async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String, paths: Vec<String>) -> Result<notice::Notice, String> {
+    let user_id = state.get_user_id().await?;
+    let (title, mut files) = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        let current = notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다")?;
+        if current.user_id != user_id { return Err("본인 글에만 파일을 추가할 수 있습니다".to_string()); }
+        let body = notice::decode_file_share(&current.text).ok_or("파일공유 글이 아닙니다")?;
+        (body.title, body.files)
+    };
+    let new_metas = register_shared_files(&state, &paths).await?;
+    files.extend(new_metas);
+    let text = notice::encode_file_share(&title, &files);
+    let guard = state.db.lock().await;
+    let db = guard.as_ref().ok_or("no db")?;
+    notice::update_notice(db, &notice_id, &text).await?;
+    notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())
 }
 
 // chat_share_file / notice_share_file 모두가 쓰는 공통 다운로드 — 전송자 user_id로 IP를 찾아
@@ -1284,7 +1314,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             // notices
-            list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice, notice_share_file,
+            list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice,
+            notice_share_file, notice_add_files,
             // menu polls
             list_menu_polls, create_menu_poll, add_menu_option, cast_menu_vote, delete_menu_poll, menu_enter,
             // games: liar

@@ -2,6 +2,28 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 use crate::core::db::DbClient;
+use crate::modules::chat::FileMeta;
+
+// 파일공유 공지는 제목 + 파일 목록을 text 컬럼에 마커로 인코딩해 저장 — 실제 파일은
+// DB에 없고 전송자 기기에서 직접 받아오므로(core/lib.rs의 download_shared_file), 여기엔
+// FileMeta(id/name/size)만 쌓인다. 게시 후에도 같은 공지에 파일을 계속 추가할 수 있다.
+pub const FILES_PREFIX: &str = "[[FILES]]";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileShareBody {
+    pub title: String,
+    pub files: Vec<FileMeta>,
+}
+
+pub fn encode_file_share(title: &str, files: &[FileMeta]) -> String {
+    format!("{}{}", FILES_PREFIX, serde_json::to_string(&FileShareBody {
+        title: title.to_string(), files: files.to_vec(),
+    }).unwrap_or_default())
+}
+
+pub fn decode_file_share(text: &str) -> Option<FileShareBody> {
+    text.strip_prefix(FILES_PREFIX).and_then(|s| serde_json::from_str(s).ok())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Reply {
@@ -67,6 +89,11 @@ fn parse_notice(r: &Value) -> Notice {
 pub async fn list_notices(db: &DbClient) -> Result<Vec<Notice>, String> {
     let rows = db.select("notices", "select=*&order=created_at.desc").await?;
     Ok(rows.iter().map(parse_notice).collect())
+}
+
+pub async fn get_notice(db: &DbClient, notice_id: &str) -> Result<Option<Notice>, String> {
+    let row = db.select_one("notices", &format!("id=eq.{}&select=*", notice_id)).await?;
+    Ok(row.map(|r| parse_notice(&r)))
 }
 
 pub async fn create_notice(db: &DbClient, user_id: &str, text: &str, kind: &str) -> Result<Notice, String> {

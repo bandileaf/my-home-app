@@ -27,6 +27,8 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
   const [composing, set_composing] = useState(false)
   const [compose_text, set_compose_text] = useState('')
   const [kind, set_kind] = useState<NoticeKind>('sticker')
+  const [file_title, set_file_title] = useState('')
+  const [pending_paths, set_pending_paths] = useState<string[]>([])
   const [ind, set_ind] = useState<DragIndicator | null>(null)
 
   const composing_ref = useRef(composing)
@@ -34,14 +36,18 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
   const kind_ref = useRef(kind)
   useEffect(() => { kind_ref.current = kind }, [kind])
 
+  function reset_compose(): void {
+    set_composing(false); set_compose_text(''); set_kind('sticker')
+    set_file_title(''); set_pending_paths([])
+  }
+
+  // 드롭한 파일은 바로 게시하지 않고 목록에 쌓아둔다 — 제목을 쓰고 "게시"를 눌러야 실제로 올라간다.
   useEffect(() => {
     const unsub = getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type !== 'drop') return
       if (!composing_ref.current || kind_ref.current !== 'file_share') return
-      for (const path of event.payload.paths) {
-        hook.share_file(path)
-      }
-      set_composing(false); set_kind('sticker')
+      const paths = event.payload.paths
+      set_pending_paths((prev) => [...prev, ...paths])
     })
     return () => { unsub.then(f => f()) }
   }, [])
@@ -55,7 +61,7 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
       const delta = e.clientY - sy
       sy = null; sx = null; set_ind(null)
       if (delta > 60 && !composing_ref.current) set_composing(true)
-      else if (delta < -60 && composing_ref.current) { set_composing(false); set_compose_text(''); set_kind('sticker') }
+      else if (delta < -60 && composing_ref.current) reset_compose()
     }
     document.addEventListener('mousedown', on_down)
     document.addEventListener('mousemove', on_move)
@@ -67,6 +73,16 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
     if (!compose_text.trim()) return
     hook.create(compose_text, kind)
     set_compose_text(''); set_kind('sticker'); set_composing(false)
+  }
+
+  function handle_post_file_share(): void {
+    if (!file_title.trim() || pending_paths.length === 0) return
+    hook.share_files(file_title.trim(), pending_paths)
+    reset_compose()
+  }
+
+  function remove_pending(path: string): void {
+    set_pending_paths((prev) => prev.filter((p) => p !== path))
   }
 
   const renderDrag = () => {
@@ -90,15 +106,31 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
                 <button key={o.key} className={`kind-btn ${kind === o.key ? 'active' : ''}`} onClick={() => set_kind(o.key)}>{o.label}</button>
               ))}
             </div>
-            <button className="compose-close-btn" onClick={() => { set_composing(false); set_compose_text(''); set_kind('sticker') }}><X size={20} /></button>
+            <button className="compose-close-btn" onClick={reset_compose}><X size={20} /></button>
           </div>
           <div className="compose-area">
             {kind === 'file_share' ? (
-              <div className="compose-filedrop-hint">
-                <Paperclip size={28} strokeWidth={1.5} />
-                <span>파일을 여기로 끌어다 놓으세요</span>
-                <span className="compose-filedrop-sub">드롭하면 바로 게시됩니다 (내 기기가 켜져 있을 때만 다운로드 가능)</span>
-              </div>
+              <>
+                <input className="compose-title-input" placeholder="제목을 입력하세요..." value={file_title}
+                  onChange={(e) => set_file_title(e.target.value)} onMouseDown={(e) => e.stopPropagation()} autoFocus />
+                <div className="compose-filedrop-hint">
+                  <Paperclip size={28} strokeWidth={1.5} />
+                  {pending_paths.length === 0 ? (
+                    <span>파일을 여기로 끌어다 놓으세요</span>
+                  ) : (
+                    <ul className="compose-pending-files">
+                      {pending_paths.map((p) => (
+                        <li key={p}>
+                          <span>{p.split(/[\\/]/).pop()}</span>
+                          <button onClick={() => remove_pending(p)}><X size={13} /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <span className="compose-filedrop-sub">여러 번 끌어다 놓아 파일을 더 추가할 수 있습니다</span>
+                </div>
+                <button className="compose-post-btn" disabled={!file_title.trim() || pending_paths.length === 0} onClick={handle_post_file_share}>게시</button>
+              </>
             ) : (
               <>
                 <textarea className="compose-textarea" placeholder="가족에게 알릴 내용을 입력하세요..." value={compose_text}
@@ -122,6 +154,7 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
               on_edit={(id, text) => hook.update(id, text)}
               on_vote={(id, vote) => hook.vote(id, vote)}
               on_delete={(id) => hook.remove(id)}
+              on_add_files={(id, paths) => hook.add_files(id, paths)}
             />
           ))}
         </>

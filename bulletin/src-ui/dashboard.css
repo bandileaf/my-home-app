@@ -563,6 +563,20 @@ body {
   cursor: pointer;
 }
 .compose-post-btn:hover { background: var(--accent-strong); }
+.compose-post-btn:disabled { background: var(--page-border); color: var(--text-faint); cursor: not-allowed; }
+
+.compose-title-input {
+  border: 1px solid var(--page-border);
+  border-radius: 14px;
+  padding: 14px 20px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  background: #fff;
+  outline: none;
+  font-family: inherit;
+}
+.compose-title-input:focus { border-color: var(--accent); }
 
 .compose-filedrop-hint {
   flex: 1;
@@ -584,6 +598,38 @@ body {
   font-weight: 400;
   color: var(--text-faint);
 }
+.compose-pending-files {
+  list-style: none; margin: 0; padding: 0; width: 100%; max-width: 360px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.compose-pending-files li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: var(--page-bg); border-radius: 10px; padding: 8px 12px;
+  font-size: 14px; font-weight: 400; color: var(--text);
+}
+.compose-pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compose-pending-files li button {
+  background: transparent; border: none; cursor: pointer; color: var(--text-faint); flex-shrink: 0; display: flex;
+}
+.compose-pending-files li button:hover { color: #dc2626; }
+
+/* ── 알림장 파일공유 카드 ── */
+.card-fileshare-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.card-fileshare-add-btn {
+  display: flex; align-items: center; gap: 6px;
+  background: transparent; border: 1px dashed var(--page-border); border-radius: 10px;
+  padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+}
+.card-fileshare-add-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.card-filedrop-hint {
+  display: flex; align-items: center; gap: 8px;
+  border: 2px dashed var(--accent); border-radius: 10px;
+  padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--accent-strong);
+}
+.card-filedrop-cancel {
+  margin-left: auto; background: transparent; border: none; cursor: pointer; color: var(--text-faint); display: flex;
+}
+.card-filedrop-cancel:hover { color: #dc2626; }
 
 /* ── 프로필 패널 ── */
 .profile-overlay {
