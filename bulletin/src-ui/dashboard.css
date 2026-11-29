@@ -312,6 +312,11 @@ body {
   color: var(--text-faint); display: flex; align-items: center; padding: 2px;
 }
 .card-edit-btn:hover { color: var(--accent-strong); }
+.card-del-btn {
+  background: transparent; border: none; cursor: pointer;
+  color: var(--text-faint); display: flex; align-items: center; padding: 2px;
+}
+.card-del-btn:hover { color: #dc2626; }
 .card-text { font-size: 20px; color: var(--text); line-height: 1.55; margin-bottom: 12px; }
 .card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 

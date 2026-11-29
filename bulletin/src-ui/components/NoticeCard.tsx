@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Check } from 'lucide-react'
+import { Pencil, Check, Trash2 } from 'lucide-react'
 import type { Notice, UserProfile, UserSession } from '../types'
 import { display_name_of, initials_of } from '../utils'
 import { decode_file_message } from '../fileShare'
@@ -12,6 +12,7 @@ interface NoticeCardProps {
   on_reply: (noticeId: string, text: string) => void
   on_edit: (noticeId: string, text: string) => void
   on_vote: (noticeId: string, vote: 'yes' | 'no') => void
+  on_delete: (noticeId: string) => void
 }
 
 function format_relative_time(ms: number): string {
@@ -28,7 +29,7 @@ function Avatar({ profile, size = 40 }: { profile: UserProfile | null; size?: nu
   return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{initials_of(profile)}</span>
 }
 
-export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote }: NoticeCardProps){
+export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete }: NoticeCardProps){
   const is_mine = session?.userId === notice.userId
   const my_vote = notice.votes.find((v) => v.userId === session?.userId)?.vote ?? null
   const yes_count = notice.votes.filter((v) => v.vote === 'yes').length
@@ -76,6 +77,11 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             {can_edit && !editing && (
               <button className="card-edit-btn" onClick={() => { set_edit_text(notice.text); set_editing(true) }}>
                 <Pencil size={15} />
+              </button>
+            )}
+            {is_mine && !editing && (
+              <button className="card-del-btn" onClick={() => on_delete(notice.id)}>
+                <Trash2 size={15} />
               </button>
             )}
           </div>

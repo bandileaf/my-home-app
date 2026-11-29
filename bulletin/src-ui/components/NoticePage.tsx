@@ -121,6 +121,7 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
               on_reply={(id, text) => hook.reply(id, text)}
               on_edit={(id, text) => hook.update(id, text)}
               on_vote={(id, vote) => hook.vote(id, vote)}
+              on_delete={(id) => hook.remove(id)}
             />
           ))}
         </>
