@@ -8,11 +8,12 @@ import { format_file_size, type FileMeta } from '../fileShare'
 interface SharedFileMessageProps {
   senderUserId: string
   meta: FileMeta
+  on_downloaded?: () => void
 }
 
 // chat_share_file / notice_share_file 로 등록된 파일을 받는 공통 UI — 클릭하면
 // download_shared_file로 전송자 기기에서 직접 받아온다 (DB 경유 없음).
-export function SharedFileMessage({ senderUserId, meta }: SharedFileMessageProps){
+export function SharedFileMessage({ senderUserId, meta, on_downloaded }: SharedFileMessageProps){
   const [status, set_status] = useState<'idle' | 'saving' | 'done' | 'error'>('idle')
   const [progress, set_progress] = useState(-1) // -1 = 전체 크기 모름(진행바 숨김)
   const [error_msg, set_error_msg] = useState('')
@@ -31,6 +32,7 @@ export function SharedFileMessage({ senderUserId, meta }: SharedFileMessageProps
     try {
       await invoke('download_shared_file', { senderUserId, fileId: meta.id, destPath: dest_path })
       set_status('done')
+      on_downloaded?.()
       setTimeout(() => set_status('idle'), 3000)
     } catch (e) {
       set_error_msg(String(e))

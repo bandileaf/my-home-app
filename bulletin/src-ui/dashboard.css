@@ -619,6 +619,10 @@ body {
 
 /* ── 알림장 파일공유 카드 ── */
 .card-fileshare-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.card-fileshare-item { display: flex; flex-direction: column; gap: 4px; }
+.card-fileshare-downloaders { display: flex; gap: 4px; padding-left: 4px; }
+.card-fileshare-downloaders > * { border: 2px solid var(--page-bg); margin-left: -6px; }
+.card-fileshare-downloaders > *:first-child { margin-left: 0; }
 .card-fileshare-add-btn {
   display: flex; align-items: center; gap: 6px;
   background: transparent; border: 1px dashed var(--page-border); border-radius: 10px;

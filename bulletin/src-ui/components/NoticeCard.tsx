@@ -15,6 +15,7 @@ interface NoticeCardProps {
   on_vote: (noticeId: string, vote: 'yes' | 'no') => void
   on_delete: (noticeId: string) => void
   on_add_files: (noticeId: string, paths: string[]) => void
+  on_download: (noticeId: string, fileId: string) => void
 }
 
 function format_relative_time(ms: number): string {
@@ -31,7 +32,7 @@ function Avatar({ profile, size = 40 }: { profile: UserProfile | null; size?: nu
   return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{initials_of(profile)}</span>
 }
 
-export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete, on_add_files }: NoticeCardProps){
+export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete, on_add_files, on_download }: NoticeCardProps){
   const is_mine = session?.userId === notice.userId
   const my_vote = notice.votes.find((v) => v.userId === session?.userId)?.vote ?? null
   const yes_count = notice.votes.filter((v) => v.vote === 'yes').length
@@ -115,7 +116,27 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             <div className="card-fileshare">
               <div className="card-text">{file_share.title}</div>
               <div className="card-fileshare-list">
-                {file_share.files.map((f) => <SharedFileMessage key={f.id} senderUserId={notice.userId} meta={f} />)}
+                {file_share.files.map((f) => {
+                  const downloader_ids = (file_share.downloads ?? [])
+                    .filter((d) => d.fileId === f.id)
+                    .map((d) => d.userId)
+                  return (
+                    <div key={f.id} className="card-fileshare-item">
+                      <SharedFileMessage
+                        senderUserId={notice.userId}
+                        meta={f}
+                        on_downloaded={() => on_download(notice.id, f.id)}
+                      />
+                      {downloader_ids.length > 0 && (
+                        <div className="card-fileshare-downloaders">
+                          {downloader_ids.map((uid) => (
+                            <Avatar key={uid} profile={get_profile(uid)} size={20} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               {is_mine && (
                 adding_files ? (

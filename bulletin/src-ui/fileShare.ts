@@ -22,9 +22,16 @@ export function format_file_size(bytes: number): string {
 // 알림장 파일공유 공지: 제목 + 파일 목록. 게시 후에도 같은 공지에 파일을 이어서 추가할 수 있다.
 export const FILES_PREFIX = '[[FILES]]'
 
+export interface DownloadRecord {
+  fileId: string
+  userId: string
+  downloadedAt: number
+}
+
 export interface FileShareMeta {
   title: string
   files: FileMeta[]
+  downloads?: DownloadRecord[]
 }
 
 export function decode_file_share(text: string): FileShareMeta | null {

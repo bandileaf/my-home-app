@@ -421,6 +421,19 @@ async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String, pa
     notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())
 }
 
+// 파일공유 공지의 파일을 내려받은 뒤 "누가 받았는지"를 text 마커에 함께 기록.
+#[tauri::command]
+async fn notice_mark_downloaded(state: State<'_, Arc<AppState>>, notice_id: String, file_id: String) -> Result<notice::Notice, String> {
+    let user_id = state.get_user_id().await?;
+    let guard = state.db.lock().await;
+    let db = guard.as_ref().ok_or("no db")?;
+    let current = notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다")?;
+    if let Some(new_text) = notice::mark_downloaded(&current.text, &file_id, &user_id, now_ms()) {
+        notice::update_notice(db, &notice_id, &new_text).await?;
+    }
+    notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())
+}
+
 // chat_share_file / notice_share_file 모두가 쓰는 공통 다운로드 — 전송자 user_id로 IP를 찾아
 // 그 기기의 컨트롤 서버(:61799)에서 직접 스트리밍 받는다 (DB 경유 없음).
 #[tauri::command]
@@ -1328,7 +1341,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // notices
             list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice,
-            notice_share_file, notice_add_files,
+            notice_share_file, notice_add_files, notice_mark_downloaded,
             // menu polls
             list_menu_polls, create_menu_poll, add_menu_option, cast_menu_vote, delete_menu_poll, menu_enter,
             // games: liar

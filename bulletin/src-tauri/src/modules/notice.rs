@@ -10,19 +10,46 @@ use crate::modules::chat::FileMeta;
 pub const FILES_PREFIX: &str = "[[FILES]]";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadRecord {
+    #[serde(rename = "fileId")]
+    pub file_id: String,
+    #[serde(rename = "userId")]
+    pub user_id: String,
+    #[serde(rename = "downloadedAt")]
+    pub downloaded_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileShareBody {
     pub title: String,
     pub files: Vec<FileMeta>,
+    #[serde(default)]
+    pub downloads: Vec<DownloadRecord>,
+}
+
+pub fn encode_file_share_body(body: &FileShareBody) -> String {
+    format!("{}{}", FILES_PREFIX, serde_json::to_string(body).unwrap_or_default())
 }
 
 pub fn encode_file_share(title: &str, files: &[FileMeta]) -> String {
-    format!("{}{}", FILES_PREFIX, serde_json::to_string(&FileShareBody {
-        title: title.to_string(), files: files.to_vec(),
-    }).unwrap_or_default())
+    encode_file_share_body(&FileShareBody {
+        title: title.to_string(), files: files.to_vec(), downloads: vec![],
+    })
 }
 
 pub fn decode_file_share(text: &str) -> Option<FileShareBody> {
     text.strip_prefix(FILES_PREFIX).and_then(|s| serde_json::from_str(s).ok())
+}
+
+// 누가 어떤 파일을 받았는지 같은 공지의 text 마커에 함께 기록 — 같은 사람이 같은
+// 파일을 다시 받으면 시각만 갱신(중복 추가 안 함).
+pub fn mark_downloaded(text: &str, file_id: &str, user_id: &str, downloaded_at: i64) -> Option<String> {
+    let mut body = decode_file_share(text)?;
+    body.downloads.retain(|d| !(d.file_id == file_id && d.user_id == user_id));
+    body.downloads.push(DownloadRecord {
+        file_id: file_id.to_string(), user_id: user_id.to_string(), downloaded_at,
+    });
+    Some(encode_file_share_body(&body))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

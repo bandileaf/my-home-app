@@ -155,6 +155,7 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
               on_vote={(id, vote) => hook.vote(id, vote)}
               on_delete={(id) => hook.remove(id)}
               on_add_files={(id, paths) => hook.add_files(id, paths)}
+              on_download={(id, fileId) => hook.mark_downloaded(id, fileId)}
             />
           ))}
         </>

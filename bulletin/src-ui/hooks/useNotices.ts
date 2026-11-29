@@ -41,6 +41,13 @@ export function useNotices() {
     } catch (e) { report_error(e) }
   }
 
+  const mark_downloaded = async (noticeId: string, fileId: string) => {
+    try {
+      await invoke('notice_mark_downloaded', { noticeId, fileId })
+      await refresh()
+    } catch (e) { report_error(e) }
+  }
+
   const reply = async (noticeId: string, text: string) => {
     await invoke('create_reply', { noticeId, text })
     await refresh()
@@ -61,5 +68,5 @@ export function useNotices() {
     await refresh()
   }
 
-  return { notices, error, refresh, create, share_files, add_files, reply, vote, update, remove, report_error }
+  return { notices, error, refresh, create, share_files, add_files, mark_downloaded, reply, vote, update, remove, report_error }
 }
