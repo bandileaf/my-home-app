@@ -14,7 +14,7 @@ export interface Vote {
 export interface Notice {
   id: string
   userId: string
-  kind: 'sticker' | 'reply_request' | 'vote'
+  kind: 'file_share' | 'sticker' | 'reply_request' | 'vote'
   text: string
   createdAt: number
   replies: Reply[]

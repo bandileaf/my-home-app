@@ -374,8 +374,27 @@ async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Resul
     Ok(())
 }
 
+// 알림장 파일공유 공지도 같은 흐름(파일을 shared_files에 등록 → FileMeta 마커 텍스트)을 쓰므로
+// DB에는 파일 자체가 아닌 메타정보만 저장됨 — 실제 바이트는 download_shared_file이 전송자 기기에서 받아온다.
 #[tauri::command]
-async fn chat_save_file(state: State<'_, Arc<AppState>>, app: AppHandle, sender_user_id: String, file_id: String, dest_path: String) -> Result<String, String> {
+async fn notice_share_file(state: State<'_, Arc<AppState>>, path: String) -> Result<notice::Notice, String> {
+    let user_id = state.get_user_id().await?;
+    let pb = PathBuf::from(&path);
+    let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
+    let size = std::fs::metadata(&pb).map_err(|e| e.to_string())?.len();
+    let file_id = uuid::Uuid::new_v4().to_string();
+    state.shared_files.lock().await.insert(file_id.clone(), pb);
+
+    let text = chat::encode_file_message(&chat::FileMeta { id: file_id, name, size });
+    let guard = state.db.lock().await;
+    let db = guard.as_ref().ok_or("no db")?;
+    notice::create_notice(db, &user_id, &text, "file_share").await
+}
+
+// chat_share_file / notice_share_file 모두가 쓰는 공통 다운로드 — 전송자 user_id로 IP를 찾아
+// 그 기기의 컨트롤 서버(:61799)에서 직접 스트리밍 받는다 (DB 경유 없음).
+#[tauri::command]
+async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandle, sender_user_id: String, file_id: String, dest_path: String) -> Result<String, String> {
     use futures_util::StreamExt;
     use tokio::io::AsyncWriteExt;
 
@@ -694,7 +713,7 @@ async fn run_control(state: Arc<AppState>, app: AppHandle) {
 
                     if method == "GET" {
                         if let Some(file_id) = path.strip_prefix("/chat-file/") {
-                            serve_chat_file(&mut stream, &state, file_id).await;
+                            serve_shared_file(&mut stream, &state, file_id).await;
                             return;
                         }
                     }
@@ -723,8 +742,8 @@ fn http_text(body: &str) -> Vec<u8> {
     ).into_bytes()
 }
 
-// chat 첨부파일은 디스크→네트워크로 직접 스트리밍 — 대용량 파일도 메모리에 전체를 올리지 않음
-async fn serve_chat_file(stream: &mut tokio::net::TcpStream, state: &Arc<AppState>, file_id: &str) {
+// chat/알림장 첨부파일은 디스크→네트워크로 직접 스트리밍 — 대용량 파일도 메모리에 전체를 올리지 않음
+async fn serve_shared_file(stream: &mut tokio::net::TcpStream, state: &Arc<AppState>, file_id: &str) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let path_opt = { state.shared_files.lock().await.get(file_id).cloned() };
@@ -1265,14 +1284,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             // notices
-            list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice,
+            list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice, notice_share_file,
             // menu polls
             list_menu_polls, create_menu_poll, add_menu_option, cast_menu_vote, delete_menu_poll, menu_enter,
             // games: liar
             liar_get_room, liar_join, liar_leave, liar_toggle_ready, liar_open_voting, liar_cast_vote,
             liar_list_messages, liar_send_message, liar_reset,
             // chat
-            list_messages, send_message, delete_message, mark_read, chat_enter, chat_share_file, chat_save_file,
+            list_messages, send_message, delete_message, mark_read, chat_enter, chat_share_file, download_shared_file,
             // calendar
             list_schedules, create_schedule, delete_schedule,
             // users

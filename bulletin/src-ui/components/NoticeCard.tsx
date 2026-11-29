@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Pencil, Check } from 'lucide-react'
 import type { Notice, UserProfile, UserSession } from '../types'
 import { display_name_of, initials_of } from '../utils'
+import { decode_file_message } from '../fileShare'
+import { SharedFileMessage } from './SharedFileMessage'
 
 interface NoticeCardProps {
   notice: Notice
@@ -56,10 +58,14 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
     set_leaving(true)
   }
 
+  const file_meta = notice.kind === 'file_share' ? decode_file_message(notice.text) : null
+  const can_edit = is_mine && notice.kind !== 'file_share'
+
   return (
     <div className="card">
       {notice.kind === 'reply_request' && <div className="kind-badge kind-reply">💬 답글을 남겨주세요</div>}
       {notice.kind === 'vote'          && <div className="kind-badge kind-vote">🗳️ Yes / No 투표</div>}
+      {notice.kind === 'file_share'    && <div className="kind-badge kind-file">📎 파일 공유</div>}
 
       <div className="card-row">
         <Avatar profile={author_profile} size={42} />
@@ -67,7 +73,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
           <div className="card-header">
             <span className="card-author">{display_name_of(author_profile)}</span>
             <span className="card-time">{format_relative_time(notice.createdAt)}</span>
-            {is_mine && !editing && (
+            {can_edit && !editing && (
               <button className="card-edit-btn" onClick={() => { set_edit_text(notice.text); set_editing(true) }}>
                 <Pencil size={15} />
               </button>
@@ -82,6 +88,8 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
                 <button className="edit-save-btn" onClick={handle_edit_save}><Check size={14} /> 저장</button>
               </div>
             </div>
+          ) : file_meta ? (
+            <SharedFileMessage senderUserId={notice.userId} meta={file_meta} />
           ) : (
             <div className="card-text">{notice.text}</div>
           )}
@@ -97,7 +105,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             </div>
           )}
 
-          {notice.replies.length > 0 && (
+          {notice.kind !== 'file_share' && notice.replies.length > 0 && (
             <div className="replies-list">
               {notice.replies.map((r) => {
                 const rp = get_profile(r.userId)
@@ -112,7 +120,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             </div>
           )}
 
-          {replying && (
+          {notice.kind !== 'file_share' && replying && (
             <div
               className={`reply-input-row ${leaving ? 'reply-slide-out' : 'reply-slide-in'}`}
               onAnimationEnd={() => { if (leaving) { set_replying(false); set_leaving(false) } }}
@@ -129,14 +137,16 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             </div>
           )}
 
-          <div className="card-foot">
-            <button
-              className={`reply-btn ${replying && !leaving ? 'reply-btn-active' : ''}`}
-              onClick={replying ? submit_reply : open_reply}
-            >
-              {replying && !leaving ? '등록' : '답글'}
-            </button>
-          </div>
+          {notice.kind !== 'file_share' && (
+            <div className="card-foot">
+              <button
+                className={`reply-btn ${replying && !leaving ? 'reply-btn-active' : ''}`}
+                onClick={replying ? submit_reply : open_reply}
+              >
+                {replying && !leaving ? '등록' : '답글'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

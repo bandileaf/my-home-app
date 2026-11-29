@@ -5,6 +5,7 @@ import type { Notice } from '../types'
 
 export function useNotices() {
   const [notices, setNotices] = useState<Notice[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     try { setNotices(await invoke<Notice[]>('list_notices')) } catch { /* db not ready */ }
@@ -16,9 +17,21 @@ export function useNotices() {
     return () => { unsub.then(f => f()) }
   }, [refresh])
 
+  const report_error = (e: unknown) => {
+    setError(String(e))
+    setTimeout(() => setError(null), 3000)
+  }
+
   const create = async (text: string, kind: string) => {
     await invoke('create_notice', { text, kind })
     await refresh()
+  }
+
+  const share_file = async (path: string) => {
+    try {
+      await invoke('notice_share_file', { path })
+      await refresh()
+    } catch (e) { report_error(e) }
   }
 
   const reply = async (noticeId: string, text: string) => {
@@ -41,5 +54,5 @@ export function useNotices() {
     await refresh()
   }
 
-  return { notices, refresh, create, reply, vote, update, remove }
+  return { notices, error, refresh, create, share_file, reply, vote, update, remove, report_error }
 }

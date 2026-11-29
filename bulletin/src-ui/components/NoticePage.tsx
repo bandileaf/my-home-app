@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { X, Paperclip } from 'lucide-react'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import type { UserSession, UserProfile } from '../types'
 import type { useNotices } from '../hooks/useNotices'
 import { NoticeCard } from './NoticeCard'
 
 type NoticesHook = ReturnType<typeof useNotices>
-type NoticeKind = 'sticker' | 'reply_request' | 'vote'
+type NoticeKind = 'file_share' | 'sticker' | 'reply_request' | 'vote'
 
 interface NoticePageProps {
   session: UserSession | null
@@ -14,6 +15,7 @@ interface NoticePageProps {
 }
 
 const KIND_OPTIONS: { key: NoticeKind; label: string }[] = [
+  { key: 'file_share',    label: '파일 공유' },
   { key: 'sticker',       label: '일반'      },
   { key: 'reply_request', label: '답글 요청' },
   { key: 'vote',          label: 'Yes / No'  },
@@ -29,6 +31,20 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
 
   const composing_ref = useRef(composing)
   useEffect(() => { composing_ref.current = composing }, [composing])
+  const kind_ref = useRef(kind)
+  useEffect(() => { kind_ref.current = kind }, [kind])
+
+  useEffect(() => {
+    const unsub = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type !== 'drop') return
+      if (!composing_ref.current || kind_ref.current !== 'file_share') return
+      for (const path of event.payload.paths) {
+        hook.share_file(path)
+      }
+      set_composing(false); set_kind('sticker')
+    })
+    return () => { unsub.then(f => f()) }
+  }, [])
 
   useEffect(() => {
     let sy: number | null = null, sx: number | null = null
@@ -77,14 +93,25 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
             <button className="compose-close-btn" onClick={() => { set_composing(false); set_compose_text(''); set_kind('sticker') }}><X size={20} /></button>
           </div>
           <div className="compose-area">
-            <textarea className="compose-textarea" placeholder="가족에게 알릴 내용을 입력하세요..." value={compose_text}
-              onChange={(e) => set_compose_text(e.target.value)} onMouseDown={(e) => e.stopPropagation()} autoFocus />
-            <button className="compose-post-btn" onClick={handle_post}>게시</button>
+            {kind === 'file_share' ? (
+              <div className="compose-filedrop-hint">
+                <Paperclip size={28} strokeWidth={1.5} />
+                <span>파일을 여기로 끌어다 놓으세요</span>
+                <span className="compose-filedrop-sub">드롭하면 바로 게시됩니다 (내 기기가 켜져 있을 때만 다운로드 가능)</span>
+              </div>
+            ) : (
+              <>
+                <textarea className="compose-textarea" placeholder="가족에게 알릴 내용을 입력하세요..." value={compose_text}
+                  onChange={(e) => set_compose_text(e.target.value)} onMouseDown={(e) => e.stopPropagation()} autoFocus />
+                <button className="compose-post-btn" onClick={handle_post}>게시</button>
+              </>
+            )}
           </div>
         </div>
       ) : (
         <>
           <div className="page-head"><h2>알림장</h2></div>
+          {hook.error && <div className="chat-error-banner">{hook.error}</div>}
           {hook.notices.map((notice) => (
             <NoticeCard
               key={notice.id}

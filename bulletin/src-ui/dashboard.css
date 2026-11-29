@@ -397,6 +397,7 @@ body {
 }
 .kind-reply { background: #dbeafe; color: #1d4ed8; }
 .kind-vote  { background: #fef9c3; color: #a16207; }
+.kind-file  { background: #dcfce7; color: #15803d; }
 
 /* ── 투표 ── */
 .vote-area {
@@ -557,6 +558,27 @@ body {
   cursor: pointer;
 }
 .compose-post-btn:hover { background: var(--accent-strong); }
+
+.compose-filedrop-hint {
+  flex: 1;
+  min-height: 160px;
+  border: 2px dashed var(--page-border);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.compose-filedrop-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
 
 /* ── 프로필 패널 ── */
 .profile-overlay {
