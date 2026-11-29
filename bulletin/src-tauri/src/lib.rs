@@ -622,6 +622,27 @@ fn hide_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
     state.window.set_visible(false);
 }
 
+// 트레이 "종료" 메뉴와 admin 모드 타이틀바의 X 버튼이 공유하는 종료 절차
+async fn do_quit(app: AppHandle, state: Arc<AppState>) {
+    if let Some(w) = app.get_webview_window("main") {
+        if let Ok(size) = w.inner_size() {
+            persist_window_bounds(&state, size.width, size.height).await;
+        }
+    }
+    let guard = state.db.lock().await;
+    let session_guard = state.session.lock().await;
+    if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
+        let _ = user::set_offline(db, &session.user_id).await;
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
+async fn quit_app(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    do_quit(app, state.inner().clone()).await;
+    Ok(())
+}
+
 #[tauri::command]
 fn show_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
     state.log(&sep("FROM TRAY", '='));
@@ -1234,19 +1255,11 @@ pub fn run() {
                     "quit" => {
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            if let Some(state) = app.try_state::<Arc<AppState>>() {
-                                if let Some(w) = app.get_webview_window("main") {
-                                    if let Ok(size) = w.inner_size() {
-                                        persist_window_bounds(&state, size.width, size.height).await;
-                                    }
-                                }
-                                let guard = state.db.lock().await;
-                                let session_guard = state.session.lock().await;
-                                if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
-                                    let _ = user::set_offline(db, &session.user_id).await;
-                                }
+                            let state = app.try_state::<Arc<AppState>>().map(|s| s.inner().clone());
+                            match state {
+                                Some(state) => do_quit(app, state).await,
+                                None => app.exit(0),
                             }
-                            app.exit(0);
                         });
                     }
                     _ => {}
@@ -1328,7 +1341,7 @@ pub fn run() {
             // users
             get_session, list_users, save_alias, save_avatar,
             // window
-            hide_window, show_window, set_active_page, cancel_update,
+            hide_window, show_window, quit_app, set_active_page, cancel_update,
             get_toast_event, toast_closed, log_msg,
             // system
             get_settings, save_settings_cmd, has_settings, is_admin, get_db_status,

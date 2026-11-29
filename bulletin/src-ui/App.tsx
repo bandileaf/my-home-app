@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 const hide = () => invoke('hide_window')
+const quit = () => invoke('quit_app')
 import { listen } from '@tauri-apps/api/event'
 import { useNotices } from './hooks/useNotices'
 import { useChat } from './hooks/useChat'
@@ -135,7 +136,10 @@ export function App() {
     <div className="app-shell">
       <div className="titlebar">
         <span className="titlebar-name">Family Bulletin</span>
-        <div className="window-controls"><button className="wc-btn" onClick={hide}>─</button></div>
+        <div className="window-controls">
+          <button className="wc-btn" onClick={hide}>─</button>
+          {is_admin && <button className="wc-btn wc-btn-close" onClick={quit}>✕</button>}
+        </div>
       </div>
       <div className="body-row">
         <Sidebar

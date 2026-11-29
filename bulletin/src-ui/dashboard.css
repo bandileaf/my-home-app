@@ -95,6 +95,7 @@ body {
   transition: background 0.15s, color 0.15s;
 }
 .wc-btn:hover { background: rgba(0,0,0,0.08); color: var(--text); }
+.wc-btn-close:hover { background: rgba(239,68,68,0.12); color: #ef4444; }
 
 /* ── 바디 (탭 + 스테이지) ── */
 .body-row {
