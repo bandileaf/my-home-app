@@ -79,6 +79,9 @@ body {
   -webkit-app-region: no-drag;
   opacity: 0;
   transition: opacity 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .titlebar:hover .window-controls { opacity: 1; }
 
