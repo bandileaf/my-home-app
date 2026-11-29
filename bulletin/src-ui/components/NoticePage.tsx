@@ -41,13 +41,22 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
     set_file_title(''); set_pending_paths([])
   }
 
-  // 드롭한 파일은 바로 게시하지 않고 목록에 쌓아둔다 — 제목을 쓰고 "게시"를 눌러야 실제로 올라간다.
+  // 작성 중이면 목록에 쌓아두고(제목을 쓰고 "게시"를 눌러야 올라감), 아니면 드롭 위치 아래의
+  // 카드별 드롭존(data-filedrop-notice)을 찾아 그 공지에 바로 파일을 추가한다.
   useEffect(() => {
     const unsub = getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type !== 'drop') return
-      if (!composing_ref.current || kind_ref.current !== 'file_share') return
       const paths = event.payload.paths
-      set_pending_paths((prev) => [...prev, ...paths])
+      if (composing_ref.current && kind_ref.current === 'file_share') {
+        set_pending_paths((prev) => [...prev, ...paths])
+        return
+      }
+      const ratio = window.devicePixelRatio || 1
+      const x = event.payload.position.x / ratio
+      const y = event.payload.position.y / ratio
+      const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-filedrop-notice]')
+      const notice_id = zone?.dataset.filedropNotice
+      if (notice_id) hook.add_files(notice_id, paths)
     })
     return () => { unsub.then(f => f()) }
   }, [])
@@ -154,7 +163,6 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
               on_edit={(id, text) => hook.update(id, text)}
               on_vote={(id, vote) => hook.vote(id, vote)}
               on_delete={(id) => hook.remove(id)}
-              on_add_files={(id, paths) => hook.add_files(id, paths)}
               on_download={(id, fileId) => hook.mark_downloaded(id, fileId)}
             />
           ))}
