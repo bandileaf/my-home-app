@@ -203,6 +203,7 @@ export function App() {
               tabs={docs.map((d) => ({ path: d.path, title: doc_title(d) }))}
               activePath={active_path}
               onSelect={set_active_path}
+              onClose={handle_close_doc}
             />
           )}
           {active && (
