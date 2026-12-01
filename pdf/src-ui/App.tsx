@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
@@ -115,6 +116,13 @@ export function App() {
     })
     return () => { unsub.then((f) => f()) }
   }, [open_path])
+
+  // 네이티브 File 메뉴(Open.../Close Tab)에서 보내는 이벤트
+  useEffect(() => {
+    const unsub_open = listen('menu-open', () => { void handle_open() })
+    const unsub_close = listen('menu-close-tab', () => { if (active_path) handle_close_doc(active_path) })
+    return () => { unsub_open.then((f) => f()); unsub_close.then((f) => f()) }
+  }, [active_path])
 
   async function handle_open() {
     const picked = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)

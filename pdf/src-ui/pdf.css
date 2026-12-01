@@ -180,7 +180,12 @@ button { cursor: pointer; }
   color: var(--pdf-text-dim);
   padding: 10px 12px 6px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
+.pdf-searchpanel-header-actions { display: flex; align-items: center; gap: 2px; }
+.pdf-searchpanel-header-actions .pdf-searchpanel-toggle { width: 20px; height: 20px; }
 
 .pdf-editor-area {
   flex: 1;

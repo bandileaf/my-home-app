@@ -6,7 +6,8 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tauri::{Manager, State};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager, State};
 
 // 탭마다 독립된 Document를 열어 둘 수 있도록 경로를 key로 여러 문서를 보관한다.
 pub struct AppState {
@@ -191,6 +192,24 @@ pub fn run() {
         .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), log_path: log_path.clone() }))
         .invoke_handler(tauri::generate_handler![open_pdf, render_page, get_outline, search_pdf, close_pdf])
         .setup(|app| {
+            // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
+            // 코드 에디터 개념이라 PDF 뷰어에는 대응되는 기능이 없다.
+            let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
+            let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", true, Some("Ctrl+W"))?;
+            let exit_item = MenuItem::with_id(app, "file-exit", "Exit", true, None::<&str>)?;
+            let file_menu = Submenu::with_items(
+                app, "File", true,
+                &[&open_item, &close_tab_item, &PredefinedMenuItem::separator(app)?, &exit_item],
+            )?;
+            let menu = Menu::with_items(app, &[&file_menu])?;
+            app.set_menu(menu)?;
+            app.on_menu_event(|app, event| match event.id().as_ref() {
+                "file-open" => { app.emit("menu-open", ()).ok(); }
+                "file-close-tab" => { app.emit("menu-close-tab", ()).ok(); }
+                "file-exit" => app.exit(0),
+                _ => {}
+            });
+
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
                 .inner_size(1100.0, 760.0)

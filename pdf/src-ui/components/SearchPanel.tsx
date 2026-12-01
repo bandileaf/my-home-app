@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, CaseSensitive, WholeWord, Regex, FileText, Files } from 'lucide-react'
+import { ChevronDown, ChevronRight, CaseSensitive, WholeWord, Regex, FileText, Files, X, RefreshCw, Trash2, FoldVertical } from 'lucide-react'
 import type { DocumentSearchResult, SearchOptions, SearchScope } from '../types'
 
 interface SearchPanelProps {
@@ -62,12 +62,46 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
     })
   }
 
+  function refresh_search() {
+    if (query.trim()) run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope)
+  }
+
+  function clear_search() {
+    set_query('')
+    onSearch('', { matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope)
+  }
+
+  function collapse_all() {
+    if (!results) return
+    const pages = new Set<string>()
+    const docs = new Set<string>()
+    for (const d of results) {
+      docs.add(d.path)
+      for (const pg of d.matches) pages.add(`${d.path}#${pg.pageIndex}`)
+    }
+    set_collapsed_pages(pages)
+    set_collapsed_docs(docs)
+  }
+
   const total_matches = results?.reduce((sum, d) => sum + d.matches.reduce((s, m) => s + m.matches.length, 0), 0) ?? 0
   const total_pages = results?.reduce((sum, d) => sum + d.matches.length, 0) ?? 0
 
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">Search</div>
+      <div className="pdf-panel-header">
+        <span>Search</span>
+        <div className="pdf-searchpanel-header-actions">
+          <button className="pdf-searchpanel-toggle" title="Refresh" disabled={!hasDoc || !query.trim()} onClick={refresh_search}>
+            <RefreshCw size={13} />
+          </button>
+          <button className="pdf-searchpanel-toggle" title="Clear Search Results" disabled={!query && !results} onClick={clear_search}>
+            <Trash2 size={13} />
+          </button>
+          <button className="pdf-searchpanel-toggle" title="Collapse All" disabled={!results || results.length === 0} onClick={collapse_all}>
+            <FoldVertical size={13} />
+          </button>
+        </div>
+      </div>
 
       <div className="pdf-searchpanel-scope">
         <button
@@ -92,6 +126,11 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
           onChange={(e) => set_query(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope) }}
         />
+        {query && (
+          <button className="pdf-searchpanel-toggle" title="Clear" onClick={clear_search}>
+            <X size={14} />
+          </button>
+        )}
         <div className="pdf-searchpanel-toggles">
           <button
             className={`pdf-searchpanel-toggle ${match_case ? 'active' : ''}`}
