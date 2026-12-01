@@ -9,7 +9,11 @@ interface ViewerProps {
 // 페이지 전환은 항상 명시적 동작(이전/다음 버튼, 페이지 번호 입력)으로만 한다.
 export function Viewer({ image, loading, error }: ViewerProps) {
   return (
-    <div className="pdf-viewer">
+    <div
+      className="pdf-viewer"
+      onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
+      onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
+    >
       {error && <div className="pdf-error">{error}</div>}
       {!error && image && (
         <div className="pdf-page-wrap">
@@ -21,8 +25,8 @@ export function Viewer({ image, loading, error }: ViewerProps) {
           <div className="pdf-scroll-beyond" />
         </div>
       )}
-      {!error && loading && !image && <div className="pdf-loading">페이지 불러오는 중...</div>}
-      {!error && !loading && !image && <div className="pdf-empty-hint">PDF 파일을 열어주세요</div>}
+      {!error && loading && !image && <div className="pdf-loading">Loading page...</div>}
+      {!error && !loading && !image && <div className="pdf-empty-hint">Open a PDF file</div>}
     </div>
   )
 }

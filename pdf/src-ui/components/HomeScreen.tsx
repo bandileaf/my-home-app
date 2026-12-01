@@ -12,12 +12,12 @@ export function HomeScreen({ recent, onOpen, onOpenRecent }: HomeScreenProps) {
     <div className="pdf-home">
       <button className="pdf-home-open" onClick={onOpen}>
         <FolderOpen size={28} />
-        <span>PDF 파일 열기</span>
+        <span>Open PDF File</span>
       </button>
 
       {recent.length > 0 && (
         <div className="pdf-home-recent">
-          <h3>최근 파일</h3>
+          <h3>Recent Files</h3>
           <ul>
             {recent.map((f) => (
               <li key={f.path} onClick={() => onOpenRecent(f.path)}>

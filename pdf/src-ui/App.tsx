@@ -10,7 +10,7 @@ import { StatusBar } from './components/StatusBar'
 import { Viewer } from './components/Viewer'
 import { HomeScreen } from './components/HomeScreen'
 import { load_recent, push_recent } from './recent'
-import type { Metadata, OutlineNode, RecentFile, SearchMatch } from './types'
+import type { Metadata, OutlineNode, RecentFile, SearchMatch, SearchOptions } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
@@ -105,10 +105,12 @@ export function App() {
     load_page(page_index, next_dpi)
   }
 
-  async function handle_search(query: string) {
+  async function handle_search(query: string, opts: SearchOptions) {
     if (!query.trim()) { set_search_results(null); return }
     try {
-      const results = await invoke<SearchMatch[]>('search_pdf', { query })
+      const results = await invoke<SearchMatch[]>('search_pdf', {
+        query, matchCase: opts.matchCase, wholeWord: opts.wholeWord, useRegex: opts.useRegex,
+      })
       set_search_results(results)
       if (results.length > 0) handle_go_to_page(results[0].pageIndex)
     } catch (e) {

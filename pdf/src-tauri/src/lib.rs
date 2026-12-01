@@ -59,7 +59,7 @@ async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<Strin
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("열려 있는 문서가 없습니다")?;
+        let doc = guard.as_ref().ok_or("No document is open")?;
         let png = doc.render_page_png(page_index, dpi).map_err(|e| e.to_string())?;
         Ok(base64::engine::general_purpose::STANDARD.encode(png))
     })
@@ -80,7 +80,7 @@ async fn get_outline(state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
 
     let result: Result<Vec<OutlineNode>, String> = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("열려 있는 문서가 없습니다")?;
+        let doc = guard.as_ref().ok_or("No document is open")?;
         Ok(doc.outline())
     })
     .await
@@ -95,7 +95,13 @@ async fn get_outline(state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
 }
 
 #[tauri::command]
-async fn search_pdf(query: String, state: AS<'_>) -> Result<Vec<SearchMatch>, String> {
+async fn search_pdf(
+    query: String,
+    match_case: bool,
+    whole_word: bool,
+    use_regex: bool,
+    state: AS<'_>,
+) -> Result<Vec<SearchMatch>, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
     log_state.log(&format!("search_pdf: 요청 query={:?}", query));
@@ -104,8 +110,9 @@ async fn search_pdf(query: String, state: AS<'_>) -> Result<Vec<SearchMatch>, St
     let query_for_task = query.clone();
     let result: Result<Vec<SearchMatch>, String> = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("열려 있는 문서가 없습니다")?;
-        Ok(doc.search_text(&query_for_task))
+        let doc = guard.as_ref().ok_or("No document is open")?;
+        doc.search_text(&query_for_task, match_case, whole_word, use_regex)
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;

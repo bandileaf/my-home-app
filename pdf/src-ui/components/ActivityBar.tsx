@@ -13,21 +13,21 @@ interface ActivityBarProps {
 export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
   return (
     <div className="pdf-activitybar">
-      <button className="pdf-activity-btn" onClick={onOpen} title="파일 열기">
+      <button className="pdf-activity-btn" onClick={onOpen} title="Open File">
         <FolderOpen size={20} />
       </button>
       <div className="pdf-activity-sep" />
       <button
         className={`pdf-activity-btn ${active === 'pages' ? 'pdf-activity-active' : ''}`}
         onClick={() => onChange('pages')}
-        title="탐색기"
+        title="Explorer"
       >
         <Layers size={20} />
       </button>
       <button
         className={`pdf-activity-btn ${active === 'search' ? 'pdf-activity-active' : ''}`}
         onClick={() => onChange('search')}
-        title="검색"
+        title="Search"
       >
         <Search size={20} />
       </button>

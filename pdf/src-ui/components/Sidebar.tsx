@@ -46,10 +46,14 @@ interface SidebarProps {
 export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">탐색기</div>
-      <div className="pdf-outline">
-        {!outline && <div className="pdf-searchpanel-hint">열린 문서가 없습니다</div>}
-        {outline && outline.length === 0 && <div className="pdf-searchpanel-hint">목차 정보가 없습니다</div>}
+      <div className="pdf-panel-header">Explorer</div>
+      <div
+        className="pdf-outline"
+        onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
+        onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
+      >
+        {!outline && <div className="pdf-searchpanel-hint">No document open</div>}
+        {outline && outline.length === 0 && <div className="pdf-searchpanel-hint">No outline available</div>}
         {outline?.map((node, i) => (
           <Node key={i} node={node} depth={0} activePage={activePage} onJump={onJump} />
         ))}

@@ -11,7 +11,7 @@ export function TabBar({ title, onClose }: TabBarProps) {
       <div className="pdf-tab pdf-tab-active">
         <FileText size={14} />
         <span className="pdf-tab-title">{title}</span>
-        <button className="pdf-tab-close" onClick={onClose} title="닫기">
+        <button className="pdf-tab-close" onClick={onClose} title="Close">
           <X size={13} />
         </button>
       </div>

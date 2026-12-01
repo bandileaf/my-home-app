@@ -23,8 +23,8 @@ fn engine() -> &'static Pdfium {
         let bindings = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&dir))
             .or_else(|_| Pdfium::bind_to_system_library())
             .expect(
-                "pdfium 라이브러리를 찾을 수 없습니다. 실행 파일과 같은 폴더에 \
-                 pdfium.dll(Windows) 또는 libpdfium.so(Linux)를 배치하세요.",
+                "Could not find the pdfium library. Place pdfium.dll (Windows) or \
+                 libpdfium.so (Linux) next to the executable.",
             );
         Pdfium::new(bindings)
     })
@@ -32,12 +32,14 @@ fn engine() -> &'static Pdfium {
 
 #[derive(Debug, Error)]
 pub enum CoreError {
-    #[error("PDF 파일을 열 수 없습니다: {0}")]
+    #[error("Could not open PDF file: {0}")]
     Open(String),
-    #[error("페이지 번호가 범위를 벗어났습니다: {0}")]
+    #[error("Page number out of range: {0}")]
     PageOutOfRange(usize),
-    #[error("페이지 렌더링에 실패했습니다: {0}")]
+    #[error("Failed to render page: {0}")]
     Render(String),
+    #[error("Invalid search pattern: {0}")]
+    InvalidSearchPattern(String),
 }
 
 #[derive(Debug, Serialize)]
@@ -48,11 +50,22 @@ pub struct Metadata {
     pub page_count: usize,
 }
 
+// 검색어와 일치한 한 지점 — snippet은 그 지점 앞뒤 문맥을 포함한 짧은 한 줄이고,
+// highlightStart/End는 그 snippet 안에서 실제로 일치한 구간의 바이트 범위(하이라이트용).
+#[derive(Debug, Serialize, Clone)]
+pub struct LineMatch {
+    pub snippet: String,
+    #[serde(rename = "highlightStart")]
+    pub highlight_start: usize,
+    #[serde(rename = "highlightEnd")]
+    pub highlight_end: usize,
+}
+
 #[derive(Debug, Serialize)]
 pub struct SearchMatch {
     #[serde(rename = "pageIndex")]
     pub page_index: usize,
-    pub snippet: String,
+    pub matches: Vec<LineMatch>,
 }
 
 #[derive(Debug, Serialize)]
@@ -169,20 +182,66 @@ impl Document {
         }
     }
 
-    pub fn search_text(&self, query: &str) -> Vec<SearchMatch> {
-        let query_lower = query.to_lowercase();
-        self.inner
+    pub fn search_text(
+        &self,
+        query: &str,
+        match_case: bool,
+        whole_word: bool,
+        use_regex: bool,
+    ) -> Result<Vec<SearchMatch>, CoreError> {
+        if query.is_empty() {
+            return Ok(vec![]);
+        }
+        let base_pattern = if use_regex { query.to_string() } else { regex::escape(query) };
+        let pattern = if whole_word { format!(r"\b{}\b", base_pattern) } else { base_pattern };
+        let re = regex::RegexBuilder::new(&pattern)
+            .case_insensitive(!match_case)
+            .build()
+            .map_err(|e| CoreError::InvalidSearchPattern(e.to_string()))?;
+
+        Ok(self
+            .inner
             .pages()
             .iter()
             .enumerate()
             .filter_map(|(page_index, page)| {
-                let text = page.text().ok()?.all();
-                if text.to_lowercase().contains(&query_lower) {
-                    Some(SearchMatch { page_index, snippet: text })
-                } else {
-                    None
-                }
+                let raw = page.text().ok()?.all();
+                // 줄바꿈을 공백으로 바꿔도 바이트 길이가 같아 오프셋이 그대로 유효하다.
+                let text = raw.replace('\r', " ").replace('\n', " ");
+                let matches: Vec<LineMatch> = re
+                    .find_iter(&text)
+                    .map(|m| build_line_match(&text, m.start(), m.end()))
+                    .collect();
+                if matches.is_empty() { None } else { Some(SearchMatch { page_index, matches }) }
             })
-            .collect()
+            .collect())
+    }
+}
+
+const SNIPPET_CONTEXT_BYTES: usize = 40;
+
+fn floor_char_boundary(s: &str, mut idx: usize) -> usize {
+    while idx > 0 && !s.is_char_boundary(idx) { idx -= 1; }
+    idx
+}
+
+fn ceil_char_boundary(s: &str, mut idx: usize) -> usize {
+    while idx < s.len() && !s.is_char_boundary(idx) { idx += 1; }
+    idx
+}
+
+fn build_line_match(text: &str, start: usize, end: usize) -> LineMatch {
+    let snip_start = floor_char_boundary(text, start.saturating_sub(SNIPPET_CONTEXT_BYTES));
+    let snip_end = ceil_char_boundary(text, (end + SNIPPET_CONTEXT_BYTES).min(text.len()));
+    let snippet = &text[snip_start..snip_end];
+
+    let leading_ws = snippet.len() - snippet.trim_start().len();
+    let trimmed_end_len = snippet.trim_end().len();
+    let snippet = &snippet[leading_ws..trimmed_end_len];
+
+    LineMatch {
+        snippet: snippet.to_string(),
+        highlight_start: (start - snip_start).saturating_sub(leading_ws),
+        highlight_end: (end - snip_start).saturating_sub(leading_ws),
     }
 }

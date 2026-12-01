@@ -9,3 +9,4 @@ pdfium-render = { version = "0.9", features = ["thread_safe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "1"
+regex = "1"

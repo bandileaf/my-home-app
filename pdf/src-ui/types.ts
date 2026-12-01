@@ -4,9 +4,21 @@ export interface Metadata {
   pageCount: number
 }
 
+export interface SearchOptions {
+  matchCase: boolean
+  wholeWord: boolean
+  useRegex: boolean
+}
+
+export interface LineMatch {
+  snippet: string
+  highlightStart: number
+  highlightEnd: number
+}
+
 export interface SearchMatch {
   pageIndex: number
-  snippet: string
+  matches: LineMatch[]
 }
 
 export interface OutlineNode {
