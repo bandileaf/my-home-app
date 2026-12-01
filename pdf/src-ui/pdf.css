@@ -252,20 +252,24 @@ button { cursor: pointer; }
 .pdf-searchpanel-input {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px 8px;
+  gap: 2px;
+  margin: 0 10px 8px;
+  padding: 0 2px 0 6px;
+  border: 1px solid var(--pdf-border);
+  border-radius: 3px;
+  background: #ffffff;
   color: var(--pdf-text-dim);
   flex-shrink: 0;
 }
+.pdf-searchpanel-input:focus-within { border-color: var(--pdf-accent); }
 .pdf-searchpanel-input input {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--pdf-border);
-  border-radius: 3px;
-  padding: 3px 6px;
-  background: #ffffff;
+  border: none;
+  padding: 4px 2px;
+  background: transparent;
 }
-.pdf-searchpanel-input input:disabled { background: var(--pdf-bg); }
+.pdf-searchpanel-input input:disabled { background: transparent; }
 
 .pdf-searchpanel-scope {
   display: flex;
