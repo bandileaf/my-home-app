@@ -47,6 +47,7 @@ export function App() {
   const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
   const [resizing, set_resizing] = useState(false)
   const [viewport_width, set_viewport_width] = useState(0)
+  const [sidebar_visible, set_sidebar_visible] = useState(true)
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -201,13 +202,15 @@ export function App() {
           onZoom={handle_zoom}
           onFitWidth={handle_fit_width}
           onRotate={handle_rotate}
-          onToggleOutline={() => set_panel('pages')}
-          onToggleSearch={() => set_panel('search')}
+          sidebarVisible={sidebar_visible}
+          onToggleSidebar={() => set_sidebar_visible((v) => !v)}
+          onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
         />
       )}
       <div className="pdf-main-row">
-        <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} />
+        <ActivityBar active={panel} onChange={(k) => { set_panel(k); set_sidebar_visible(true) }} onOpen={handle_open} />
 
+        {sidebar_visible && (
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
           {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
@@ -226,6 +229,7 @@ export function App() {
             onMouseDown={() => set_resizing(true)}
           />
         </div>
+        )}
 
         <div className="pdf-editor-area">
           {docs.length > 0 && (
