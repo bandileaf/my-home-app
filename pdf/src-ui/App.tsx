@@ -14,6 +14,9 @@ import type { Metadata, OutlineNode, RecentFile, SearchMatch } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
+const DEFAULT_SIDEPANEL_WIDTH = 240
+const MIN_SIDEPANEL_WIDTH = 170
+const MAX_SIDEPANEL_WIDTH = 480
 
 export function App() {
   const [recent, set_recent] = useState<RecentFile[]>([])
@@ -27,8 +30,25 @@ export function App() {
   const [panel, set_panel] = useState<SidePanelKind>('pages')
   const [search_results, set_search_results] = useState<SearchMatch[] | null>(null)
   const [outline, set_outline] = useState<OutlineNode[] | null>(null)
+  const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
+  const [resizing, set_resizing] = useState(false)
 
   useEffect(() => { set_recent(load_recent()) }, [])
+
+  useEffect(() => {
+    if (!resizing) return
+    function on_move(e: MouseEvent) {
+      const next = e.clientX - 48 // 액티비티바(48px) 너비만큼 보정
+      set_sidepanel_width(Math.min(MAX_SIDEPANEL_WIDTH, Math.max(MIN_SIDEPANEL_WIDTH, next)))
+    }
+    function on_up() { set_resizing(false) }
+    document.addEventListener('mousemove', on_move)
+    document.addEventListener('mouseup', on_up)
+    return () => {
+      document.removeEventListener('mousemove', on_move)
+      document.removeEventListener('mouseup', on_up)
+    }
+  }, [resizing])
 
   const load_page = useCallback(async (index: number, zoom: number) => {
     set_loading(true)
@@ -104,12 +124,16 @@ export function App() {
       <div className="pdf-main-row">
         <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} />
 
-        <div className="pdf-sidepanel">
+        <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
           {panel === 'pages' ? (
             <Sidebar outline={outline} activePage={page_index} onJump={handle_go_to_page} />
           ) : (
             <SearchPanel hasDoc={!!meta} onSearch={handle_search} results={search_results} onJump={handle_go_to_page} />
           )}
+          <div
+            className={`pdf-sidepanel-resize ${resizing ? 'pdf-sidepanel-resize-active' : ''}`}
+            onMouseDown={() => set_resizing(true)}
+          />
         </div>
 
         <div className="pdf-editor-area">

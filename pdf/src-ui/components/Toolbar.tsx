@@ -27,7 +27,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom }: Toolb
     <div className="pdf-toolbar">
       <div className="pdf-page-nav">
         <button className="pdf-btn" disabled={pageIndex <= 0} onClick={() => onGoToPage(pageIndex - 1)}>
-          <ChevronLeft size={18} />
+          <ChevronLeft size={16} />
         </button>
         <input
           className="pdf-page-input"
@@ -38,7 +38,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom }: Toolb
         />
         <span>/ {pageCount}</span>
         <button className="pdf-btn" disabled={pageIndex >= pageCount - 1} onClick={() => onGoToPage(pageIndex + 1)}>
-          <ChevronRight size={18} />
+          <ChevronRight size={16} />
         </button>
       </div>
 

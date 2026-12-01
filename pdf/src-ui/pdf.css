@@ -69,10 +69,12 @@ button { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 26px;
+  height: 26px;
   border: none;
   background: transparent;
-  border-radius: 4px;
-  padding: 4px;
+  border-radius: 5px;
+  padding: 0;
   color: var(--pdf-text-dim);
 }
 .pdf-btn:hover { background: var(--pdf-bg); }
@@ -81,7 +83,7 @@ button { cursor: pointer; }
 .pdf-page-nav, .pdf-zoom {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .pdf-page-input {
@@ -105,7 +107,7 @@ button { cursor: pointer; }
 .pdf-activitybar {
   width: 48px;
   flex-shrink: 0;
-  background: var(--pdf-bg);
+  background: #ffffff;
   border-right: 1px solid var(--pdf-border);
   display: flex;
   flex-direction: column;
@@ -131,13 +133,28 @@ button { cursor: pointer; }
 .pdf-activity-sep { width: 28px; height: 1px; background: var(--pdf-border); margin: 6px 0; }
 
 .pdf-sidepanel {
-  width: 240px;
   flex-shrink: 0;
   border-right: 1px solid var(--pdf-border);
-  background: var(--pdf-bg);
+  background: #ffffff;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.pdf-sidepanel-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 10;
+}
+.pdf-sidepanel-resize:hover,
+.pdf-sidepanel-resize-active {
+  background: var(--pdf-accent);
+  opacity: 0.5;
 }
 
 .pdf-panel {
