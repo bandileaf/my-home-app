@@ -26,7 +26,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
-  const loading_ref = useRef<Set<number>>(new Set())
+  const fresh_key_ref = useRef<Record<number, string>>({})
+  const loading_ref = useRef<Set<string>>(new Set())
 
   const swapped = rotation === 90 || rotation === 270
   const page_h = pageSize ? ((swapped ? pageSize.width : pageSize.height) * dpi) / 72 : 0
@@ -46,8 +47,11 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 문서·배율·회전이 바뀌면 이전 캐시는 의미가 없다.
-  useEffect(() => { set_images({}); loading_ref.current.clear() }, [path, dpi, rotation])
+  // 문서가 바뀔 때만 캐시를 완전히 비운다. 줌/회전은 일부러 비우지 않는다 —
+  // 전에 받아둔(해상도가 다른) 이미지를 새 크기로 늘려서라도 계속 보여주고,
+  // 그 사이에 조용히 새 해상도로 다시 받아온 뒤 바뀐 것만 교체한다. 그래야
+  // 줌 버튼을 연타해도 매번 빈 "Loading..." 칸으로 번쩍이지 않는다.
+  useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear() }, [path])
 
   // 명시적 점프(페이지 입력/목차/검색 클릭 — scrollEpoch 증가)일 때만 강제로
   // 페이지 맨 위로 스크롤을 옮긴다. row_h는 일부러 deps에서 뺐다 — 안 그러면
@@ -75,12 +79,17 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
 
   function ensure_loaded(index: number) {
     if (index < 0 || index >= pageCount) return
-    if (images[index] || loading_ref.current.has(index)) return
-    loading_ref.current.add(index)
+    const key = `${dpi}:${rotation}`
+    const load_key = `${index}:${key}`
+    if (fresh_key_ref.current[index] === key || loading_ref.current.has(load_key)) return
+    loading_ref.current.add(load_key)
     invoke<string>('render_page', { path, pageIndex: index, dpi, rotation })
-      .then((b64) => set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` })))
-      .catch(() => { /* 실패한 페이지는 조용히 빈 칸으로 둔다 */ })
-      .finally(() => { loading_ref.current.delete(index) })
+      .then((b64) => {
+        fresh_key_ref.current[index] = key
+        set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` }))
+      })
+      .catch(() => { /* 실패하면 예전 이미지(있다면)를 그대로 둔다 */ })
+      .finally(() => { loading_ref.current.delete(load_key) })
   }
 
   useEffect(() => {
@@ -113,17 +122,23 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
       onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
     >
       <div style={{ height: before_h, flexShrink: 0 }} />
-      {Array.from({ length: end - start + 1 }, (_, i) => start + i).map((idx) => (
-        <div key={idx} className="pdf-page-wrap" style={{ marginBottom: PAGE_GAP }}>
-          {images[idx] ? (
-            <img className="pdf-page-image" src={images[idx]} alt="" width={page_w} height={page_h} />
-          ) : (
-            <div className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
-              Loading page {idx + 1}...
-            </div>
-          )}
-        </div>
-      ))}
+      {Array.from({ length: end - start + 1 }, (_, i) => start + i).map((idx) => {
+        const is_stale = fresh_key_ref.current[idx] !== `${dpi}:${rotation}`
+        return (
+          <div key={idx} className="pdf-page-wrap" style={{ marginBottom: PAGE_GAP }}>
+            {images[idx] ? (
+              <img
+                className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
+                src={images[idx]} alt="" width={page_w} height={page_h}
+              />
+            ) : (
+              <div className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
+                Loading page {idx + 1}...
+              </div>
+            )}
+          </div>
+        )
+      })}
       <div style={{ height: after_h, flexShrink: 0 }} />
       <div className="pdf-scroll-beyond" />
     </div>

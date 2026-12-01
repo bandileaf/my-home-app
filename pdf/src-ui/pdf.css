@@ -431,7 +431,7 @@ button { cursor: pointer; }
   overflow: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start; /* center 대신 — 확대해서 폭이 넘치면 스크롤이 막히는 걸 방지 */
   padding: 24px 24px 0;
   background: #ffffff;
 }
@@ -450,12 +450,11 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 100%;
+  margin: 0 auto; /* 확대해서 폭이 넘쳐도 좌우 스크롤이 막히지 않도록 */
 }
 
 .pdf-page-image {
   border: 1px solid var(--pdf-border);
-  max-width: 100%;
   opacity: 1;
   transition: opacity 0.12s ease;
 }
