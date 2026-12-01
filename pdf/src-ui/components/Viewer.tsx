@@ -7,9 +7,11 @@ interface ViewerProps {
   pageCount: number
   pageSize: PageSize | null
   dpi: number
+  rotation: number
   pageIndex: number
   scrollEpoch: number
   onPageChange: (index: number) => void
+  onViewportWidth: (width: number) => void
   error: string | null
 }
 
@@ -20,18 +22,32 @@ const WINDOW = 3 // 현재 페이지 기준 앞뒤로 이만큼만 실제로 렌
 // 뷰어. 수천 페이지짜리 문서도 버틸 수 있도록 현재 보이는 페이지 주변 몇 장만
 // 실제로 렌더링하고, 나머지는 위/아래 여백 div로 자리만 차지하게 한다
 // (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
-export function Viewer({ path, pageCount, pageSize, dpi, pageIndex, scrollEpoch, onPageChange, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, scrollEpoch, onPageChange, onViewportWidth, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
   const loading_ref = useRef<Set<number>>(new Set())
 
-  const page_h = pageSize ? (pageSize.height * dpi) / 72 : 0
-  const page_w = pageSize ? (pageSize.width * dpi) / 72 : 0
+  const swapped = rotation === 90 || rotation === 270
+  const page_h = pageSize ? ((swapped ? pageSize.width : pageSize.height) * dpi) / 72 : 0
+  const page_w = pageSize ? ((swapped ? pageSize.height : pageSize.width) * dpi) / 72 : 0
   const row_h = page_h + PAGE_GAP
 
-  // 문서나 배율이 바뀌면 이전 캐시는 의미가 없다.
-  useEffect(() => { set_images({}); loading_ref.current.clear() }, [path, dpi])
+  // Fit Width 계산을 위해 실제 뷰 영역 폭을 부모에 알려준다.
+  useEffect(() => {
+    const el = container_ref.current
+    if (!el) return
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (w) onViewportWidth(w)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 문서·배율·회전이 바뀌면 이전 캐시는 의미가 없다.
+  useEffect(() => { set_images({}); loading_ref.current.clear() }, [path, dpi, rotation])
 
   // 명시적 점프(페이지 입력/목차/검색 클릭/줌 — scrollEpoch 증가)일 때만 강제로
   // 스크롤 위치를 옮긴다. 사용자가 손으로 스크롤하는 중에는 건드리지 않는다.
@@ -47,7 +63,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, pageIndex, scrollEpoch,
     if (index < 0 || index >= pageCount) return
     if (images[index] || loading_ref.current.has(index)) return
     loading_ref.current.add(index)
-    invoke<string>('render_page', { path, pageIndex: index, dpi })
+    invoke<string>('render_page', { path, pageIndex: index, dpi, rotation })
       .then((b64) => set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` })))
       .catch(() => { /* 실패한 페이지는 조용히 빈 칸으로 둔다 */ })
       .finally(() => { loading_ref.current.delete(index) })
@@ -57,7 +73,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, pageIndex, scrollEpoch,
     if (row_h === 0) return
     for (let i = Math.max(0, center - WINDOW); i <= Math.min(pageCount - 1, center + WINDOW); i++) ensure_loaded(i)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, path, dpi, row_h])
+  }, [center, path, dpi, rotation, row_h])
 
   function handle_scroll() {
     const el = container_ref.current

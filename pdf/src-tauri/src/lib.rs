@@ -83,14 +83,14 @@ async fn get_page_size(path: String, page_index: usize, state: AS<'_>) -> Result
 // 페이지 넘길 때마다(썸네일 포함) 아주 자주 호출되므로 성공 시에는 로그를 남기지
 // 않고, 실패했을 때만 남긴다 — 그 외 명령은 호출 빈도가 낮아 성공도 계속 남긴다.
 #[tauri::command]
-async fn render_page(path: String, page_index: usize, dpi: f32, state: AS<'_>) -> Result<String, String> {
+async fn render_page(path: String, page_index: usize, dpi: f32, rotation: u16, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
-        let png = doc.render_page_png(page_index, dpi).map_err(|e| e.to_string())?;
+        let png = doc.render_page_png(page_index, dpi, rotation).map_err(|e| e.to_string())?;
         Ok(base64::engine::general_purpose::STANDARD.encode(png))
     })
     .await

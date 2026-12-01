@@ -157,16 +157,30 @@ impl Document {
     }
 
     /// dpi 기준으로 페이지를 PNG로 렌더링한다. 뷰어의 본문 페이지와 썸네일이
-    /// dpi 값만 다르게 주고 동일한 경로를 공유한다.
-    pub fn render_page_png(&self, page_index: usize, dpi: f32) -> Result<Vec<u8>, CoreError> {
+    /// dpi 값만 다르게 주고 동일한 경로를 공유한다. rotation_degrees는
+    /// 0/90/180/270만 유효하며, 90/270일 때는 가로/세로가 뒤바뀐다.
+    pub fn render_page_png(&self, page_index: usize, dpi: f32, rotation_degrees: u16) -> Result<Vec<u8>, CoreError> {
         let page = self.page_at(page_index)?;
 
-        let target_width = ((page.width().value * dpi / 72.0) as i32).max(1);
-        let target_height = ((page.height().value * dpi / 72.0) as i32).max(1);
+        let rotation = match rotation_degrees % 360 {
+            90 => PdfPageRenderRotation::Degrees90,
+            180 => PdfPageRenderRotation::Degrees180,
+            270 => PdfPageRenderRotation::Degrees270,
+            _ => PdfPageRenderRotation::None,
+        };
+        let swapped = matches!(rotation, PdfPageRenderRotation::Degrees90 | PdfPageRenderRotation::Degrees270);
+        let (raw_w, raw_h) = (page.width().value, page.height().value);
+        let (base_w, base_h) = if swapped { (raw_h, raw_w) } else { (raw_w, raw_h) };
 
+        let target_width = ((base_w * dpi / 72.0) as i32).max(1);
+        let target_height = ((base_h * dpi / 72.0) as i32).max(1);
+
+        // do_rotate_constraints=false: target_width/height는 이미 회전을 반영해
+        // 직접 계산해뒀으므로, 라이브러리가 제약을 다시 뒤바꾸지 않게 한다.
         let render_config = PdfRenderConfig::new()
             .set_target_width(target_width)
-            .set_maximum_height(target_height);
+            .set_maximum_height(target_height)
+            .rotate(rotation, false);
 
         let bitmap = page
             .render_with_config(&render_config)

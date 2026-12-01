@@ -28,6 +28,7 @@ interface OpenDoc {
   pageIndex: number
   scrollEpoch: number // bump this to force the Viewer to jump to pageIndex
   dpi: number
+  rotation: number // 0 | 90 | 180 | 270
   error: string | null
   outline: OutlineNode[] | null
 }
@@ -45,6 +46,7 @@ export function App() {
   const [search_results, set_search_results] = useState<DocumentSearchResult[] | null>(null)
   const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
   const [resizing, set_resizing] = useState(false)
+  const [viewport_width, set_viewport_width] = useState(0)
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -86,7 +88,7 @@ export function App() {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, error: null, outline: null,
+        dpi: DEFAULT_DPI, rotation: 0, error: null, outline: null,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -158,6 +160,21 @@ export function App() {
     patch_doc(active.path, { dpi: next_dpi, scrollEpoch: active.scrollEpoch + 1 })
   }
 
+  function handle_rotate() {
+    if (!active) return
+    patch_doc(active.path, { rotation: (active.rotation + 90) % 360, scrollEpoch: active.scrollEpoch + 1 })
+  }
+
+  // 뷰어 폭에 페이지 가로폭이 딱 맞도록 dpi를 역산한다.
+  function handle_fit_width() {
+    if (!active || !active.pageSize || viewport_width === 0) return
+    const swapped = active.rotation === 90 || active.rotation === 270
+    const width_pt = swapped ? active.pageSize.height : active.pageSize.width
+    const usable_px = viewport_width - 48 // .pdf-viewer의 좌우 padding(24px * 2)
+    const next_dpi = Math.max(40, Math.min(400, Math.floor((usable_px / width_pt) * 72)))
+    handle_zoom(next_dpi)
+  }
+
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
     if (!query.trim()) { set_search_results(null); return }
     try {
@@ -182,6 +199,10 @@ export function App() {
           dpi={active.dpi}
           onGoToPage={(index) => handle_go_to_page(active.path, index)}
           onZoom={handle_zoom}
+          onFitWidth={handle_fit_width}
+          onRotate={handle_rotate}
+          onToggleOutline={() => set_panel('pages')}
+          onToggleSearch={() => set_panel('search')}
         />
       )}
       <div className="pdf-main-row">
@@ -222,9 +243,11 @@ export function App() {
               pageCount={active.meta.pageCount}
               pageSize={active.pageSize}
               dpi={active.dpi}
+              rotation={active.rotation}
               pageIndex={active.pageIndex}
               scrollEpoch={active.scrollEpoch}
               onPageChange={(index) => handle_page_change(active.path, index)}
+              onViewportWidth={set_viewport_width}
               error={active.error}
             />
           ) : (

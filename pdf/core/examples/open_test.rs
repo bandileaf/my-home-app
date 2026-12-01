@@ -7,7 +7,7 @@ fn main() {
         Ok(doc) => {
             let meta = doc.metadata();
             println!("OK: pages={} title={:?} author={:?}", meta.page_count, meta.title, meta.author);
-            match doc.render_page_png(0, 150.0) {
+            match doc.render_page_png(0, 150.0, 0) {
                 Ok(bytes) => println!("render page0 OK: {} bytes", bytes.len()),
                 Err(e) => println!("render page0 ERROR: {}", e),
             }

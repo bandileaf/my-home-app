@@ -65,13 +65,29 @@ button { cursor: pointer; }
 .pdf-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
   padding: 4px 10px;
   border-bottom: 1px solid var(--pdf-border);
   flex-shrink: 0;
   background: #ffffff;
+  overflow-x: auto;
 }
+
+.pdf-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.pdf-toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--pdf-border);
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+.pdf-toolbar-caret { color: var(--pdf-text-dim); margin-right: 2px; flex-shrink: 0; }
+.pdf-toolbar-spacer { flex: 1; min-width: 12px; }
 
 .pdf-btn {
   display: inline-flex;
@@ -84,15 +100,11 @@ button { cursor: pointer; }
   border-radius: 5px;
   padding: 0;
   color: var(--pdf-text-dim);
+  flex-shrink: 0;
 }
 .pdf-btn:hover { background: var(--pdf-bg); }
 .pdf-btn:disabled { opacity: 0.35; cursor: default; }
-
-.pdf-page-nav, .pdf-zoom {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.pdf-btn.active { background: #fde2e2; color: var(--pdf-accent); }
 
 .pdf-page-input {
   width: 38px;
