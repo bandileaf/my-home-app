@@ -193,20 +193,18 @@ export function App() {
 
   return (
     <div className="pdf-app">
-      {active && (
-        <Toolbar
-          pageIndex={active.pageIndex}
-          pageCount={active.meta.pageCount}
-          dpi={active.dpi}
-          onGoToPage={(index) => handle_go_to_page(active.path, index)}
-          onZoom={handle_zoom}
-          onFitWidth={handle_fit_width}
-          onRotate={handle_rotate}
-          sidebarVisible={sidebar_visible}
-          onToggleSidebar={() => set_sidebar_visible((v) => !v)}
-          onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
-        />
-      )}
+      <Toolbar
+        pageIndex={active?.pageIndex ?? 0}
+        pageCount={active?.meta.pageCount ?? 0}
+        dpi={active?.dpi ?? DEFAULT_DPI}
+        onGoToPage={(index) => { if (active) handle_go_to_page(active.path, index) }}
+        onZoom={handle_zoom}
+        onFitWidth={handle_fit_width}
+        onRotate={handle_rotate}
+        sidebarVisible={sidebar_visible}
+        onToggleSidebar={() => set_sidebar_visible((v) => !v)}
+        onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
+      />
       <div className="pdf-main-row">
         <ActivityBar active={panel} onChange={(k) => { set_panel(k); set_sidebar_visible(true) }} onOpen={handle_open} />
 
