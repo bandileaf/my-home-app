@@ -20,7 +20,7 @@ export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
       <button
         className={`pdf-activity-btn ${active === 'pages' ? 'pdf-activity-active' : ''}`}
         onClick={() => onChange('pages')}
-        title="Explorer"
+        title="Index"
       >
         <Layers size={20} />
       </button>

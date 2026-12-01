@@ -46,7 +46,7 @@ interface SidebarProps {
 export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">Explorer</div>
+      <div className="pdf-panel-header">Index</div>
       <div
         className="pdf-outline"
         onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
