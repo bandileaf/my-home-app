@@ -2,13 +2,25 @@ mod system;
 
 use base64::Engine;
 use family_pdf_core::{Document, Metadata, OutlineNode, SearchMatch};
+use serde::Serialize;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{Manager, State};
 
+// 탭마다 독립된 Document를 열어 둘 수 있도록 경로를 key로 여러 문서를 보관한다.
 pub struct AppState {
-    pub doc: Mutex<Option<Document>>,
+    pub docs: Mutex<HashMap<String, Document>>,
     pub log_path: std::path::PathBuf,
+}
+
+// "전체 문서에서 검색" 결과를 문서별로 묶어 반환하기 위한 래퍼 — "현재 문서만"
+// 검색일 때도 항상 이 형태(0~1개 원소의 배열)로 반환해 프론트가 한 가지 모양만
+// 다루면 되게 한다.
+#[derive(Debug, Serialize)]
+pub struct DocumentSearchResult {
+    pub path: String,
+    pub matches: Vec<SearchMatch>,
 }
 
 impl AppState {
@@ -33,7 +45,7 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let doc = Document::open(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
         let meta = doc.metadata();
-        *state.doc.lock().unwrap() = Some(doc);
+        state.docs.lock().unwrap().insert(path_for_task, doc);
         Ok(meta)
     })
     .await
@@ -53,13 +65,13 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
 // 페이지 넘길 때마다(썸네일 포함) 아주 자주 호출되므로 성공 시에는 로그를 남기지
 // 않고, 실패했을 때만 남긴다 — 그 외 명령은 호출 빈도가 낮아 성공도 계속 남긴다.
 #[tauri::command]
-async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<String, String> {
+async fn render_page(path: String, page_index: usize, dpi: f32, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
 
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("No document is open")?;
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
         let png = doc.render_page_png(page_index, dpi).map_err(|e| e.to_string())?;
         Ok(base64::engine::general_purpose::STANDARD.encode(png))
     })
@@ -73,14 +85,14 @@ async fn render_page(page_index: usize, dpi: f32, state: AS<'_>) -> Result<Strin
 }
 
 #[tauri::command]
-async fn get_outline(state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
+async fn get_outline(path: String, state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
     let started = Instant::now();
 
     let result: Result<Vec<OutlineNode>, String> = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("No document is open")?;
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
         Ok(doc.outline())
     })
     .await
@@ -94,34 +106,61 @@ async fn get_outline(state: AS<'_>) -> Result<Vec<OutlineNode>, String> {
     result
 }
 
+// 탭을 닫을 때 해당 문서를 메모리에서 반납한다(Pdfium 핸들 포함).
+#[tauri::command]
+fn close_pdf(path: String, state: AS<'_>) {
+    state.docs.lock().unwrap().remove(&path);
+    state.log(&format!("close_pdf: path={}", path));
+}
+
+// scope="current"면 path 하나만, scope="all"이면 열려 있는 모든 문서를 훑어
+// 문서별로 묶어 반환한다 — 프론트는 두 경우 모두 Vec<DocumentSearchResult>
+// (0~N개 문서) 한 가지 모양만 다루면 된다.
 #[tauri::command]
 async fn search_pdf(
+    scope: String,
+    path: Option<String>,
     query: String,
     match_case: bool,
     whole_word: bool,
     use_regex: bool,
     state: AS<'_>,
-) -> Result<Vec<SearchMatch>, String> {
+) -> Result<Vec<DocumentSearchResult>, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    log_state.log(&format!("search_pdf: 요청 query={:?}", query));
+    log_state.log(&format!("search_pdf: 요청 query={:?} scope={}", query, scope));
     let started = Instant::now();
 
     let query_for_task = query.clone();
-    let result: Result<Vec<SearchMatch>, String> = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.doc.lock().unwrap();
-        let doc = guard.as_ref().ok_or("No document is open")?;
-        doc.search_text(&query_for_task, match_case, whole_word, use_regex)
-            .map_err(|e| e.to_string())
+    let result: Result<Vec<DocumentSearchResult>, String> = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        if scope == "current" {
+            let target = path.ok_or("No document is open")?;
+            let doc = guard.get(&target).ok_or("No document is open")?;
+            let matches = doc.search_text(&query_for_task, match_case, whole_word, use_regex)
+                .map_err(|e| e.to_string())?;
+            Ok(if matches.is_empty() { vec![] } else { vec![DocumentSearchResult { path: target, matches }] })
+        } else {
+            let mut results = Vec::new();
+            for (doc_path, doc) in guard.iter() {
+                let matches = doc.search_text(&query_for_task, match_case, whole_word, use_regex)
+                    .map_err(|e| e.to_string())?;
+                if !matches.is_empty() {
+                    results.push(DocumentSearchResult { path: doc_path.clone(), matches });
+                }
+            }
+            results.sort_by(|a, b| a.path.cmp(&b.path));
+            Ok(results)
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
 
     let elapsed_ms = started.elapsed().as_millis();
     match &result {
-        Ok(matches) => log_state.log(&format!(
-            "search_pdf: 성공 query={:?} matches={} elapsed_ms={}",
-            query, matches.len(), elapsed_ms
+        Ok(results) => log_state.log(&format!(
+            "search_pdf: 성공 query={:?} docs={} elapsed_ms={}",
+            query, results.len(), elapsed_ms
         )),
         Err(e) => log_state.log(&format!("search_pdf: 실패 query={:?} err={} elapsed_ms={}", query, e, elapsed_ms)),
     }
@@ -149,8 +188,8 @@ pub fn run() {
                 let _ = win.set_focus();
             }
         }))
-        .manage(Arc::new(AppState { doc: Mutex::new(None), log_path: log_path.clone() }))
-        .invoke_handler(tauri::generate_handler![open_pdf, render_page, get_outline, search_pdf])
+        .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), log_path: log_path.clone() }))
+        .invoke_handler(tauri::generate_handler![open_pdf, render_page, get_outline, search_pdf, close_pdf])
         .setup(|app| {
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")

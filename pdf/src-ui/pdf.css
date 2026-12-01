@@ -201,12 +201,18 @@ button { cursor: pointer; }
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  background: #ffffff;
+  background: var(--pdf-bg);
   border-right: 1px solid var(--pdf-border);
-  border-top: 2px solid var(--pdf-accent);
+  border-top: 2px solid transparent;
   font-size: 13px;
-  color: var(--pdf-text);
+  color: var(--pdf-text-dim);
   max-width: 220px;
+  cursor: pointer;
+}
+.pdf-tab-active {
+  background: #ffffff;
+  border-top-color: var(--pdf-accent);
+  color: var(--pdf-text);
 }
 .pdf-tab-title {
   overflow: hidden;
@@ -255,6 +261,14 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 .pdf-searchpanel-input input:disabled { background: var(--pdf-bg); }
+
+.pdf-searchpanel-scope {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px 6px;
+  flex-shrink: 0;
+}
 
 .pdf-searchpanel-toggles {
   display: flex;
@@ -323,6 +337,8 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
 }
+.pdf-searchpanel-doc-header { font-weight: 700; background: var(--pdf-bg); }
+.pdf-searchpanel-nested { padding-left: 20px; font-weight: 400; }
 .pdf-searchpanel-item {
   padding: 3px 12px 3px 26px;
   cursor: pointer;
@@ -340,6 +356,7 @@ button { cursor: pointer; }
   border-radius: 2px;
   padding: 0 1px;
 }
+.pdf-searchpanel-nested-item { padding-left: 44px; }
 
 /* ── 탐색기(목차 트리) ── */
 

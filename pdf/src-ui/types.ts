@@ -10,6 +10,8 @@ export interface SearchOptions {
   useRegex: boolean
 }
 
+export type SearchScope = 'current' | 'all'
+
 export interface LineMatch {
   snippet: string
   highlightStart: number
@@ -19,6 +21,11 @@ export interface LineMatch {
 export interface SearchMatch {
   pageIndex: number
   matches: LineMatch[]
+}
+
+export interface DocumentSearchResult {
+  path: string
+  matches: SearchMatch[]
 }
 
 export interface OutlineNode {

@@ -1,26 +1,30 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, CaseSensitive, WholeWord, Regex, FileText } from 'lucide-react'
-import type { SearchMatch, SearchOptions } from '../types'
+import { ChevronDown, ChevronRight, CaseSensitive, WholeWord, Regex, FileText, Files } from 'lucide-react'
+import type { DocumentSearchResult, SearchOptions, SearchScope } from '../types'
 
 interface SearchPanelProps {
   hasDoc: boolean
-  onSearch: (query: string, opts: SearchOptions) => void
-  results: SearchMatch[] | null
-  onJump: (pageIndex: number) => void
+  onSearch: (query: string, opts: SearchOptions, scope: SearchScope) => void
+  results: DocumentSearchResult[] | null
+  onJump: (path: string, pageIndex: number) => void
+  getTitle: (path: string) => string
 }
 
-// VS Code SEARCH 패널과 동일한 아이콘(Aa/ab/.*)의 대소문자·단어·정규식 토글 —
-// 토글을 누르면 그 자리에서 바로 다시 검색한다. "파일 포함/제외"나 "바꾸기"는
-// PDF 한 문서만 열려 있는 뷰어에는 대응되는 개념이 없어 넣지 않았다.
-export function SearchPanel({ hasDoc, onSearch, results, onJump }: SearchPanelProps) {
+// VS Code SEARCH 패널과 동일한 아이콘(Aa/ab/.*)의 대소문자·단어·정규식 토글에
+// 더해, 여러 PDF 탭을 동시에 열 수 있다는 점 때문에 "현재 문서만" / "열려 있는
+// 전체 문서" 범위 토글을 추가로 둔다. "바꾸기"나 "파일 포함/제외"는 PDF 뷰어에는
+// 대응되는 개념이 없어 넣지 않았다.
+export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: SearchPanelProps) {
   const [query, set_query] = useState('')
   const [match_case, set_match_case] = useState(false)
   const [whole_word, set_whole_word] = useState(false)
   const [use_regex, set_use_regex] = useState(false)
-  const [collapsed, set_collapsed] = useState<Set<number>>(new Set())
+  const [scope, set_scope] = useState<SearchScope>('current')
+  const [collapsed_pages, set_collapsed_pages] = useState<Set<string>>(new Set())
+  const [collapsed_docs, set_collapsed_docs] = useState<Set<string>>(new Set())
 
-  function run_search(opts: SearchOptions) {
-    onSearch(query, opts)
+  function run_search(opts: SearchOptions, next_scope: SearchScope) {
+    onSearch(query, opts, next_scope)
   }
 
   function toggle_option(which: keyof SearchOptions) {
@@ -32,30 +36,61 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump }: SearchPanelPr
     set_match_case(next.matchCase)
     set_whole_word(next.wholeWord)
     set_use_regex(next.useRegex)
-    if (query.trim()) run_search(next)
+    if (query.trim()) run_search(next, scope)
   }
 
-  function toggle_collapsed(page_index: number) {
-    set_collapsed((prev) => {
+  function change_scope(next_scope: SearchScope) {
+    set_scope(next_scope)
+    if (query.trim()) run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, next_scope)
+  }
+
+  function toggle_page(key: string) {
+    set_collapsed_pages((prev) => {
       const next = new Set(prev)
-      if (next.has(page_index)) next.delete(page_index)
-      else next.add(page_index)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   }
 
-  const total_matches = results?.reduce((sum, r) => sum + r.matches.length, 0) ?? 0
+  function toggle_doc(path: string) {
+    set_collapsed_docs((prev) => {
+      const next = new Set(prev)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }
+
+  const total_matches = results?.reduce((sum, d) => sum + d.matches.reduce((s, m) => s + m.matches.length, 0), 0) ?? 0
+  const total_pages = results?.reduce((sum, d) => sum + d.matches.length, 0) ?? 0
 
   return (
     <div className="pdf-panel">
       <div className="pdf-panel-header">Search</div>
+
+      <div className="pdf-searchpanel-scope">
+        <button
+          className={`pdf-searchpanel-toggle ${scope === 'current' ? 'active' : ''}`}
+          title="Current Document" disabled={!hasDoc} onClick={() => change_scope('current')}
+        >
+          <FileText size={14} />
+        </button>
+        <button
+          className={`pdf-searchpanel-toggle ${scope === 'all' ? 'active' : ''}`}
+          title="All Open Documents" disabled={!hasDoc} onClick={() => change_scope('all')}
+        >
+          <Files size={14} />
+        </button>
+      </div>
+
       <div className="pdf-searchpanel-input">
         <input
           placeholder={hasDoc ? 'Search in document...' : 'Open a document first'}
           value={query}
           disabled={!hasDoc}
           onChange={(e) => set_query(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope) }}
         />
         <div className="pdf-searchpanel-toggles">
           <button
@@ -88,26 +123,54 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump }: SearchPanelPr
         {hasDoc && results?.length === 0 && <div className="pdf-searchpanel-hint">No results found</div>}
         {results && results.length > 0 && (
           <div className="pdf-searchpanel-summary">
-            {total_matches} result{total_matches === 1 ? '' : 's'} in {results.length} page{results.length === 1 ? '' : 's'}
+            {total_matches} result{total_matches === 1 ? '' : 's'} in {total_pages} page{total_pages === 1 ? '' : 's'}
+            {scope === 'all' ? ` across ${results.length} file${results.length === 1 ? '' : 's'}` : ''}
           </div>
         )}
-        {results?.map((r) => {
-          const is_collapsed = collapsed.has(r.pageIndex)
-          return (
-            <div key={r.pageIndex} className="pdf-searchpanel-group">
-              <div className="pdf-searchpanel-group-header" onClick={() => toggle_collapsed(r.pageIndex)}>
-                {is_collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                <FileText size={14} />
-                <span className="pdf-searchpanel-group-title">Page {r.pageIndex + 1}</span>
-                <span className="pdf-searchpanel-count">{r.matches.length}</span>
-              </div>
-              {!is_collapsed && r.matches.map((m, i) => (
-                <div key={i} className="pdf-searchpanel-item" onClick={() => onJump(r.pageIndex)}>
-                  {m.snippet.slice(0, m.highlightStart)}
-                  <mark>{m.snippet.slice(m.highlightStart, m.highlightEnd)}</mark>
-                  {m.snippet.slice(m.highlightEnd)}
+        {results?.map((doc_result) => {
+          const doc_collapsed = scope === 'all' && collapsed_docs.has(doc_result.path)
+
+          const page_groups = !doc_collapsed && doc_result.matches.map((pg) => {
+            const key = `${doc_result.path}#${pg.pageIndex}`
+            const is_collapsed = collapsed_pages.has(key)
+            return (
+              <div key={key} className="pdf-searchpanel-group">
+                <div
+                  className={`pdf-searchpanel-group-header ${scope === 'all' ? 'pdf-searchpanel-nested' : ''}`}
+                  onClick={() => toggle_page(key)}
+                >
+                  {is_collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                  <FileText size={14} />
+                  <span className="pdf-searchpanel-group-title">Page {pg.pageIndex + 1}</span>
+                  <span className="pdf-searchpanel-count">{pg.matches.length}</span>
                 </div>
-              ))}
+                {!is_collapsed && pg.matches.map((m, i) => (
+                  <div
+                    key={i}
+                    className={`pdf-searchpanel-item ${scope === 'all' ? 'pdf-searchpanel-nested-item' : ''}`}
+                    onClick={() => onJump(doc_result.path, pg.pageIndex)}
+                  >
+                    {m.snippet.slice(0, m.highlightStart)}
+                    <mark>{m.snippet.slice(m.highlightStart, m.highlightEnd)}</mark>
+                    {m.snippet.slice(m.highlightEnd)}
+                  </div>
+                ))}
+              </div>
+            )
+          })
+
+          if (scope !== 'all') return <div key={doc_result.path}>{page_groups}</div>
+
+          const doc_total = doc_result.matches.reduce((s, pg) => s + pg.matches.length, 0)
+          return (
+            <div key={doc_result.path}>
+              <div className="pdf-searchpanel-group-header pdf-searchpanel-doc-header" onClick={() => toggle_doc(doc_result.path)}>
+                {doc_collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                <Files size={14} />
+                <span className="pdf-searchpanel-group-title">{getTitle(doc_result.path)}</span>
+                <span className="pdf-searchpanel-count">{doc_total}</span>
+              </div>
+              {page_groups}
             </div>
           )
         })}
