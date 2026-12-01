@@ -125,7 +125,7 @@ pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
 
-    system::log(&log_path, "*************** family_pdf_gui starting ***************");
+    system::log(&log_path, "*************** family_pdf starting ***************");
     system::log(&log_path, &format!("build: {}", env!("GIT_DESCRIBE")));
 
     {

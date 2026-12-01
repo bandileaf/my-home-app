@@ -1,5 +1,5 @@
 {
-  "name": "family_pdf_gui",
+  "name": "family_pdf",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "build:exe": "md ..\\release 2>nul & del /q ..\\release\\family_pdf_gui.exe 2>nul & tauri build --no-bundle && copy target\\release\\family_pdf_gui.exe ..\\release\\"
+    "build:exe": "md ..\\release 2>nul & del /q ..\\release\\family_pdf.exe 2>nul & tauri build --no-bundle && copy target\\release\\family_pdf.exe ..\\release\\"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

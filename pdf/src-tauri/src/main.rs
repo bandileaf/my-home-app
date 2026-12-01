@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    family_pdf_gui_lib::run()
+    family_pdf_lib::run()
 }

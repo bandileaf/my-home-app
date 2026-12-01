@@ -1,12 +1,12 @@
 [package]
-name = "family_pdf_gui"
+name = "family_pdf"
 version = "0.1.0"
 description = "Family PDF reader GUI app"
 authors = ["you"]
 edition = "2021"
 
 [lib]
-name = "family_pdf_gui_lib"
+name = "family_pdf_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

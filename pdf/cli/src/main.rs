@@ -13,8 +13,8 @@ fn main() {
     match cli.file {
         Some(path) => {
             println!("CLI 기능은 아직 구현되지 않았습니다. (요청한 파일: {})", path);
-            println!("지금은 GUI 앱(family_pdf_gui)을 사용하세요.");
+            println!("지금은 GUI 앱(family_pdf)을 사용하세요.");
         }
-        None => println!("family_pdf CLI는 준비 중입니다. GUI 앱(family_pdf_gui)을 사용하세요."),
+        None => println!("family_pdf CLI는 준비 중입니다. GUI 앱(family_pdf)을 사용하세요."),
     }
 }
