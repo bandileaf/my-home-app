@@ -28,24 +28,66 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
+  const [pannable, set_pannable] = useState(false)
+  const [dragging, set_dragging] = useState(false)
+  const drag_ref = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null)
 
   const swapped = rotation === 90 || rotation === 270
   const page_h = pageSize ? ((swapped ? pageSize.width : pageSize.height) * dpi) / 72 : 0
   const page_w = pageSize ? ((swapped ? pageSize.height : pageSize.width) * dpi) / 72 : 0
   const row_h = page_h + PAGE_GAP
 
-  // Fit Width 계산을 위해 실제 뷰 영역 폭을 부모에 알려준다.
+  function check_overflow() {
+    const el = container_ref.current
+    if (!el) return
+    set_pannable(el.scrollWidth > el.clientWidth + 1)
+  }
+
+  // Fit Width 계산을 위해 실제 뷰 영역 폭을 부모에 알려주고, 뷰 영역 크기가
+  // 바뀔 때도 "확대된 페이지가 넘치는지"를 다시 확인한다.
   useEffect(() => {
     const el = container_ref.current
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width
       if (w) onViewportWidth(w)
+      check_overflow()
     })
     ro.observe(el)
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 줌/회전으로 페이지 자체 크기가 바뀔 때도 넘침 여부를 다시 확인한다.
+  useEffect(() => { check_overflow() }, [page_w, page_h])
+
+  // 넘쳐서 손바닥 커서(pannable)일 때만 드래그로 화면을 끌어서 움직일 수 있다.
+  function handle_mouse_down(e: React.MouseEvent) {
+    if (!pannable || e.button !== 0) return
+    const el = container_ref.current
+    if (!el) return
+    e.preventDefault()
+    drag_ref.current = { startX: e.clientX, startY: e.clientY, scrollLeft: el.scrollLeft, scrollTop: el.scrollTop }
+    set_dragging(true)
+  }
+
+  useEffect(() => {
+    if (!dragging) return
+    function on_move(e: MouseEvent) {
+      const el = container_ref.current
+      const drag = drag_ref.current
+      if (!el || !drag) return
+      el.scrollLeft = drag.scrollLeft - (e.clientX - drag.startX)
+      el.scrollTop = drag.scrollTop - (e.clientY - drag.startY)
+    }
+    function on_up() { set_dragging(false); drag_ref.current = null }
+    document.addEventListener('mousemove', on_move)
+    document.addEventListener('mouseup', on_up)
+    return () => {
+      document.removeEventListener('mousemove', on_move)
+      document.removeEventListener('mouseup', on_up)
+    }
+  }, [dragging])
 
   // 문서가 바뀔 때만 캐시를 완전히 비운다. 줌/회전은 일부러 비우지 않는다 —
   // 전에 받아둔(해상도가 다른) 이미지를 새 크기로 늘려서라도 계속 보여주고,
@@ -115,9 +157,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
 
   return (
     <div
-      className="pdf-viewer pdf-viewer-scroll"
+      className={`pdf-viewer pdf-viewer-scroll ${pannable ? (dragging ? 'pdf-viewer-grabbing' : 'pdf-viewer-grab') : ''}`}
       ref={container_ref}
       onScroll={handle_scroll}
+      onMouseDown={handle_mouse_down}
       onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
       onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
     >
@@ -129,7 +172,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
             {images[idx] ? (
               <img
                 className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
-                src={images[idx]} alt="" width={page_w} height={page_h}
+                src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
               />
             ) : (
               <div className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>

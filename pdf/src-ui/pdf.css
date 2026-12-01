@@ -436,6 +436,11 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 
+/* 확대해서 보이는 화면보다 커지면(pannable) 손 모양 커서로 드래그 이동 가능 */
+.pdf-viewer-grab { cursor: grab; }
+.pdf-viewer-grab * { cursor: grab; }
+.pdf-viewer-grabbing, .pdf-viewer-grabbing * { cursor: grabbing !important; user-select: none; }
+
 .pdf-page-placeholder {
   display: flex;
   align-items: center;
