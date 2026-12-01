@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, Volume2, Languages, ChevronDown,
-  ZoomOut, ZoomIn, UnfoldHorizontal, ChevronLeft, ChevronRight, RotateCw, Columns2,
+  Minus, Plus, UnfoldHorizontal, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings,
 } from 'lucide-react'
 
@@ -93,10 +93,10 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
 
       <div className="pdf-toolbar-group">
         <button className="pdf-btn" onClick={() => onZoom(Math.max(MIN_DPI, dpi - 20))} title="Zoom Out">
-          <ZoomOut size={16} />
+          <Minus size={16} />
         </button>
         <button className="pdf-btn" onClick={() => onZoom(Math.min(MAX_DPI, dpi + 20))} title="Zoom In">
-          <ZoomIn size={16} />
+          <Plus size={16} />
         </button>
         <button className="pdf-btn" onClick={onFitWidth} title="Fit Width">
           <UnfoldHorizontal size={16} />
@@ -120,8 +120,8 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
         <button className="pdf-btn" onClick={onRotate} title="Rotate">
           <RotateCw size={16} />
         </button>
-        <button className="pdf-btn" title="Two-Page View">
-          <Columns2 size={16} />
+        <button className="pdf-btn" title="Page View">
+          <Copy size={16} />
         </button>
       </div>
       <span className="pdf-toolbar-sep" />
