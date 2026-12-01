@@ -4,6 +4,11 @@ export interface Metadata {
   pageCount: number
 }
 
+export interface PageSize {
+  width: number
+  height: number
+}
+
 export interface SearchOptions {
   matchCase: boolean
   wholeWord: boolean

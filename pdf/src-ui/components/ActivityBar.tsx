@@ -1,6 +1,6 @@
-import { FolderOpen, Layers, Search } from 'lucide-react'
+import { FolderOpen, Layers, Search, History } from 'lucide-react'
 
-export type SidePanelKind = 'pages' | 'search'
+export type SidePanelKind = 'pages' | 'search' | 'timeline'
 
 interface ActivityBarProps {
   active: SidePanelKind
@@ -30,6 +30,13 @@ export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
         title="Search"
       >
         <Search size={20} />
+      </button>
+      <button
+        className={`pdf-activity-btn ${active === 'timeline' ? 'pdf-activity-active' : ''}`}
+        onClick={() => onChange('timeline')}
+        title="Timeline"
+      >
+        <History size={20} />
       </button>
     </div>
   )

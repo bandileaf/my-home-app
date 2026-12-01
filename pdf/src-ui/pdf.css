@@ -380,6 +380,20 @@ button { cursor: pointer; }
   white-space: nowrap;
   overflow: hidden;
 }
+
+.pdf-timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--pdf-text);
+  cursor: pointer;
+}
+.pdf-timeline-row:hover { background: var(--pdf-border); }
+.pdf-timeline-row svg { flex-shrink: 0; color: #9b9b9b; }
+.pdf-timeline-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-timeline-time { color: var(--pdf-text-dim); font-size: 11px; flex-shrink: 0; }
 .pdf-outline-row:hover { background: var(--pdf-border); }
 .pdf-outline-row-active { background: #fde2e2; color: var(--pdf-accent); }
 .pdf-outline-chevron {

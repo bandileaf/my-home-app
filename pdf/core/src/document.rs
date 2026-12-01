@@ -42,6 +42,16 @@ pub enum CoreError {
     InvalidSearchPattern(String),
 }
 
+// 포인트(1/72인치) 단위 페이지 크기 — 연속 스크롤 뷰어가 각 페이지를 실제로
+// 렌더링하기 전에도 미리 높이를 계산해 스크롤 영역 전체 크기를 잡을 수 있게 해준다.
+// 대부분의 PDF는 모든 페이지 크기가 동일하므로, 0번 페이지 크기 하나만 받아와
+// 문서 전체에 재사용한다.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct PageSize {
+    pub width: f32,
+    pub height: f32,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Metadata {
     pub title: Option<String>,
@@ -139,6 +149,11 @@ impl Document {
             .iter()
             .nth(page_index)
             .ok_or(CoreError::PageOutOfRange(page_index))
+    }
+
+    pub fn page_size(&self, page_index: usize) -> Result<PageSize, CoreError> {
+        let page = self.page_at(page_index)?;
+        Ok(PageSize { width: page.width().value, height: page.height().value })
     }
 
     /// dpi 기준으로 페이지를 PNG로 렌더링한다. 뷰어의 본문 페이지와 썸네일이

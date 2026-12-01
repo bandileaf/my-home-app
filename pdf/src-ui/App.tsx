@@ -7,12 +7,13 @@ import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
 import { SearchPanel } from './components/SearchPanel'
+import { TimelinePanel } from './components/TimelinePanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
 import { Viewer } from './components/Viewer'
 import { HomeScreen } from './components/HomeScreen'
 import { load_recent, push_recent } from './recent'
-import type { DocumentSearchResult, Metadata, OutlineNode, RecentFile, SearchOptions, SearchScope } from './types'
+import type { DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
@@ -23,10 +24,10 @@ const MAX_SIDEPANEL_WIDTH = 480
 interface OpenDoc {
   path: string
   meta: Metadata
+  pageSize: PageSize | null
   pageIndex: number
+  scrollEpoch: number // bump this to force the Viewer to jump to pageIndex
   dpi: number
-  image: string | null
-  loading: boolean
   error: string | null
   outline: OutlineNode[] | null
 }
@@ -49,6 +50,11 @@ export function App() {
 
   useEffect(() => { set_recent(load_recent()) }, [])
 
+  // File > Open Recent 네이티브 메뉴를 최근 파일 목록이 바뀔 때마다 다시 채운다.
+  useEffect(() => {
+    void invoke('set_recent_menu', { paths: recent.map((f) => f.path) })
+  }, [recent])
+
   useEffect(() => {
     if (!resizing) return
     function on_move(e: MouseEvent) {
@@ -68,16 +74,6 @@ export function App() {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
   }
 
-  const load_page = useCallback(async (path: string, index: number, zoom: number) => {
-    patch_doc(path, { loading: true, error: null })
-    try {
-      const b64 = await invoke<string>('render_page', { path, pageIndex: index, dpi: zoom })
-      patch_doc(path, { image: `data:image/png;base64,${b64}`, loading: false })
-    } catch (e) {
-      patch_doc(path, { error: String(e), loading: false })
-    }
-  }, [])
-
   // 이미 열려 있는 파일이면 그 탭을 활성화만 하고, 아니면 새 탭으로 연다 —
   // 드래그 드롭으로 또 다른 파일을 올렸을 때도 기존 탭은 그대로 두고 추가된다.
   const open_path = useCallback(async (target_path: string) => {
@@ -89,8 +85,8 @@ export function App() {
     try {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
-        path: target_path, meta: m, pageIndex: 0, dpi: DEFAULT_DPI,
-        image: null, loading: true, error: null, outline: null,
+        path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
+        dpi: DEFAULT_DPI, error: null, outline: null,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -99,12 +95,14 @@ export function App() {
       invoke<OutlineNode[]>('get_outline', { path: target_path })
         .then((outline) => patch_doc(target_path, { outline }))
         .catch(() => patch_doc(target_path, { outline: [] }))
-      await load_page(target_path, 0, DEFAULT_DPI)
+      invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
+        .then((pageSize) => patch_doc(target_path, { pageSize }))
+        .catch((e) => patch_doc(target_path, { error: String(e) }))
     } catch (e) {
       // 문서를 열지 못하면 탭 자체를 만들지 않고, 지금 보고 있는 탭에 에러만 띄운다
       if (active_path) patch_doc(active_path, { error: String(e) })
     }
-  }, [docs, active_path, load_page])
+  }, [docs, active_path])
 
   // 창에 PDF 파일을 끌어다 놓으면 몇 개든 전부 새 탭으로 연다.
   useEffect(() => {
@@ -117,12 +115,13 @@ export function App() {
     return () => { unsub.then((f) => f()) }
   }, [open_path])
 
-  // 네이티브 File 메뉴(Open.../Close Tab)에서 보내는 이벤트
+  // 네이티브 File 메뉴(Open.../Open Recent/Close Tab)에서 보내는 이벤트
   useEffect(() => {
     const unsub_open = listen('menu-open', () => { void handle_open() })
+    const unsub_open_path = listen<string>('menu-open-path', (e) => { void open_path(e.payload) })
     const unsub_close = listen('menu-close-tab', () => { if (active_path) handle_close_doc(active_path) })
-    return () => { unsub_open.then((f) => f()); unsub_close.then((f) => f()) }
-  }, [active_path])
+    return () => { unsub_open.then((f) => f()); unsub_open_path.then((f) => f()); unsub_close.then((f) => f()) }
+  }, [active_path, open_path])
 
   async function handle_open() {
     const picked = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
@@ -139,17 +138,24 @@ export function App() {
     set_search_results(null)
   }
 
+  // 명시적 이동(목차/검색 결과 클릭, 페이지 번호 입력) — scrollEpoch를 올려서
+  // Viewer가 실제로 그 페이지로 스크롤을 점프하게 만든다.
   function handle_go_to_page(path: string, index: number) {
     const doc = docs.find((d) => d.path === path)
     if (!doc) return
+    patch_doc(path, { pageIndex: index, scrollEpoch: doc.scrollEpoch + 1 })
+    if (path !== active_path) set_active_path(path)
+  }
+
+  // 사용자가 손으로 스크롤해서 현재 페이지가 바뀐 경우 — 점프는 아니므로
+  // scrollEpoch는 그대로 둔다(Viewer 쪽 스크롤 위치를 건드리지 않기 위해).
+  function handle_page_change(path: string, index: number) {
     patch_doc(path, { pageIndex: index })
-    load_page(path, index, doc.dpi)
   }
 
   function handle_zoom(next_dpi: number) {
     if (!active) return
-    patch_doc(active.path, { dpi: next_dpi })
-    load_page(active.path, active.pageIndex, next_dpi)
+    patch_doc(active.path, { dpi: next_dpi, scrollEpoch: active.scrollEpoch + 1 })
   }
 
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
@@ -173,16 +179,18 @@ export function App() {
         <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} />
 
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
-          {panel === 'pages' ? (
+          {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
-          ) : (
+          )}
+          {panel === 'search' && (
             <SearchPanel hasDoc={docs.length > 0} onSearch={handle_search} results={search_results}
               onJump={handle_go_to_page} getTitle={(path) => {
                 const d = docs.find((x) => x.path === path)
                 return d ? doc_title(d) : path
               }} />
           )}
+          {panel === 'timeline' && <TimelinePanel recent={recent} onOpen={open_path} />}
           <div
             className={`pdf-sidepanel-resize ${resizing ? 'pdf-sidepanel-resize-active' : ''}`}
             onMouseDown={() => set_resizing(true)}
@@ -195,7 +203,6 @@ export function App() {
               tabs={docs.map((d) => ({ path: d.path, title: doc_title(d) }))}
               activePath={active_path}
               onSelect={set_active_path}
-              onClose={handle_close_doc}
             />
           )}
           {active && (
@@ -208,7 +215,17 @@ export function App() {
             />
           )}
           {active ? (
-            <Viewer image={active.image} loading={active.loading} error={active.error} />
+            <Viewer
+              key={active.path}
+              path={active.path}
+              pageCount={active.meta.pageCount}
+              pageSize={active.pageSize}
+              dpi={active.dpi}
+              pageIndex={active.pageIndex}
+              scrollEpoch={active.scrollEpoch}
+              onPageChange={(index) => handle_page_change(active.path, index)}
+              error={active.error}
+            />
           ) : (
             <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
           )}

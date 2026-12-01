@@ -1,7 +1,7 @@
 mod system;
 
 use base64::Engine;
-use family_pdf_core::{Document, Metadata, OutlineNode, SearchMatch};
+use family_pdf_core::{Document, Metadata, OutlineNode, PageSize, SearchMatch};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -12,6 +12,9 @@ use tauri::{Emitter, Manager, State};
 // 탭마다 독립된 Document를 열어 둘 수 있도록 경로를 key로 여러 문서를 보관한다.
 pub struct AppState {
     pub docs: Mutex<HashMap<String, Document>>,
+    // 프론트(localStorage)가 들고 있는 최근 파일 목록의 사본 — File > Open Recent
+    // 네이티브 메뉴 항목 클릭 시 인덱스로 실제 경로를 찾기 위해 필요하다.
+    pub recent: Mutex<Vec<String>>,
     pub log_path: std::path::PathBuf,
 }
 
@@ -61,6 +64,20 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
         Err(e) => log_state.log(&format!("open_pdf: 실패 path={} err={} elapsed_ms={}", path, e, elapsed_ms)),
     }
     result
+}
+
+// 연속 스크롤 뷰어가 각 페이지를 실제로 받아오기 전에 스크롤 영역 전체 높이를
+// 미리 계산할 수 있도록, 0번 페이지 크기를 한 번만 받아와 문서 전체에 재사용한다.
+#[tauri::command]
+async fn get_page_size(path: String, page_index: usize, state: AS<'_>) -> Result<PageSize, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        doc.page_size(page_index).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // 페이지 넘길 때마다(썸네일 포함) 아주 자주 호출되므로 성공 시에는 로그를 남기지
@@ -168,6 +185,41 @@ async fn search_pdf(
     result
 }
 
+fn build_menu(app: &tauri::AppHandle, recent: &[String]) -> tauri::Result<Menu<tauri::Wry>> {
+    let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
+
+    let recent_submenu = if recent.is_empty() {
+        let none_item = MenuItem::with_id(app, "recent-none", "No Recent Files", false, None::<&str>)?;
+        Submenu::with_items(app, "Open Recent", true, &[&none_item])?
+    } else {
+        let mut items = Vec::new();
+        for (i, path) in recent.iter().enumerate() {
+            let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
+            items.push(MenuItem::with_id(app, format!("recent-{}", i), name, true, None::<&str>)?);
+        }
+        let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = items.iter().map(|i| i as _).collect();
+        Submenu::with_items(app, "Open Recent", true, &refs)?
+    };
+
+    let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", true, Some("Ctrl+W"))?;
+    let exit_item = MenuItem::with_id(app, "file-exit", "Exit", true, None::<&str>)?;
+    let file_menu = Submenu::with_items(
+        app, "File", true,
+        &[&open_item, &recent_submenu, &PredefinedMenuItem::separator(app)?, &close_tab_item, &PredefinedMenuItem::separator(app)?, &exit_item],
+    )?;
+    Menu::with_items(app, &[&file_menu])
+}
+
+// 프론트(localStorage 기반 최근 파일 목록)가 바뀔 때마다 호출해 File > Open
+// Recent 네이티브 메뉴를 다시 그린다.
+#[tauri::command]
+fn set_recent_menu(paths: Vec<String>, app: tauri::AppHandle, state: AS<'_>) -> Result<(), String> {
+    *state.recent.lock().unwrap() = paths.clone();
+    let menu = build_menu(&app, &paths).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
@@ -189,25 +241,32 @@ pub fn run() {
                 let _ = win.set_focus();
             }
         }))
-        .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), log_path: log_path.clone() }))
-        .invoke_handler(tauri::generate_handler![open_pdf, render_page, get_outline, search_pdf, close_pdf])
+        .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
+        .invoke_handler(tauri::generate_handler![
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu,
+        ])
         .setup(|app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
-            // 코드 에디터 개념이라 PDF 뷰어에는 대응되는 기능이 없다.
-            let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
-            let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", true, Some("Ctrl+W"))?;
-            let exit_item = MenuItem::with_id(app, "file-exit", "Exit", true, None::<&str>)?;
-            let file_menu = Submenu::with_items(
-                app, "File", true,
-                &[&open_item, &close_tab_item, &PredefinedMenuItem::separator(app)?, &exit_item],
-            )?;
-            let menu = Menu::with_items(app, &[&file_menu])?;
+            // 코드 에디터 개념이라 PDF 뷰어에는 대응되는 기능이 없다. Open Recent는
+            // 프론트가 set_recent_menu로 채워주기 전까지는 빈 상태로 보여준다.
+            let menu = build_menu(app.handle(), &[])?;
             app.set_menu(menu)?;
-            app.on_menu_event(|app, event| match event.id().as_ref() {
-                "file-open" => { app.emit("menu-open", ()).ok(); }
-                "file-close-tab" => { app.emit("menu-close-tab", ()).ok(); }
-                "file-exit" => app.exit(0),
-                _ => {}
+            app.on_menu_event(|app, event| {
+                let id = event.id().as_ref();
+                match id {
+                    "file-open" => { app.emit("menu-open", ()).ok(); }
+                    "file-close-tab" => { app.emit("menu-close-tab", ()).ok(); }
+                    "file-exit" => app.exit(0),
+                    _ => {
+                        if let Some(idx) = id.strip_prefix("recent-").and_then(|s| s.parse::<usize>().ok()) {
+                            if let Some(state) = app.try_state::<Arc<AppState>>() {
+                                if let Some(path) = state.recent.lock().unwrap().get(idx).cloned() {
+                                    app.emit("menu-open-path", path).ok();
+                                }
+                            }
+                        }
+                    }
+                }
             });
 
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

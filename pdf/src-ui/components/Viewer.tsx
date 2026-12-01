@@ -1,32 +1,101 @@
+import { useEffect, useRef, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import type { PageSize } from '../types'
+
 interface ViewerProps {
-  image: string | null
-  loading: boolean
+  path: string
+  pageCount: number
+  pageSize: PageSize | null
+  dpi: number
+  pageIndex: number
+  scrollEpoch: number
+  onPageChange: (index: number) => void
   error: string | null
 }
 
-// VS Code 에디터는 스크롤이 경계에 닿아도 탭/파일을 바꾸지 않고, 마지막 줄 너머로
-// 화면 하나 정도 더 스크롤되도록만 한다(scrollBeyondLastLine, 기본값 true).
-// 페이지 전환은 항상 명시적 동작(이전/다음 버튼, 페이지 번호 입력)으로만 한다.
-export function Viewer({ image, loading, error }: ViewerProps) {
+const PAGE_GAP = 16
+const WINDOW = 3 // 현재 페이지 기준 앞뒤로 이만큼만 실제로 렌더링(가상 스크롤)
+
+// Adobe Acrobat처럼 마우스 휠로 내리면 다음 페이지가 이어서 보이는 연속 스크롤
+// 뷰어. 수천 페이지짜리 문서도 버틸 수 있도록 현재 보이는 페이지 주변 몇 장만
+// 실제로 렌더링하고, 나머지는 위/아래 여백 div로 자리만 차지하게 한다
+// (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
+export function Viewer({ path, pageCount, pageSize, dpi, pageIndex, scrollEpoch, onPageChange, error }: ViewerProps) {
+  const container_ref = useRef<HTMLDivElement>(null)
+  const [center, set_center] = useState(pageIndex)
+  const [images, set_images] = useState<Record<number, string>>({})
+  const loading_ref = useRef<Set<number>>(new Set())
+
+  const page_h = pageSize ? (pageSize.height * dpi) / 72 : 0
+  const page_w = pageSize ? (pageSize.width * dpi) / 72 : 0
+  const row_h = page_h + PAGE_GAP
+
+  // 문서나 배율이 바뀌면 이전 캐시는 의미가 없다.
+  useEffect(() => { set_images({}); loading_ref.current.clear() }, [path, dpi])
+
+  // 명시적 점프(페이지 입력/목차/검색 클릭/줌 — scrollEpoch 증가)일 때만 강제로
+  // 스크롤 위치를 옮긴다. 사용자가 손으로 스크롤하는 중에는 건드리지 않는다.
+  useEffect(() => {
+    const el = container_ref.current
+    if (!el || row_h === 0) return
+    el.scrollTop = pageIndex * row_h
+    set_center(pageIndex)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollEpoch, row_h])
+
+  function ensure_loaded(index: number) {
+    if (index < 0 || index >= pageCount) return
+    if (images[index] || loading_ref.current.has(index)) return
+    loading_ref.current.add(index)
+    invoke<string>('render_page', { path, pageIndex: index, dpi })
+      .then((b64) => set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` })))
+      .catch(() => { /* 실패한 페이지는 조용히 빈 칸으로 둔다 */ })
+      .finally(() => { loading_ref.current.delete(index) })
+  }
+
+  useEffect(() => {
+    if (row_h === 0) return
+    for (let i = Math.max(0, center - WINDOW); i <= Math.min(pageCount - 1, center + WINDOW); i++) ensure_loaded(i)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [center, path, dpi, row_h])
+
+  function handle_scroll() {
+    const el = container_ref.current
+    if (!el || row_h === 0) return
+    const next = Math.max(0, Math.min(pageCount - 1, Math.round(el.scrollTop / row_h)))
+    if (next !== center) { set_center(next); onPageChange(next) }
+  }
+
+  if (error) return <div className="pdf-viewer"><div className="pdf-error">{error}</div></div>
+  if (row_h === 0) return <div className="pdf-viewer"><div className="pdf-loading">Loading document...</div></div>
+
+  const start = Math.max(0, center - WINDOW)
+  const end = Math.min(pageCount - 1, center + WINDOW)
+  const before_h = start * row_h
+  const after_h = (pageCount - 1 - end) * row_h
+
   return (
     <div
-      className="pdf-viewer"
+      className="pdf-viewer pdf-viewer-scroll"
+      ref={container_ref}
+      onScroll={handle_scroll}
       onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
       onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
     >
-      {error && <div className="pdf-error">{error}</div>}
-      {!error && image && (
-        <div className="pdf-page-wrap">
-          <img
-            className={`pdf-page-image ${loading ? 'pdf-page-image-loading' : ''}`}
-            src={image}
-            alt=""
-          />
-          <div className="pdf-scroll-beyond" />
+      <div style={{ height: before_h, flexShrink: 0 }} />
+      {Array.from({ length: end - start + 1 }, (_, i) => start + i).map((idx) => (
+        <div key={idx} className="pdf-page-wrap" style={{ marginBottom: PAGE_GAP }}>
+          {images[idx] ? (
+            <img className="pdf-page-image" src={images[idx]} alt="" width={page_w} height={page_h} />
+          ) : (
+            <div className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
+              Loading page {idx + 1}...
+            </div>
+          )}
         </div>
-      )}
-      {!error && loading && !image && <div className="pdf-loading">Loading page...</div>}
-      {!error && !loading && !image && <div className="pdf-empty-hint">Open a PDF file</div>}
+      ))}
+      <div style={{ height: after_h, flexShrink: 0 }} />
+      <div className="pdf-scroll-beyond" />
     </div>
   )
 }

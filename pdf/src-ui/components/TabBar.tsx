@@ -1,4 +1,4 @@
-import { FileText, X } from 'lucide-react'
+import { FileText } from 'lucide-react'
 
 interface Tab {
   path: string
@@ -9,10 +9,10 @@ interface TabBarProps {
   tabs: Tab[]
   activePath: string | null
   onSelect: (path: string) => void
-  onClose: (path: string) => void
 }
 
-export function TabBar({ tabs, activePath, onSelect, onClose }: TabBarProps) {
+// 탭을 닫는 버튼은 더 이상 여기 없다 — File > Close Tab(Ctrl+W)로 통일.
+export function TabBar({ tabs, activePath, onSelect }: TabBarProps) {
   return (
     <div className="pdf-tabbar">
       {tabs.map((tab) => (
@@ -23,9 +23,6 @@ export function TabBar({ tabs, activePath, onSelect, onClose }: TabBarProps) {
         >
           <FileText size={14} />
           <span className="pdf-tab-title">{tab.title}</span>
-          <button className="pdf-tab-close" onClick={(e) => { e.stopPropagation(); onClose(tab.path) }} title="Close">
-            <X size={13} />
-          </button>
         </div>
       ))}
     </div>
