@@ -60,7 +60,7 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 
-/* ── 에디터 보조 툴바 (탭 바로 아래, 페이지 이동/줌) ── */
+/* ── 전역 툴바 (File 메뉴 바로 아래, 창 전체 폭 — 탭/사이드바보다 위) ── */
 
 .pdf-toolbar {
   display: flex;

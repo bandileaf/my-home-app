@@ -175,6 +175,15 @@ export function App() {
 
   return (
     <div className="pdf-app">
+      {active && (
+        <Toolbar
+          pageIndex={active.pageIndex}
+          pageCount={active.meta.pageCount}
+          dpi={active.dpi}
+          onGoToPage={(index) => handle_go_to_page(active.path, index)}
+          onZoom={handle_zoom}
+        />
+      )}
       <div className="pdf-main-row">
         <ActivityBar active={panel} onChange={set_panel} onOpen={handle_open} />
 
@@ -204,15 +213,6 @@ export function App() {
               activePath={active_path}
               onSelect={set_active_path}
               onClose={handle_close_doc}
-            />
-          )}
-          {active && (
-            <Toolbar
-              pageIndex={active.pageIndex}
-              pageCount={active.meta.pageCount}
-              dpi={active.dpi}
-              onGoToPage={(index) => handle_go_to_page(active.path, index)}
-              onZoom={handle_zoom}
             />
           )}
           {active ? (
