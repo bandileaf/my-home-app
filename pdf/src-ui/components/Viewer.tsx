@@ -49,15 +49,29 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
   // 문서·배율·회전이 바뀌면 이전 캐시는 의미가 없다.
   useEffect(() => { set_images({}); loading_ref.current.clear() }, [path, dpi, rotation])
 
-  // 명시적 점프(페이지 입력/목차/검색 클릭/줌 — scrollEpoch 증가)일 때만 강제로
-  // 스크롤 위치를 옮긴다. 사용자가 손으로 스크롤하는 중에는 건드리지 않는다.
+  // 명시적 점프(페이지 입력/목차/검색 클릭 — scrollEpoch 증가)일 때만 강제로
+  // 페이지 맨 위로 스크롤을 옮긴다. row_h는 일부러 deps에서 뺐다 — 안 그러면
+  // 줌/회전으로 row_h가 바뀔 때마다 지금 보던 위치를 잃고 페이지 맨 위로
+  // 튕겨서 어색했다(그건 바로 아래 effect가 비율을 유지하며 처리한다).
   useEffect(() => {
     const el = container_ref.current
     if (!el || row_h === 0) return
     el.scrollTop = pageIndex * row_h
     set_center(pageIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollEpoch, row_h])
+  }, [scrollEpoch])
+
+  // 줌/회전으로 페이지 높이(row_h)가 바뀌면, 지금 보고 있던 위치의 "비율"을
+  // 유지한 채로만 스크롤을 다시 맞춘다(페이지 맨 위로 튕기지 않게).
+  const prev_row_h_ref = useRef(row_h)
+  useEffect(() => {
+    const el = container_ref.current
+    const prev = prev_row_h_ref.current
+    if (el && prev > 0 && row_h > 0 && prev !== row_h) {
+      el.scrollTop = el.scrollTop * (row_h / prev)
+    }
+    prev_row_h_ref.current = row_h
+  }, [row_h])
 
   function ensure_loaded(index: number) {
     if (index < 0 || index >= pageCount) return

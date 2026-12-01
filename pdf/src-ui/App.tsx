@@ -156,14 +156,17 @@ export function App() {
     patch_doc(path, { pageIndex: index })
   }
 
+  // scrollEpoch는 일부러 안 올린다 — 줌은 지금 보던 위치를 비율로 유지해야
+  // 하는데(Viewer가 알아서 처리), scrollEpoch는 "페이지 맨 위로 점프"용이라
+  // 같이 올리면 줌마다 보던 위치를 잃고 페이지 꼭대기로 튕기는 문제가 있었다.
   function handle_zoom(next_dpi: number) {
     if (!active) return
-    patch_doc(active.path, { dpi: next_dpi, scrollEpoch: active.scrollEpoch + 1 })
+    patch_doc(active.path, { dpi: next_dpi })
   }
 
   function handle_rotate() {
     if (!active) return
-    patch_doc(active.path, { rotation: (active.rotation + 90) % 360, scrollEpoch: active.scrollEpoch + 1 })
+    patch_doc(active.path, { rotation: (active.rotation + 90) % 360 })
   }
 
   // 뷰어 폭에 페이지 가로폭이 딱 맞도록 dpi를 역산한다.
