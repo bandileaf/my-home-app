@@ -33,6 +33,7 @@ interface OpenDoc {
   dpi: number
   rotation: number // 0 | 90 | 180 | 270
   pageView: 'single' | 'two'
+  fitPageOn: boolean // on이면 화면/문서 크기가 바뀔 때마다 계속 Fit Page를 다시 맞춘다
   error: string | null
   outline: OutlineNode[] | null
 }
@@ -126,7 +127,7 @@ export function App() {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', error: null, outline: null,
+        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', fitPageOn: false, error: null, outline: null,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -249,16 +250,16 @@ export function App() {
     else void enter_presentation()
   }
 
-  // 프리젠테이션 모드에서는 (사이드바/툴바가 없어진) 뷰 영역 전체에 페이지가
-  // 꽉 차도록 dpi를 계속 Fit Page로 맞춰 둔다 — 모드 진입 직후 Viewer가
-  // 새로 측정한 viewport_size가 들어올 때, 그리고 창 크기가 바뀔 때도 적용.
+  // 프리젠테이션 모드이거나 Fit Page 토글이 켜져 있으면, 뷰 영역/문서 크기가
+  // 바뀔 때마다 계속 dpi를 Fit Page로 다시 맞춘다(사이드바 토글, 창 크기
+  // 변경, 회전 등으로 영역이 바뀔 때도 적용 — 둘 다 꺼지면 더 이상 안 건드림).
   useEffect(() => {
-    if (!presentation || !active?.pageSize) return
+    if (!(presentation || active?.fitPageOn) || !active?.pageSize) return
     if (viewport_size.width === 0 || viewport_size.height === 0) return
     const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
     if (dpi !== active.dpi) patch_doc(active.path, { dpi })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, viewport_size, active?.pageSize, active?.rotation])
+  }, [presentation, active?.fitPageOn, viewport_size, active?.pageSize, active?.rotation])
 
   // 프리젠테이션 모드일 때 키보드로 다음/이전 페이지 이동, Esc로 나가기.
   useEffect(() => {
@@ -287,10 +288,16 @@ export function App() {
     handle_zoom(compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width))
   }
 
-  // 페이지 전체(가로+세로)가 화면에 맞도록 dpi를 역산한다.
-  function handle_fit_page() {
-    if (!active || !active.pageSize || viewport_size.width === 0 || viewport_size.height === 0) return
-    handle_zoom(compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size))
+  // Fit Page는 토글 — 켜지는 순간 바로 한 번 맞추고(크기가 이미 알려져
+  // 있으면), 그 뒤로는 위 effect가 화면/문서 크기 변화를 계속 따라간다.
+  function handle_toggle_fit_page() {
+    if (!active) return
+    const next_on = !active.fitPageOn
+    if (next_on && active.pageSize && viewport_size.width > 0 && viewport_size.height > 0) {
+      patch_doc(active.path, { fitPageOn: true, dpi: compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size) })
+    } else {
+      patch_doc(active.path, { fitPageOn: next_on })
+    }
   }
 
   function handle_print() {
@@ -372,7 +379,8 @@ export function App() {
         onGoToPage={(index) => { if (active) handle_go_to_page(active.path, index) }}
         onZoom={handle_zoom}
         onFitWidth={handle_fit_width}
-        onFitPage={handle_fit_page}
+        fitPageOn={active?.fitPageOn ?? false}
+        onToggleFitPage={handle_toggle_fit_page}
         onRotate={handle_rotate}
         pageView={active?.pageView ?? 'single'}
         onTogglePageView={handle_toggle_page_view}
