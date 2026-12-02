@@ -22,6 +22,15 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
   const [scope, set_scope] = useState<SearchScope>('current')
   const [collapsed_pages, set_collapsed_pages] = useState<Set<string>>(new Set())
   const [collapsed_docs, set_collapsed_docs] = useState<Set<string>>(new Set())
+  const [active_key, set_active_key] = useState<string | null>(null)
+
+  // 새로 검색하면 App이 자동으로 첫 결과로 점프하므로(onSearch), 그 첫 결과를
+  // 미리 활성으로 표시해 둔다. 이후에는 사용자가 클릭한 항목이 활성이 된다.
+  useEffect(() => {
+    const first_doc = results?.[0]
+    const first_match = first_doc?.matches[0]
+    set_active_key(first_doc && first_match ? `${first_doc.path}#${first_match.pageIndex}#0` : null)
+  }, [results])
 
   // "a"만 쳐도 바로 그 결과가 보이고 "ab"까지 치면 그걸로 좁혀지는 실시간
   // 검색 — 타이핑이 멈추고 200ms 지나면 검색하고, 빈 검색어는 기다리지 않고
@@ -184,17 +193,20 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
                   <span className="pdf-searchpanel-group-title">Page {pg.pageIndex + 1}</span>
                   <span className="pdf-searchpanel-count">{pg.matches.length}</span>
                 </div>
-                {!is_collapsed && pg.matches.map((m, i) => (
-                  <div
-                    key={i}
-                    className={`pdf-searchpanel-item ${scope === 'all' ? 'pdf-searchpanel-nested-item' : ''}`}
-                    onClick={() => onJump(doc_result.path, pg.pageIndex)}
-                  >
-                    {m.snippet.slice(0, m.highlightStart)}
-                    <mark>{m.snippet.slice(m.highlightStart, m.highlightEnd)}</mark>
-                    {m.snippet.slice(m.highlightEnd)}
-                  </div>
-                ))}
+                {!is_collapsed && pg.matches.map((m, i) => {
+                  const match_key = `${doc_result.path}#${pg.pageIndex}#${i}`
+                  return (
+                    <div
+                      key={i}
+                      className={`pdf-searchpanel-item ${scope === 'all' ? 'pdf-searchpanel-nested-item' : ''} ${match_key === active_key ? 'pdf-searchpanel-item-active' : ''}`}
+                      onClick={() => { onJump(doc_result.path, pg.pageIndex); set_active_key(match_key) }}
+                    >
+                      {m.snippet.slice(0, m.highlightStart)}
+                      <mark>{m.snippet.slice(m.highlightStart, m.highlightEnd)}</mark>
+                      {m.snippet.slice(m.highlightEnd)}
+                    </div>
+                  )
+                })}
               </div>
             )
           })

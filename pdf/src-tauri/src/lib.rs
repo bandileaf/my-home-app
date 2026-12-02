@@ -11,7 +11,9 @@ use tauri::{Emitter, Manager, State};
 #[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 #[cfg(windows)]
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass, ShellExecuteW};
+#[cfg(windows)]
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 // 탭마다 독립된 Document를 열어 둘 수 있도록 경로를 key로 여러 문서를 보관한다.
 pub struct AppState {
@@ -133,6 +135,29 @@ async fn get_outline(path: String, state: AS<'_>) -> Result<Vec<OutlineNode>, St
 fn close_pdf(path: String, state: AS<'_>) {
     state.docs.lock().unwrap().remove(&path);
     state.log(&format!("close_pdf: path={}", path));
+}
+
+// 우리가 직접 인쇄 레이아웃을 그리는 대신, 그 파일의 기본 PDF 뷰어가 쓰는
+// "인쇄" 쉘 동작을 그대로 위임한다(탐색기에서 PDF 우클릭 > 인쇄와 동일).
+#[cfg(windows)]
+#[tauri::command]
+fn print_pdf(path: String, state: AS<'_>) -> Result<(), String> {
+    let verb = windows::core::HSTRING::from("print");
+    let file = windows::core::HSTRING::from(path.as_str());
+    let result = unsafe { ShellExecuteW(None, &verb, &file, None, None, SW_SHOWNORMAL) };
+    if (result.0 as isize) <= 32 {
+        let err = format!("print_pdf: 실패 path={} code={}", path, result.0 as isize);
+        state.log(&err);
+        return Err(err);
+    }
+    state.log(&format!("print_pdf: 요청 path={}", path));
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn print_pdf(_path: String) -> Result<(), String> {
+    Err("Print is only supported on Windows".to_string())
 }
 
 // scope="current"면 path 하나만, scope="all"이면 열려 있는 모든 문서를 훑어
@@ -281,7 +306,7 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf,
         ])
         .setup(|app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은

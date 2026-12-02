@@ -12,7 +12,7 @@ interface ViewerProps {
   pageIndex: number
   scrollEpoch: number
   onPageChange: (index: number) => void
-  onViewportWidth: (width: number) => void
+  onViewportSize: (size: { width: number; height: number }) => void
   error: string | null
 }
 
@@ -25,7 +25,7 @@ const WINDOW = 3 // 현재 행 기준 앞뒤로 이만큼의 행만 실제로 �
 // (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
 // pageView==='two'면 한 행에 페이지 두 장을 나란히 두는 것만 다르고, 그 외
 // 가상 스크롤/캐시/점프 로직은 한 장짜리와 완전히 동일한 코드 경로를 쓴다.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, onPageChange, onViewportWidth, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, onPageChange, onViewportSize, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -52,14 +52,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     set_pannable(el.scrollWidth > el.clientWidth + 1)
   }
 
-  // Fit Width 계산을 위해 실제 뷰 영역 폭을 부모에 알려주고, 뷰 영역 크기가
-  // 바뀔 때도 "확대된 페이지가 넘치는지"를 다시 확인한다.
+  // Fit Width/Fit Page 계산을 위해 실제 뷰 영역 크기를 부모에 알려주고, 뷰
+  // 영역 크기가 바뀔 때도 "확대된 페이지가 넘치는지"를 다시 확인한다.
   useEffect(() => {
     const el = container_ref.current
     if (!el) return
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width
-      if (w) onViewportWidth(w)
+      const rect = entries[0]?.contentRect
+      if (rect) onViewportSize({ width: rect.width, height: rect.height })
       check_overflow()
     })
     ro.observe(el)

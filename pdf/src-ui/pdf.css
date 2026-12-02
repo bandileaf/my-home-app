@@ -373,6 +373,8 @@ button { cursor: pointer; }
   line-height: 1.4;
 }
 .pdf-searchpanel-item:hover { background: var(--pdf-border); }
+.pdf-searchpanel-item-active { background: #fde2e2; }
+.pdf-searchpanel-item-active mark { background: var(--pdf-accent); color: #ffffff; }
 .pdf-searchpanel-item mark {
   background: #fde2e2;
   color: var(--pdf-accent);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -40,6 +40,25 @@ function doc_title(doc: OpenDoc): string {
   return doc.meta.title ?? file_name
 }
 
+// .pdf-viewer의 padding(상 24 / 좌우 24 / 하 0)만큼을 빼고 남는 실제 쓸 수
+// 있는 영역에 페이지가 맞도록 dpi를 역산한다. Fit Width/Fit Page/문서를
+// 처음 열었을 때의 기본 줌 모두 이 두 함수를 공유한다.
+function compute_fit_width_dpi(pageSize: PageSize, rotation: number, viewport_width: number): number {
+  const swapped = rotation === 90 || rotation === 270
+  const width_pt = swapped ? pageSize.height : pageSize.width
+  const usable_w = viewport_width - 48
+  return Math.max(40, Math.min(400, Math.floor((usable_w / width_pt) * 72)))
+}
+
+function compute_fit_page_dpi(pageSize: PageSize, rotation: number, viewport: { width: number; height: number }): number {
+  const swapped = rotation === 90 || rotation === 270
+  const width_pt = swapped ? pageSize.height : pageSize.width
+  const height_pt = swapped ? pageSize.width : pageSize.height
+  const dpi_w = ((viewport.width - 48) / width_pt) * 72
+  const dpi_h = ((viewport.height - 24) / height_pt) * 72
+  return Math.max(40, Math.min(400, Math.floor(Math.min(dpi_w, dpi_h))))
+}
+
 export function App() {
   const [recent, set_recent] = useState<RecentFile[]>([])
   const [docs, set_docs] = useState<OpenDoc[]>([])
@@ -48,10 +67,16 @@ export function App() {
   const [search_results, set_search_results] = useState<DocumentSearchResult[] | null>(null)
   const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
   const [resizing, set_resizing] = useState(false)
-  const [viewport_width, set_viewport_width] = useState(0)
+  const [viewport_size, set_viewport_size] = useState({ width: 0, height: 0 })
+  const viewport_size_ref = useRef(viewport_size)
   const [sidebar_visible, set_sidebar_visible] = useState(true)
 
   const active = docs.find((d) => d.path === active_path) ?? null
+
+  // open_path는 useCallback이라 클로저가 바로바로 최신 viewport_size를 보지
+  // 못할 수 있어서, 문서를 처음 열 때 기본 줌(Fit Page)을 계산할 때는 이
+  // ref로 항상 최신 값을 읽는다.
+  useEffect(() => { viewport_size_ref.current = viewport_size }, [viewport_size])
 
   useEffect(() => { set_recent(load_recent()) }, [])
 
@@ -108,8 +133,15 @@ export function App() {
           patch_doc(target_path, { outline: [] })
           set_panel('thumbnails')
         })
+      // 문서를 열면 기본 줌을 고정 DPI가 아니라 Fit Page(화면에 페이지
+      // 전체가 맞도록)로 잡는다 — 뷰 영역 크기를 아직 모르면(막 처음 열려서
+      // Viewer가 아직 측정 전이면) 기존 기본 DPI로 둔다.
       invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
-        .then((pageSize) => patch_doc(target_path, { pageSize }))
+        .then((pageSize) => {
+          const vp = viewport_size_ref.current
+          const dpi = vp.width > 0 && vp.height > 0 ? compute_fit_page_dpi(pageSize, 0, vp) : DEFAULT_DPI
+          patch_doc(target_path, { pageSize, dpi })
+        })
         .catch((e) => patch_doc(target_path, { error: String(e) }))
     } catch (e) {
       // 문서를 열지 못하면 탭 자체를 만들지 않고, 지금 보고 있는 탭에 에러만 띄운다
@@ -186,12 +218,19 @@ export function App() {
 
   // 뷰어 폭에 페이지 가로폭이 딱 맞도록 dpi를 역산한다.
   function handle_fit_width() {
-    if (!active || !active.pageSize || viewport_width === 0) return
-    const swapped = active.rotation === 90 || active.rotation === 270
-    const width_pt = swapped ? active.pageSize.height : active.pageSize.width
-    const usable_px = viewport_width - 48 // .pdf-viewer의 좌우 padding(24px * 2)
-    const next_dpi = Math.max(40, Math.min(400, Math.floor((usable_px / width_pt) * 72)))
-    handle_zoom(next_dpi)
+    if (!active || !active.pageSize || viewport_size.width === 0) return
+    handle_zoom(compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width))
+  }
+
+  // 페이지 전체(가로+세로)가 화면에 맞도록 dpi를 역산한다.
+  function handle_fit_page() {
+    if (!active || !active.pageSize || viewport_size.width === 0 || viewport_size.height === 0) return
+    handle_zoom(compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size))
+  }
+
+  function handle_print() {
+    if (!active) return
+    invoke('print_pdf', { path: active.path }).catch((e) => patch_doc(active.path, { error: String(e) }))
   }
 
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
@@ -218,9 +257,11 @@ export function App() {
         onGoToPage={(index) => { if (active) handle_go_to_page(active.path, index) }}
         onZoom={handle_zoom}
         onFitWidth={handle_fit_width}
+        onFitPage={handle_fit_page}
         onRotate={handle_rotate}
         pageView={active?.pageView ?? 'single'}
         onTogglePageView={handle_toggle_page_view}
+        onPrint={handle_print}
         sidebarVisible={sidebar_visible}
         onToggleSidebar={() => set_sidebar_visible((v) => !v)}
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
@@ -275,7 +316,7 @@ export function App() {
               pageIndex={active.pageIndex}
               scrollEpoch={active.scrollEpoch}
               onPageChange={(index) => handle_page_change(active.path, index)}
-              onViewportWidth={set_viewport_width}
+              onViewportSize={set_viewport_size}
               error={active.error}
             />
           ) : (
