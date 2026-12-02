@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, CaseSensitive, WholeWord, Regex, FileText, Files, X, RefreshCw, Trash2, FoldVertical } from 'lucide-react'
 import type { DocumentSearchResult, SearchOptions, SearchScope } from '../types'
 
@@ -23,25 +23,28 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
   const [collapsed_pages, set_collapsed_pages] = useState<Set<string>>(new Set())
   const [collapsed_docs, set_collapsed_docs] = useState<Set<string>>(new Set())
 
-  function run_search(opts: SearchOptions, next_scope: SearchScope) {
-    onSearch(query, opts, next_scope)
-  }
+  // "a"만 쳐도 바로 그 결과가 보이고 "ab"까지 치면 그걸로 좁혀지는 실시간
+  // 검색 — 타이핑이 멈추고 200ms 지나면 검색하고, 빈 검색어는 기다리지 않고
+  // 바로 지운다. 옵션 토글/범위 전환도 같은 effect를 타므로 따로 직접
+  // onSearch를 부르지 않는다. onSearch는 App이 렌더마다 새로 만드는
+  // 함수라 deps에 넣으면 무관한 리렌더에도 재검색이 돌아서 일부러 뺐다.
+  useEffect(() => {
+    if (!hasDoc) return
+    const opts: SearchOptions = { matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }
+    if (!query.trim()) { onSearch('', opts, scope); return }
+    const id = setTimeout(() => onSearch(query, opts, scope), 200)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, match_case, whole_word, use_regex, scope, hasDoc])
 
   function toggle_option(which: keyof SearchOptions) {
-    const next = {
-      matchCase: which === 'matchCase' ? !match_case : match_case,
-      wholeWord: which === 'wholeWord' ? !whole_word : whole_word,
-      useRegex: which === 'useRegex' ? !use_regex : use_regex,
-    }
-    set_match_case(next.matchCase)
-    set_whole_word(next.wholeWord)
-    set_use_regex(next.useRegex)
-    if (query.trim()) run_search(next, scope)
+    if (which === 'matchCase') set_match_case((v) => !v)
+    if (which === 'wholeWord') set_whole_word((v) => !v)
+    if (which === 'useRegex') set_use_regex((v) => !v)
   }
 
   function change_scope(next_scope: SearchScope) {
     set_scope(next_scope)
-    if (query.trim()) run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, next_scope)
   }
 
   function toggle_page(key: string) {
@@ -63,12 +66,11 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
   }
 
   function refresh_search() {
-    if (query.trim()) run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope)
+    if (query.trim()) onSearch(query, { matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope)
   }
 
   function clear_search() {
     set_query('')
-    onSearch('', { matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope)
   }
 
   function collapse_all() {
@@ -124,7 +126,6 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
           value={query}
           disabled={!hasDoc}
           onChange={(e) => set_query(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') run_search({ matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }, scope) }}
         />
         {query && (
           <button className="pdf-searchpanel-toggle" title="Clear" onClick={clear_search}>
@@ -158,7 +159,7 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
         onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
         onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
       >
-        {hasDoc && results === null && <div className="pdf-searchpanel-hint">Press Enter to search</div>}
+        {hasDoc && results === null && <div className="pdf-searchpanel-hint">Type to search</div>}
         {hasDoc && results?.length === 0 && <div className="pdf-searchpanel-hint">No results found</div>}
         {results && results.length > 0 && (
           <div className="pdf-searchpanel-summary">
