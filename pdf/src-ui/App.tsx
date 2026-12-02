@@ -30,6 +30,7 @@ interface OpenDoc {
   scrollEpoch: number // bump this to force the Viewer to jump to pageIndex
   dpi: number
   rotation: number // 0 | 90 | 180 | 270
+  pageView: 'single' | 'two'
   error: string | null
   outline: OutlineNode[] | null
 }
@@ -90,7 +91,7 @@ export function App() {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, rotation: 0, error: null, outline: null,
+        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', error: null, outline: null,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -178,6 +179,11 @@ export function App() {
     patch_doc(active.path, { rotation: (active.rotation + 90) % 360 })
   }
 
+  function handle_toggle_page_view() {
+    if (!active) return
+    patch_doc(active.path, { pageView: active.pageView === 'two' ? 'single' : 'two' })
+  }
+
   // 뷰어 폭에 페이지 가로폭이 딱 맞도록 dpi를 역산한다.
   function handle_fit_width() {
     if (!active || !active.pageSize || viewport_width === 0) return
@@ -213,6 +219,8 @@ export function App() {
         onZoom={handle_zoom}
         onFitWidth={handle_fit_width}
         onRotate={handle_rotate}
+        pageView={active?.pageView ?? 'single'}
+        onTogglePageView={handle_toggle_page_view}
         sidebarVisible={sidebar_visible}
         onToggleSidebar={() => set_sidebar_visible((v) => !v)}
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
@@ -263,6 +271,7 @@ export function App() {
               pageSize={active.pageSize}
               dpi={active.dpi}
               rotation={active.rotation}
+              pageView={active.pageView}
               pageIndex={active.pageIndex}
               scrollEpoch={active.scrollEpoch}
               onPageChange={(index) => handle_page_change(active.path, index)}

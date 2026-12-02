@@ -488,10 +488,11 @@ button { cursor: pointer; }
   font-size: 13px;
 }
 
-.pdf-page-wrap {
+.pdf-page-row {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
   margin: 0 auto; /* 확대해서 폭이 넘쳐도 좌우 스크롤이 막히지 않도록 */
 }
 

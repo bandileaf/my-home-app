@@ -8,6 +8,7 @@ interface ViewerProps {
   pageSize: PageSize | null
   dpi: number
   rotation: number
+  pageView: 'single' | 'two'
   pageIndex: number
   scrollEpoch: number
   onPageChange: (index: number) => void
@@ -16,13 +17,15 @@ interface ViewerProps {
 }
 
 const PAGE_GAP = 16
-const WINDOW = 3 // 현재 페이지 기준 앞뒤로 이만큼만 실제로 렌더링(가상 스크롤)
+const WINDOW = 3 // 현재 행 기준 앞뒤로 이만큼의 행만 실제로 렌더링(가상 스크롤)
 
 // Adobe Acrobat처럼 마우스 휠로 내리면 다음 페이지가 이어서 보이는 연속 스크롤
-// 뷰어. 수천 페이지짜리 문서도 버틸 수 있도록 현재 보이는 페이지 주변 몇 장만
+// 뷰어. 수천 페이지짜리 문서도 버틸 수 있도록 현재 보이는 행 주변 몇 개만
 // 실제로 렌더링하고, 나머지는 위/아래 여백 div로 자리만 차지하게 한다
 // (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, scrollEpoch, onPageChange, onViewportWidth, error }: ViewerProps) {
+// pageView==='two'면 한 행에 페이지 두 장을 나란히 두는 것만 다르고, 그 외
+// 가상 스크롤/캐시/점프 로직은 한 장짜리와 완전히 동일한 코드 경로를 쓴다.
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, onPageChange, onViewportWidth, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -36,6 +39,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
   const page_h = pageSize ? ((swapped ? pageSize.width : pageSize.height) * dpi) / 72 : 0
   const page_w = pageSize ? ((swapped ? pageSize.height : pageSize.width) * dpi) / 72 : 0
   const row_h = page_h + PAGE_GAP
+
+  const pages_per_row = pageView === 'two' ? 2 : 1
+  const row_count = Math.max(1, Math.ceil(pageCount / pages_per_row))
+  const center_row = Math.floor(center / pages_per_row)
+  const row_start = Math.max(0, center_row - WINDOW)
+  const row_end = Math.min(row_count - 1, center_row + WINDOW)
 
   function check_overflow() {
     const el = container_ref.current
@@ -58,8 +67,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 줌/회전으로 페이지 자체 크기가 바뀔 때도 넘침 여부를 다시 확인한다.
-  useEffect(() => { check_overflow() }, [page_w, page_h])
+  // 줌/회전/페이지뷰로 한 행의 크기가 바뀔 때도 넘침 여부를 다시 확인한다.
+  useEffect(() => { check_overflow() }, [page_w, page_h, pages_per_row])
 
   // 넘쳐서 손바닥 커서(pannable)일 때만 드래그로 화면을 끌어서 움직일 수 있다.
   function handle_mouse_down(e: React.MouseEvent) {
@@ -102,7 +111,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
   useEffect(() => {
     const el = container_ref.current
     if (!el || row_h === 0) return
-    el.scrollTop = pageIndex * row_h
+    el.scrollTop = Math.floor(pageIndex / pages_per_row) * row_h
     set_center(pageIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollEpoch])
@@ -118,6 +127,15 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
     }
     prev_row_h_ref.current = row_h
   }, [row_h])
+
+  // 한 장/두 장 보기를 토글하면 행 구성이 바뀌므로, 비율 유지 대신 지금 보던
+  // 페이지가 포함된 행으로 스크롤을 다시 맞춘다.
+  useEffect(() => {
+    const el = container_ref.current
+    if (!el || row_h === 0) return
+    el.scrollTop = Math.floor(center / pages_per_row) * row_h
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageView])
 
   function ensure_loaded(index: number) {
     if (index < 0 || index >= pageCount) return
@@ -136,24 +154,25 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
 
   useEffect(() => {
     if (row_h === 0) return
-    for (let i = Math.max(0, center - WINDOW); i <= Math.min(pageCount - 1, center + WINDOW); i++) ensure_loaded(i)
+    const first_page = row_start * pages_per_row
+    const last_page = Math.min(pageCount - 1, (row_end + 1) * pages_per_row - 1)
+    for (let i = first_page; i <= last_page; i++) ensure_loaded(i)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, path, dpi, rotation, row_h])
+  }, [center, path, dpi, rotation, row_h, pageView])
 
   function handle_scroll() {
     const el = container_ref.current
     if (!el || row_h === 0) return
-    const next = Math.max(0, Math.min(pageCount - 1, Math.round(el.scrollTop / row_h)))
+    const row = Math.max(0, Math.min(row_count - 1, Math.round(el.scrollTop / row_h)))
+    const next = Math.min(pageCount - 1, row * pages_per_row)
     if (next !== center) { set_center(next); onPageChange(next) }
   }
 
   if (error) return <div className="pdf-viewer"><div className="pdf-error">{error}</div></div>
   if (row_h === 0) return <div className="pdf-viewer"><div className="pdf-loading">Loading document...</div></div>
 
-  const start = Math.max(0, center - WINDOW)
-  const end = Math.min(pageCount - 1, center + WINDOW)
-  const before_h = start * row_h
-  const after_h = (pageCount - 1 - end) * row_h
+  const before_h = row_start * row_h
+  const after_h = (row_count - 1 - row_end) * row_h
 
   return (
     <div
@@ -165,20 +184,25 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageIndex, sc
       onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
     >
       <div style={{ height: before_h, flexShrink: 0 }} />
-      {Array.from({ length: end - start + 1 }, (_, i) => start + i).map((idx) => {
-        const is_stale = fresh_key_ref.current[idx] !== `${dpi}:${rotation}`
+      {Array.from({ length: row_end - row_start + 1 }, (_, i) => row_start + i).map((row) => {
+        const first = row * pages_per_row
+        const indices = Array.from({ length: pages_per_row }, (_, k) => first + k).filter((idx) => idx < pageCount)
         return (
-          <div key={idx} className="pdf-page-wrap" style={{ marginBottom: PAGE_GAP }}>
-            {images[idx] ? (
-              <img
-                className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
-                src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
-              />
-            ) : (
-              <div className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
-                Loading page {idx + 1}...
-              </div>
-            )}
+          <div key={row} className="pdf-page-row" style={{ marginBottom: PAGE_GAP }}>
+            {indices.map((idx) => {
+              const is_stale = fresh_key_ref.current[idx] !== `${dpi}:${rotation}`
+              return images[idx] ? (
+                <img
+                  key={idx}
+                  className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
+                  src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
+                />
+              ) : (
+                <div key={idx} className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
+                  Loading page {idx + 1}...
+                </div>
+              )
+            })}
           </div>
         )
       })}

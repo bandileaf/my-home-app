@@ -14,6 +14,8 @@ interface ToolbarProps {
   onZoom: (dpi: number) => void
   onFitWidth: () => void
   onRotate: () => void
+  pageView: 'single' | 'two'
+  onTogglePageView: () => void
   sidebarVisible: boolean
   onToggleSidebar: () => void
   onToggleSearch: () => void
@@ -23,10 +25,10 @@ const MIN_DPI = 40
 const MAX_DPI = 400
 
 // Acrobat 툴바를 참고한 레이아웃. 읽기 전용 뷰어라 실제로 동작하는 건
-// Index 토글/줌/페이지 이동/폭 맞춤/회전/다중 창 검색/전체화면뿐이고,
+// Index 토글/줌/페이지 이동/폭 맞춤/회전/페이지뷰/다중 창 검색/전체화면뿐이고,
 // 하이라이트/그리기/지우개/텍스트/번역/인쇄/저장/설정은 지금은
 // 아이콘만 있고 클릭해도 아직 아무 동작이 없다(추후 구현 예정).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, onRotate, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, onRotate, pageView, onTogglePageView, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   const [fullscreen, set_fullscreen] = useState(false)
 
@@ -117,7 +119,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
         <button className="pdf-btn" onClick={onRotate} title="Rotate">
           <RotateCw size={16} />
         </button>
-        <button className="pdf-btn" title="Page View">
+        <button className={`pdf-btn ${pageView === 'two' ? 'active' : ''}`} onClick={onTogglePageView} title="Page View">
           <Copy size={16} />
         </button>
       </div>
