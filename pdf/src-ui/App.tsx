@@ -6,6 +6,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
+import { ThumbnailPanel } from './components/ThumbnailPanel'
 import { SearchPanel } from './components/SearchPanel'
 import { TimelinePanel } from './components/TimelinePanel'
 import { TabBar } from './components/TabBar'
@@ -95,9 +96,17 @@ export function App() {
       set_active_path(target_path)
       set_panel('pages')
       set_recent(push_recent(target_path))
+      // 북마크(목차)가 하나도 없는 문서는 Index 패널이 비어 보이므로, 그 대신
+      // 바로 쓸 수 있는 페이지 썸네일 패널을 기본으로 보여준다.
       invoke<OutlineNode[]>('get_outline', { path: target_path })
-        .then((outline) => patch_doc(target_path, { outline }))
-        .catch(() => patch_doc(target_path, { outline: [] }))
+        .then((outline) => {
+          patch_doc(target_path, { outline })
+          if (outline.length === 0) set_panel('thumbnails')
+        })
+        .catch(() => {
+          patch_doc(target_path, { outline: [] })
+          set_panel('thumbnails')
+        })
       invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
         .then((pageSize) => patch_doc(target_path, { pageSize }))
         .catch((e) => patch_doc(target_path, { error: String(e) }))
@@ -215,6 +224,11 @@ export function App() {
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
           {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
+              onJump={(index) => active && handle_go_to_page(active.path, index)} />
+          )}
+          {panel === 'thumbnails' && (
+            <ThumbnailPanel path={active?.path ?? null} pageCount={active?.meta.pageCount ?? 0}
+              pageSize={active?.pageSize ?? null} rotation={active?.rotation ?? 0} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
           )}
           {panel === 'search' && (

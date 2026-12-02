@@ -424,6 +424,43 @@ button { cursor: pointer; }
   text-overflow: ellipsis;
 }
 
+/* ── 썸네일 패널 ── */
+
+.pdf-thumbs {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.pdf-thumb-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+.pdf-thumb-item:hover { background: var(--pdf-border); }
+.pdf-thumb-item-active { border-color: var(--pdf-accent); background: #fde2e2; }
+.pdf-thumb-image {
+  box-shadow: 0 0 0 1px var(--pdf-border);
+  background: #ffffff;
+  object-fit: contain;
+}
+.pdf-thumb-placeholder {
+  box-shadow: 0 0 0 1px var(--pdf-border);
+  background: #f3f3f3;
+}
+.pdf-thumb-label {
+  font-size: 11px;
+  color: var(--pdf-text-dim);
+}
+
 /* ── 뷰어 ── */
 
 .pdf-viewer {
