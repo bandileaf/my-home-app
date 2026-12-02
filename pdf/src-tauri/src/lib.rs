@@ -160,6 +160,31 @@ fn print_pdf(_path: String) -> Result<(), String> {
     Err("Print is only supported on Windows".to_string())
 }
 
+// x/y는 그 페이지 자신의(회전 적용 전) PDF 좌표 — 프론트가 지금 보고 있는
+// 회전/dpi를 역산해서 넘겨준다. annotation을 메모리 안의 문서에 추가한 뒤
+// 같은 경로로 바로 덮어써서, 이 세션뿐 아니라 파일 자체에도 남긴다.
+#[tauri::command]
+async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())?;
+        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("add_sticky_note: 성공 path={} page_index={}", path, page_index)),
+        Err(e) => log_state.log(&format!("add_sticky_note: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
 // scope="current"면 path 하나만, scope="all"이면 열려 있는 모든 문서를 훑어
 // 문서별로 묶어 반환한다 — 프론트는 두 경우 모두 Vec<DocumentSearchResult>
 // (0~N개 문서) 한 가지 모양만 다루면 된다.
@@ -306,7 +331,7 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note,
         ])
         .setup(|app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은

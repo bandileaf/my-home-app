@@ -12,7 +12,8 @@ import { SearchPanel } from './components/SearchPanel'
 import { TimelinePanel } from './components/TimelinePanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
-import { Viewer } from './components/Viewer'
+import { Viewer, type PageContextInfo } from './components/Viewer'
+import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
 import { HomeScreen } from './components/HomeScreen'
 import { load_recent, push_recent } from './recent'
 import type { DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
@@ -73,6 +74,9 @@ export function App() {
   const [sidebar_visible, set_sidebar_visible] = useState(true)
   const [presentation, set_presentation] = useState(false)
   const presentation_restore_ref = useRef<{ dpi: number; pageView: 'single' | 'two' } | null>(null)
+  const [refresh_token, set_refresh_token] = useState(0)
+  const [context_menu, set_context_menu] = useState<PageContextInfo | null>(null)
+  const [note_editor, set_note_editor] = useState<NoteEditorState | null>(null)
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -82,6 +86,9 @@ export function App() {
   useEffect(() => { viewport_size_ref.current = viewport_size }, [viewport_size])
 
   useEffect(() => { set_recent(load_recent()) }, [])
+
+  // 탭을 바꾸면 이전 탭 기준으로 뜬 우클릭 메뉴/포스트잇 입력 폼은 의미가 없다.
+  useEffect(() => { set_context_menu(null); set_note_editor(null) }, [active_path])
 
   // File > Open Recent 네이티브 메뉴를 최근 파일 목록이 바뀔 때마다 다시 채운다.
   useEffect(() => {
@@ -291,6 +298,39 @@ export function App() {
     invoke('print_pdf', { path: active.path }).catch((e) => patch_doc(active.path, { error: String(e) }))
   }
 
+  // 페이지 렌더링 이미지 안에서의 비율(u,v, 회전이 적용된 상태 기준)을 그
+  // 페이지 "자신의"(회전 적용 전) PDF 좌표로 되돌린다 — 저장은 항상 원본
+  // 좌표계에 하므로, 보고 있는 회전과 무관하게 같은 지점을 가리켜야 한다.
+  function unrotate_fraction(u: number, v: number, rotation: number): { u0: number; v0: number } {
+    switch (rotation) {
+      case 90: return { u0: v, v0: 1 - u }
+      case 180: return { u0: 1 - u, v0: 1 - v }
+      case 270: return { u0: 1 - v, v0: u }
+      default: return { u0: u, v0: v }
+    }
+  }
+
+  function open_note_editor() {
+    if (!context_menu) return
+    set_note_editor({ ...context_menu, text: '' })
+    set_context_menu(null)
+  }
+
+  async function save_note() {
+    if (!note_editor || !active || !active.pageSize || !note_editor.text.trim()) return
+    const { pageIndex, u, v, text } = note_editor
+    const { u0, v0 } = unrotate_fraction(u, v, active.rotation)
+    const x = u0 * active.pageSize.width
+    const y = active.pageSize.height * (1 - v0)
+    try {
+      await invoke('add_sticky_note', { path: active.path, pageIndex, x, y, text })
+      set_refresh_token((t) => t + 1)
+      set_note_editor(null)
+    } catch (e) {
+      patch_doc(active.path, { error: String(e) })
+    }
+  }
+
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
     if (!query.trim()) { set_search_results(null); return }
     try {
@@ -383,8 +423,10 @@ export function App() {
               pageView={active.pageView}
               pageIndex={active.pageIndex}
               scrollEpoch={active.scrollEpoch}
+              refreshToken={refresh_token}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
+              onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}
               error={active.error}
             />
           ) : (
@@ -394,6 +436,16 @@ export function App() {
       </div>
 
       {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}
+
+      <StickyNoteLayer
+        contextMenu={context_menu}
+        onAddNote={open_note_editor}
+        onCloseMenu={() => set_context_menu(null)}
+        noteEditor={note_editor}
+        onTextChange={(text) => set_note_editor((prev) => (prev ? { ...prev, text } : prev))}
+        onSave={() => void save_note()}
+        onCancel={() => set_note_editor(null)}
+      />
     </div>
   )
 }

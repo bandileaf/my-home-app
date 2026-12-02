@@ -2,6 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { PageSize } from '../types'
 
+// 포스트잇 추가 등 "페이지 위 어디를 우클릭했는지"가 필요한 동작을 위한 좌표 —
+// u/v는 그 페이지 렌더링 이미지 안에서의 비율(0~1, 왼쪽 위 기준)이고, 실제
+// PDF 좌표로의 환산(회전 역산 포함)은 호출하는 쪽(App)이 담당한다.
+export interface PageContextInfo {
+  pageIndex: number
+  u: number
+  v: number
+  clientX: number
+  clientY: number
+  pageRight: number
+}
+
 interface ViewerProps {
   path: string
   pageCount: number
@@ -11,8 +23,10 @@ interface ViewerProps {
   pageView: 'single' | 'two'
   pageIndex: number
   scrollEpoch: number
+  refreshToken: number
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
+  onPageContextMenu: (info: PageContextInfo) => void
   error: string | null
 }
 
@@ -25,7 +39,7 @@ const WINDOW = 3 // 현재 행 기준 앞뒤로 이만큼의 행만 실제로 �
 // (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
 // pageView==='two'면 한 행에 페이지 두 장을 나란히 두는 것만 다르고, 그 외
 // 가상 스크롤/캐시/점프 로직은 한 장짜리와 완전히 동일한 코드 경로를 쓴다.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, onPageChange, onViewportSize, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, onPageChange, onViewportSize, onPageContextMenu, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -104,6 +118,11 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // 줌 버튼을 연타해도 매번 빈 "Loading..." 칸으로 번쩍이지 않는다.
   useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear() }, [path])
 
+  // 포스트잇 저장처럼 문서 내용이 바뀌었을 때, 지금 보고 있는 dpi/rotation이
+  // 그대로라 "새로 받아올 필요 없다"고 오해하지 않도록 캐시만 무효화한다
+  // (실제 재요청은 아래 ensure_loaded effect가 deps에 refreshToken을 넣어서 한다).
+  useEffect(() => { fresh_key_ref.current = {} }, [refreshToken])
+
   // 명시적 점프(페이지 입력/목차/검색 클릭 — scrollEpoch 증가)일 때만 강제로
   // 페이지 맨 위로 스크롤을 옮긴다. row_h는 일부러 deps에서 뺐다 — 안 그러면
   // 줌/회전으로 row_h가 바뀔 때마다 지금 보던 위치를 잃고 페이지 맨 위로
@@ -158,7 +177,20 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     const last_page = Math.min(pageCount - 1, (row_end + 1) * pages_per_row - 1)
     for (let i = first_page; i <= last_page; i++) ensure_loaded(i)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, path, dpi, rotation, row_h, pageView])
+  }, [center, path, dpi, rotation, row_h, pageView, refreshToken])
+
+  function handle_page_context_menu(e: React.MouseEvent<HTMLElement>, idx: number) {
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    onPageContextMenu({
+      pageIndex: idx,
+      u: (e.clientX - rect.left) / rect.width,
+      v: (e.clientY - rect.top) / rect.height,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pageRight: rect.right,
+    })
+  }
 
   function handle_scroll() {
     const el = container_ref.current
@@ -196,9 +228,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                   key={idx}
                   className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
                   src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
+                  onContextMenu={(e) => handle_page_context_menu(e, idx)}
                 />
               ) : (
-                <div key={idx} className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}>
+                <div
+                  key={idx} className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}
+                  onContextMenu={(e) => handle_page_context_menu(e, idx)}
+                >
                   Loading page {idx + 1}...
                 </div>
               )

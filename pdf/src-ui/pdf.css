@@ -590,3 +590,68 @@ button { cursor: pointer; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── 페이지 우클릭 메뉴 / 포스트잇 입력 폼 ── */
+
+.pdf-context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: #ffffff;
+  border: 1px solid var(--pdf-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+  min-width: 140px;
+}
+.pdf-context-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 3px;
+  font-size: 13px;
+  color: var(--pdf-text);
+}
+.pdf-context-menu button:hover { background: var(--pdf-bg); }
+
+.pdf-note-editor {
+  position: fixed;
+  z-index: 1000;
+  transform: translateY(-50%);
+  width: 220px;
+  background: #fffbe6;
+  border: 1px solid #f0d878;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pdf-note-editor textarea {
+  resize: vertical;
+  min-height: 60px;
+  border: 1px solid var(--pdf-border);
+  border-radius: 3px;
+  padding: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  background: #ffffff;
+}
+.pdf-note-editor textarea:focus { border-color: var(--pdf-accent); }
+.pdf-note-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pdf-note-editor-actions button {
+  border: 1px solid var(--pdf-border);
+  border-radius: 3px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  background: #ffffff;
+}
+.pdf-note-editor-save { border-color: var(--pdf-accent); color: var(--pdf-accent); font-weight: 600; }

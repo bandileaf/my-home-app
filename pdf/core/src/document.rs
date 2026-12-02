@@ -40,6 +40,10 @@ pub enum CoreError {
     Render(String),
     #[error("Invalid search pattern: {0}")]
     InvalidSearchPattern(String),
+    #[error("Failed to add annotation: {0}")]
+    Annotation(String),
+    #[error("Failed to save PDF file: {0}")]
+    Save(String),
 }
 
 // 포인트(1/72인치) 단위 페이지 크기 — 연속 스크롤 뷰어가 각 페이지를 실제로
@@ -212,6 +216,33 @@ impl Document {
         }
     }
 
+    // x_pt/y_pt는 그 페이지 자신의(회전 적용 전) PDF 좌표 — 왼쪽 아래가 원점,
+    // 위로 갈수록 y가 커진다. 프론트가 지금 보고 있는 회전/dpi를 역산해서
+    // 이 좌표로 넘겨준다. 아이콘 한 변 길이만큼의 정사각형을 클릭한 지점에
+    // 겹치게(세로 중앙 정렬) 두고, 페이지 밖으로 나가지 않게 clamp한다.
+    pub fn add_text_annotation(&self, page_index: usize, x_pt: f32, y_pt: f32, text: &str) -> Result<(), CoreError> {
+        let mut page = self.page_at(page_index)?;
+        let size = STICKY_NOTE_SIZE;
+        let width_pt = page.width().value;
+        let height_pt = page.height().value;
+        let left = x_pt.clamp(0.0, (width_pt - size).max(0.0));
+        let bottom = (y_pt - size / 2.0).clamp(0.0, (height_pt - size).max(0.0));
+        let bounds = PdfRect::new_from_values(bottom, left, bottom + size, left + size);
+
+        let mut annotation = page
+            .annotations_mut()
+            .create_text_annotation(text)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        annotation
+            .set_bounds(bounds)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), CoreError> {
+        self.inner.save_to_file(path).map_err(|e| CoreError::Save(e.to_string()))
+    }
+
     pub fn search_text(
         &self,
         query: &str,
@@ -249,6 +280,7 @@ impl Document {
 }
 
 const SNIPPET_CONTEXT_BYTES: usize = 40;
+const STICKY_NOTE_SIZE: f32 = 18.0;
 
 fn floor_char_boundary(s: &str, mut idx: usize) -> usize {
     while idx > 0 && !s.is_char_boundary(idx) { idx -= 1; }
