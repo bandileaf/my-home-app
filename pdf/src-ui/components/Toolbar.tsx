@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
-  PanelLeft, Highlighter, PenTool, Eraser, Type, Volume2, Languages, ChevronDown,
+  PanelLeft, Highlighter, PenTool, Eraser, Type, Languages, ChevronDown,
   Minus, Plus, UnfoldHorizontal, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings,
 } from 'lucide-react'
@@ -24,7 +24,7 @@ const MAX_DPI = 400
 
 // Acrobat 툴바를 참고한 레이아웃. 읽기 전용 뷰어라 실제로 동작하는 건
 // Index 토글/줌/페이지 이동/폭 맞춤/회전/다중 창 검색/전체화면뿐이고,
-// 하이라이트/그리기/지우개/텍스트/읽어주기/번역/인쇄/저장/설정은 지금은
+// 하이라이트/그리기/지우개/텍스트/번역/인쇄/저장/설정은 지금은
 // 아이콘만 있고 클릭해도 아직 아무 동작이 없다(추후 구현 예정).
 export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, onRotate, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
@@ -81,9 +81,6 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
       <span className="pdf-toolbar-sep" />
 
       <div className="pdf-toolbar-group">
-        <button className="pdf-btn" title="Read Aloud">
-          <Volume2 size={16} />
-        </button>
         <button className="pdf-btn" title="Translate">
           <Languages size={16} />
         </button>
