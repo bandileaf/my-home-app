@@ -139,19 +139,33 @@ fn close_pdf(path: String, state: AS<'_>) {
 
 // 우리가 직접 인쇄 레이아웃을 그리는 대신, 그 파일의 기본 PDF 뷰어가 쓰는
 // "인쇄" 쉘 동작을 그대로 위임한다(탐색기에서 PDF 우클릭 > 인쇄와 동일).
+// 기본 연결 프로그램이 "인쇄" verb를 따로 등록해두지 않은 경우(에러 31,
+// SE_ERR_NOASSOC)가 흔해서, 그럴 땐 그냥 "열기"로 대신 띄워 사용자가
+// 거기서 직접 인쇄하게 한다 — 아예 아무 반응도 없는 것보단 낫다.
 #[cfg(windows)]
 #[tauri::command]
 fn print_pdf(path: String, state: AS<'_>) -> Result<(), String> {
-    let verb = windows::core::HSTRING::from("print");
-    let file = windows::core::HSTRING::from(path.as_str());
-    let result = unsafe { ShellExecuteW(None, &verb, &file, None, None, SW_SHOWNORMAL) };
-    if (result.0 as isize) <= 32 {
-        let err = format!("print_pdf: 실패 path={} code={}", path, result.0 as isize);
-        state.log(&err);
-        return Err(err);
+    fn shell_execute(verb: &str, path: &str) -> isize {
+        let verb = windows::core::HSTRING::from(verb);
+        let file = windows::core::HSTRING::from(path);
+        unsafe { ShellExecuteW(None, &verb, &file, None, None, SW_SHOWNORMAL) }.0 as isize
     }
-    state.log(&format!("print_pdf: 요청 path={}", path));
-    Ok(())
+
+    let print_result = shell_execute("print", &path);
+    if print_result > 32 {
+        state.log(&format!("print_pdf: 성공(print) path={}", path));
+        return Ok(());
+    }
+    state.log(&format!("print_pdf: print verb 실패 path={} code={} — open으로 대체", path, print_result));
+
+    let open_result = shell_execute("open", &path);
+    if open_result > 32 {
+        state.log(&format!("print_pdf: open으로 대체 성공 path={}", path));
+        return Ok(());
+    }
+    let err = format!("print_pdf: 실패 path={} print_code={} open_code={}", path, print_result, open_result);
+    state.log(&err);
+    Err(err)
 }
 
 #[cfg(not(windows))]
