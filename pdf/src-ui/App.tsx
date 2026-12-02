@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
@@ -298,6 +298,22 @@ export function App() {
     invoke('print_pdf', { path: active.path }).catch((e) => patch_doc(active.path, { error: String(e) }))
   }
 
+  function handle_save() {
+    if (!active) return
+    invoke('save_pdf', { path: active.path, dest: null }).catch((e) => patch_doc(active.path, { error: String(e) }))
+  }
+
+  async function handle_save_as() {
+    if (!active) return
+    const dest = await save({ defaultPath: active.path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
+    if (!dest) return
+    try {
+      await invoke('save_pdf', { path: active.path, dest })
+    } catch (e) {
+      patch_doc(active.path, { error: String(e) })
+    }
+  }
+
   // 페이지 렌더링 이미지 안에서의 비율(u,v, 회전이 적용된 상태 기준)을 그
   // 페이지 "자신의"(회전 적용 전) PDF 좌표로 되돌린다 — 저장은 항상 원본
   // 좌표계에 하므로, 보고 있는 회전과 무관하게 같은 지점을 가리켜야 한다.
@@ -361,6 +377,8 @@ export function App() {
         pageView={active?.pageView ?? 'single'}
         onTogglePageView={handle_toggle_page_view}
         onPrint={handle_print}
+        onSave={handle_save}
+        onSaveAs={() => void handle_save_as()}
         presentation={presentation}
         onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}

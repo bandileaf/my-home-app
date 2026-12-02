@@ -199,6 +199,31 @@ async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: 
     result
 }
 
+// dest가 없으면(저장) path 그대로, 있으면(다른 이름으로 저장) 그 경로로
+// 쓴다 — 지금 메모리에 열려 있는 문서(주석 등 변경 포함)를 그대로 내보낸다.
+#[tauri::command]
+async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+    let dest_path = dest.unwrap_or_else(|| path.clone());
+
+    let path_for_task = path.clone();
+    let dest_for_task = dest_path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("save_pdf: 성공 path={} dest={}", path, dest_path)),
+        Err(e) => log_state.log(&format!("save_pdf: 실패 path={} dest={} err={}", path, dest_path, e)),
+    }
+    result
+}
+
 // scope="current"면 path 하나만, scope="all"이면 열려 있는 모든 문서를 훑어
 // 문서별로 묶어 반환한다 — 프론트는 두 경우 모두 Vec<DocumentSearchResult>
 // (0~N개 문서) 한 가지 모양만 다루면 된다.
@@ -345,7 +370,7 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf,
         ])
         .setup(|app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
