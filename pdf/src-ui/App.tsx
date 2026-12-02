@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
@@ -70,6 +71,8 @@ export function App() {
   const [viewport_size, set_viewport_size] = useState({ width: 0, height: 0 })
   const viewport_size_ref = useRef(viewport_size)
   const [sidebar_visible, set_sidebar_visible] = useState(true)
+  const [presentation, set_presentation] = useState(false)
+  const presentation_restore_ref = useRef<{ dpi: number; pageView: 'single' | 'two' } | null>(null)
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -216,6 +219,61 @@ export function App() {
     patch_doc(active.path, { pageView: active.pageView === 'two' ? 'single' : 'two' })
   }
 
+  // Acrobat의 "Full Screen Mode"(프리젠테이션 모드) — 창을 OS 전체화면으로
+  // 돌리고 툴바/사이드바/탭바/상태바를 다 걷어낸 채 한 장씩 화면에 꽉 차게
+  // 보여준다. 들어가기 전 dpi/pageView를 저장해 두고 나올 때 되돌린다.
+  async function enter_presentation() {
+    if (!active) return
+    presentation_restore_ref.current = { dpi: active.dpi, pageView: active.pageView }
+    await getCurrentWindow().setFullscreen(true)
+    patch_doc(active.path, { pageView: 'single' })
+    set_presentation(true)
+  }
+
+  async function exit_presentation() {
+    await getCurrentWindow().setFullscreen(false)
+    set_presentation(false)
+    if (active && presentation_restore_ref.current) patch_doc(active.path, presentation_restore_ref.current)
+    presentation_restore_ref.current = null
+  }
+
+  function handle_toggle_presentation() {
+    if (presentation) void exit_presentation()
+    else void enter_presentation()
+  }
+
+  // 프리젠테이션 모드에서는 (사이드바/툴바가 없어진) 뷰 영역 전체에 페이지가
+  // 꽉 차도록 dpi를 계속 Fit Page로 맞춰 둔다 — 모드 진입 직후 Viewer가
+  // 새로 측정한 viewport_size가 들어올 때, 그리고 창 크기가 바뀔 때도 적용.
+  useEffect(() => {
+    if (!presentation || !active?.pageSize) return
+    if (viewport_size.width === 0 || viewport_size.height === 0) return
+    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
+    if (dpi !== active.dpi) patch_doc(active.path, { dpi })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, viewport_size, active?.pageSize, active?.rotation])
+
+  // 프리젠테이션 모드일 때 키보드로 다음/이전 페이지 이동, Esc로 나가기.
+  useEffect(() => {
+    if (!presentation || !active) return
+    const path = active.path
+    const last = active.meta.pageCount - 1
+    const current = active.pageIndex
+    function on_key(e: KeyboardEvent) {
+      if (e.key === 'Escape') { void exit_presentation(); return }
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
+        e.preventDefault()
+        handle_go_to_page(path, Math.min(current + 1, last))
+      } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
+        e.preventDefault()
+        handle_go_to_page(path, Math.max(current - 1, 0))
+      }
+    }
+    window.addEventListener('keydown', on_key)
+    return () => window.removeEventListener('keydown', on_key)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, active?.path, active?.pageIndex, active?.meta.pageCount])
+
   // 뷰어 폭에 페이지 가로폭이 딱 맞도록 dpi를 역산한다.
   function handle_fit_width() {
     if (!active || !active.pageSize || viewport_size.width === 0) return
@@ -250,6 +308,7 @@ export function App() {
 
   return (
     <div className="pdf-app">
+      {!presentation && (
       <Toolbar
         pageIndex={active?.pageIndex ?? 0}
         pageCount={active?.meta.pageCount ?? 0}
@@ -262,14 +321,17 @@ export function App() {
         pageView={active?.pageView ?? 'single'}
         onTogglePageView={handle_toggle_page_view}
         onPrint={handle_print}
+        presentation={presentation}
+        onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}
         onToggleSidebar={() => set_sidebar_visible((v) => !v)}
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
       />
+      )}
       <div className="pdf-main-row">
-        <ActivityBar active={panel} onChange={(k) => { set_panel(k); set_sidebar_visible(true) }} onOpen={handle_open} />
+        {!presentation && <ActivityBar active={panel} onChange={(k) => { set_panel(k); set_sidebar_visible(true) }} onOpen={handle_open} />}
 
-        {sidebar_visible && (
+        {!presentation && sidebar_visible && (
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
           {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
@@ -295,8 +357,14 @@ export function App() {
         </div>
         )}
 
-        <div className="pdf-editor-area">
-          {docs.length > 0 && (
+        <div
+          className={`pdf-editor-area ${presentation ? 'pdf-editor-area-presentation' : ''}`}
+          // 프리젠테이션 모드에서는 페이지를 클릭하면 다음 페이지로 — 파워포인트
+          // 슬라이드쇼와 동일한 통념. (확대돼서 패닝 중일 땐 Viewer가 드래그로
+          // 먼저 처리하므로 거기까지 번지지 않는다.)
+          onClick={presentation && active ? () => handle_go_to_page(active.path, Math.min(active.pageIndex + 1, active.meta.pageCount - 1)) : undefined}
+        >
+          {!presentation && docs.length > 0 && (
             <TabBar
               tabs={docs.map((d) => ({ path: d.path, title: doc_title(d) }))}
               activePath={active_path}
@@ -325,7 +393,7 @@ export function App() {
         </div>
       </div>
 
-      {active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}
+      {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}
     </div>
   )
 }

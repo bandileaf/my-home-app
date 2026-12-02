@@ -209,6 +209,10 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 
+/* 프리젠테이션 모드: 페이지 바깥 여백은 검정, 커서는 "클릭해서 다음 페이지" 느낌으로 */
+.pdf-editor-area-presentation { background: #000000; cursor: pointer; }
+.pdf-editor-area-presentation .pdf-viewer { background: #000000; }
+
 .pdf-tabbar {
   display: flex;
   background: var(--pdf-bg);
