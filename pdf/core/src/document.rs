@@ -61,7 +61,8 @@ pub struct Metadata {
 }
 
 // 검색어와 일치한 한 지점 — snippet은 그 지점 앞뒤 문맥을 포함한 짧은 한 줄이고,
-// highlightStart/End는 그 snippet 안에서 실제로 일치한 구간의 바이트 범위(하이라이트용).
+// highlightStart/End는 그 snippet 안에서 실제로 일치한 구간의 문자(char) 범위(하이라이트용) —
+// 바이트 범위가 아니다. 프론트(JS)의 String.slice가 UTF-16 코드유닛 기준이라 맞춰줬다.
 #[derive(Debug, Serialize, Clone)]
 pub struct LineMatch {
     pub snippet: String,
@@ -268,9 +269,16 @@ fn build_line_match(text: &str, start: usize, end: usize) -> LineMatch {
     let trimmed_end_len = snippet.trim_end().len();
     let snippet = &snippet[leading_ws..trimmed_end_len];
 
+    // 프론트(JS)는 문자열을 UTF-16 코드유닛 기준으로 slice하는데, 여기서 쓰는
+    // 바이트 오프셋은 Rust &str 기준이라 한글처럼 1글자가 3바이트인 문자가
+    // 섞이면 하이라이트 위치가 엉뚱하게 밀린다. snippet 안에서의 "문자 개수"로
+    // 환산해서 보내야 JS의 slice(highlightStart, highlightEnd)와 맞는다.
+    let highlight_start_byte = ((start - snip_start).saturating_sub(leading_ws)).min(snippet.len());
+    let highlight_end_byte = ((end - snip_start).saturating_sub(leading_ws)).min(snippet.len());
+
     LineMatch {
+        highlight_start: snippet[..highlight_start_byte].chars().count(),
+        highlight_end: snippet[..highlight_end_byte].chars().count(),
         snippet: snippet.to_string(),
-        highlight_start: (start - snip_start).saturating_sub(leading_ws),
-        highlight_end: (end - snip_start).saturating_sub(leading_ws),
     }
 }
