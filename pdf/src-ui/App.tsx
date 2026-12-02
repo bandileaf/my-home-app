@@ -143,13 +143,13 @@ export function App() {
           patch_doc(target_path, { outline: [] })
           set_panel('thumbnails')
         })
-      // 문서를 열면 기본 줌을 고정 DPI가 아니라 Fit Page(화면에 페이지
-      // 전체가 맞도록)로 잡는다 — 뷰 영역 크기를 아직 모르면(막 처음 열려서
-      // Viewer가 아직 측정 전이면) 기존 기본 DPI로 둔다.
+      // 문서를 열면 기본 줌을 고정 DPI가 아니라 Fit Width로 잡는다 — 뷰
+      // 영역 크기를 아직 모르면(막 처음 열려서 Viewer가 아직 측정 전이면)
+      // 기존 기본 DPI로 둔다.
       invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
         .then((pageSize) => {
           const vp = viewport_size_ref.current
-          const dpi = vp.width > 0 && vp.height > 0 ? compute_fit_page_dpi(pageSize, 0, vp) : DEFAULT_DPI
+          const dpi = vp.width > 0 ? compute_fit_width_dpi(pageSize, 0, vp.width) : DEFAULT_DPI
           patch_doc(target_path, { pageSize, dpi })
         })
         .catch((e) => patch_doc(target_path, { error: String(e) }))
