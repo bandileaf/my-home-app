@@ -318,7 +318,7 @@ pub fn run() {
                 if let Ok(hwnd) = main_window.hwnd() {
                     let handle_ptr = Box::into_raw(Box::new(app.handle().clone())) as usize;
                     unsafe {
-                        SetWindowSubclass(hwnd, Some(external_open_subclass_proc), EXTERNAL_OPEN_SUBCLASS_ID, handle_ptr);
+                        let _ = SetWindowSubclass(hwnd, Some(external_open_subclass_proc), EXTERNAL_OPEN_SUBCLASS_ID, handle_ptr);
                     }
                 }
             }
