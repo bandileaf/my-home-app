@@ -113,7 +113,9 @@ button { cursor: pointer; }
   border-radius: 3px;
   padding: 1px 4px;
   font-size: 12px;
+  outline: none;
 }
+.pdf-page-input:focus { border-color: var(--pdf-accent); }
 
 /* ── VS Code 느낌의 레이아웃: Activity Bar + Side Bar + 탭/에디터 + 상태바 ── */
 
@@ -278,6 +280,7 @@ button { cursor: pointer; }
   flex: 1;
   min-width: 0;
   border: none;
+  outline: none;
   padding: 4px 2px;
   background: transparent;
 }
