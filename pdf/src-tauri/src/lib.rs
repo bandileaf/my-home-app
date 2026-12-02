@@ -8,6 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager, State};
+#[cfg(windows)]
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+#[cfg(windows)]
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 
 // 탭마다 독립된 Document를 열어 둘 수 있도록 경로를 key로 여러 문서를 보관한다.
 pub struct AppState {
@@ -185,6 +189,40 @@ async fn search_pdf(
     result
 }
 
+// Notepad++/SciTE 계열 외부 프로그램이 Scintilla 컨트롤을 상대로 쓰는 SCI_SETTEXT(2181)를
+// 그대로 SendMessage로 보내는 상황을 테스트하기 위한 수신 경로. SCI_SETTEXT는 원래
+// 같은 프로세스 안에서 쓰는 메시지라 lParam 포인터가 보내는 프로세스 주소공간 기준이다 —
+// 보내는 쪽이 별도 exe라면 그 포인터가 우리 프로세스에서는 무효할 수 있고, 그 경우
+// CStr::from_ptr에서 바로 크래시가 날 수 있다(= 그 자체로 "별도 프로세스라 못 쓴다"는 진단).
+#[cfg(windows)]
+const SCI_SETTEXT: u32 = 2181;
+#[cfg(windows)]
+const EXTERNAL_OPEN_SUBCLASS_ID: usize = 1;
+
+#[cfg(windows)]
+unsafe extern "system" fn external_open_subclass_proc(
+    hwnd: HWND,
+    umsg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _uidsubclass: usize,
+    dwrefdata: usize,
+) -> LRESULT {
+    if umsg == SCI_SETTEXT {
+        let app = unsafe { &*(dwrefdata as *const tauri::AppHandle) };
+        let text = unsafe { std::ffi::CStr::from_ptr(lparam.0 as *const i8) }.to_string_lossy().into_owned();
+        if let Some(state) = app.try_state::<Arc<AppState>>() {
+            let preview: String = text.chars().take(200).collect();
+            state.log(&format!("sci_settext 수신: len={} preview={:?}", text.len(), preview));
+        }
+        if text.to_lowercase().ends_with(".pdf") {
+            app.emit("menu-open-path", text).ok();
+        }
+        return LRESULT(0);
+    }
+    unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
+}
+
 fn build_menu(app: &tauri::AppHandle, recent: &[String]) -> tauri::Result<Menu<tauri::Wry>> {
     let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
 
@@ -269,11 +307,22 @@ pub fn run() {
                 }
             });
 
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
                 .inner_size(1100.0, 760.0)
                 .visible(true)
                 .build()?;
+
+            #[cfg(windows)]
+            {
+                if let Ok(hwnd) = main_window.hwnd() {
+                    let handle_ptr = Box::into_raw(Box::new(app.handle().clone())) as usize;
+                    unsafe {
+                        SetWindowSubclass(hwnd, Some(external_open_subclass_proc), EXTERNAL_OPEN_SUBCLASS_ID, handle_ptr);
+                    }
+                }
+            }
+
             Ok(())
         })
         .run(tauri::generate_context!())
