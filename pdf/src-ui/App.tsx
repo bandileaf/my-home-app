@@ -14,6 +14,7 @@ import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
 import { Viewer, type PageContextInfo } from './components/Viewer'
 import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
+import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { load_recent, push_recent } from './recent'
@@ -79,6 +80,7 @@ export function App() {
   const [refresh_token, set_refresh_token] = useState(0)
   const [context_menu, set_context_menu] = useState<PageContextInfo | null>(null)
   const [note_editor, set_note_editor] = useState<NoteEditorState | null>(null)
+  const [tab_menu, set_tab_menu] = useState<TabMenuState | null>(null)
   // 인쇄/저장/검색처럼 "지금 보던 문서는 멀쩡한데 이 동작만 실패"한 경우를 위한
   // 팝업 — Viewer의 전체 화면 에러(문서 자체가 안 열리는 경우)와는 다르다.
   const [toast, set_toast] = useState<string | null>(null)
@@ -334,9 +336,24 @@ export function App() {
     }
   }
 
+  // path를 직접 받는 버전 — 툴바(항상 현재 탭)뿐 아니라 탭 우클릭 메뉴(꼭
+  // 현재 탭이 아닐 수도 있음)에서도 같이 쓴다.
+  function print_path(path: string) {
+    invoke('print_pdf', { path }).catch((e) => set_toast(String(e)))
+  }
+
+  async function save_as_path(path: string) {
+    const dest = await save({ defaultPath: path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
+    if (!dest) return
+    try {
+      await invoke('save_pdf', { path, dest })
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   function handle_print() {
-    if (!active) return
-    invoke('print_pdf', { path: active.path }).catch((e) => set_toast(String(e)))
+    if (active) print_path(active.path)
   }
 
   function handle_save() {
@@ -344,15 +361,8 @@ export function App() {
     invoke('save_pdf', { path: active.path, dest: null }).catch((e) => set_toast(String(e)))
   }
 
-  async function handle_save_as() {
-    if (!active) return
-    const dest = await save({ defaultPath: active.path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
-    if (!dest) return
-    try {
-      await invoke('save_pdf', { path: active.path, dest })
-    } catch (e) {
-      set_toast(String(e))
-    }
+  function handle_save_as() {
+    if (active) void save_as_path(active.path)
   }
 
   // 페이지 렌더링 이미지 안에서의 비율(u,v, 회전이 적용된 상태 기준)을 그
@@ -501,6 +511,7 @@ export function App() {
               activePath={active_path}
               onSelect={set_active_path}
               onClose={handle_close_doc}
+              onContextMenu={(path, clientX, clientY) => set_tab_menu({ path, clientX, clientY })}
             />
           )}
           {active ? (
@@ -542,6 +553,15 @@ export function App() {
       />
 
       <Toast message={toast} onDismiss={() => set_toast(null)} />
+
+      <TabContextMenu
+        menu={tab_menu}
+        onClose={() => { if (tab_menu) handle_close_doc(tab_menu.path); set_tab_menu(null) }}
+        onCloseAllTabs={() => { handle_close_all_tabs(); set_tab_menu(null) }}
+        onSaveAs={() => { if (tab_menu) void save_as_path(tab_menu.path); set_tab_menu(null) }}
+        onPrint={() => { if (tab_menu) print_path(tab_menu.path); set_tab_menu(null) }}
+        onCloseMenu={() => set_tab_menu(null)}
+      />
     </div>
   )
 }

@@ -10,9 +10,10 @@ interface TabBarProps {
   activePath: string | null
   onSelect: (path: string) => void
   onClose: (path: string) => void
+  onContextMenu: (path: string, clientX: number, clientY: number) => void
 }
 
-export function TabBar({ tabs, activePath, onSelect, onClose }: TabBarProps) {
+export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu }: TabBarProps) {
   return (
     <div className="pdf-tabbar">
       {tabs.map((tab) => (
@@ -20,6 +21,7 @@ export function TabBar({ tabs, activePath, onSelect, onClose }: TabBarProps) {
           key={tab.path}
           className={`pdf-tab ${tab.path === activePath ? 'pdf-tab-active' : ''}`}
           onClick={() => onSelect(tab.path)}
+          onContextMenu={(e) => { e.preventDefault(); onContextMenu(tab.path, e.clientX, e.clientY) }}
         >
           <FileText size={14} />
           <span className="pdf-tab-title">{tab.title}</span>
