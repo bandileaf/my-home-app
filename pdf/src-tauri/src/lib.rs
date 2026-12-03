@@ -517,14 +517,22 @@ pub fn run() {
                 }
             });
 
+            // WebviewWindowBuilder::inner_size/position는 논리(logical, DPI 배율 적용 전)
+            // 픽셀 단위인데, 저장해 둔 값은 outer_size/outer_position이 돌려주는 물리
+            // (physical) 픽셀이라 그대로 넘기면 모니터 배율에 따라 어긋난다(가로세로
+            // 비율도 안 맞게 벌어짐). 대신 기본 크기로 띄운 뒤 set_position/set_size에
+            // Physical 값을 그대로 넣어서 단위 변환 없이 정확히 맞춘다.
             let mut window_builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
                 .visible(true);
-            window_builder = match loaded_session.window {
-                Some(w) => window_builder.inner_size(w.width as f64, w.height as f64).position(w.x as f64, w.y as f64),
-                None => window_builder.inner_size(1100.0, 760.0),
-            };
+            if loaded_session.window.is_none() {
+                window_builder = window_builder.inner_size(1100.0, 760.0);
+            }
             let main_window = window_builder.build()?;
+            if let Some(w) = loaded_session.window {
+                let _ = main_window.set_position(tauri::PhysicalPosition { x: w.x, y: w.y });
+                let _ = main_window.set_size(tauri::PhysicalSize { width: w.width, height: w.height });
+            }
 
             #[cfg(windows)]
             {
