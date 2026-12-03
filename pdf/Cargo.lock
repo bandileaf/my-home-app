@@ -1143,6 +1143,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "toml 0.8.2",
  "windows",
 ]
 

@@ -22,6 +22,8 @@ pub struct AppState {
     // 프론트(localStorage)가 들고 있는 최근 파일 목록의 사본 — File > Open Recent
     // 네이티브 메뉴 항목 클릭 시 인덱스로 실제 경로를 찾기 위해 필요하다.
     pub recent: Mutex<Vec<String>>,
+    // 열린 탭이 하나도 없으면 File > Close Tab/Close All Tabs를 회색으로 비활성화한다.
+    pub has_docs: Mutex<bool>,
     pub log_path: std::path::PathBuf,
     pub session_path: std::path::PathBuf,
     // 가장 최근에 open_pdf로 연 파일 — 창을 닫을 때 session.toml에 같이 적어서
@@ -339,7 +341,7 @@ unsafe extern "system" fn external_open_subclass_proc(
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
-fn build_menu(app: &tauri::AppHandle, recent: &[String]) -> tauri::Result<Menu<tauri::Wry>> {
+fn build_menu(app: &tauri::AppHandle, recent: &[String], has_docs: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
 
     let recent_submenu = if recent.is_empty() {
@@ -355,11 +357,16 @@ fn build_menu(app: &tauri::AppHandle, recent: &[String]) -> tauri::Result<Menu<t
         Submenu::with_items(app, "Open Recent", true, &refs)?
     };
 
-    let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", true, Some("Ctrl+W"))?;
+    let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", has_docs, Some("Ctrl+W"))?;
+    let close_all_tabs_item = MenuItem::with_id(app, "file-close-all-tabs", "Close All Tabs", has_docs, Some("Ctrl+Shift+W"))?;
     let exit_item = MenuItem::with_id(app, "file-exit", "Exit", true, None::<&str>)?;
     let file_menu = Submenu::with_items(
         app, "File", true,
-        &[&open_item, &recent_submenu, &PredefinedMenuItem::separator(app)?, &close_tab_item, &PredefinedMenuItem::separator(app)?, &exit_item],
+        &[
+            &open_item, &recent_submenu, &PredefinedMenuItem::separator(app)?,
+            &close_tab_item, &close_all_tabs_item, &PredefinedMenuItem::separator(app)?,
+            &exit_item,
+        ],
     )?;
     Menu::with_items(app, &[&file_menu])
 }
@@ -369,7 +376,19 @@ fn build_menu(app: &tauri::AppHandle, recent: &[String]) -> tauri::Result<Menu<t
 #[tauri::command]
 fn set_recent_menu(paths: Vec<String>, app: tauri::AppHandle, state: AS<'_>) -> Result<(), String> {
     *state.recent.lock().unwrap() = paths.clone();
-    let menu = build_menu(&app, &paths).map_err(|e| e.to_string())?;
+    let has_docs = *state.has_docs.lock().unwrap();
+    let menu = build_menu(&app, &paths, has_docs).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// 탭이 하나라도 열려 있는지 프론트가 알려줄 때마다 호출 — Close Tab/Close All
+// Tabs 메뉴 항목의 활성/비활성을 맞춘다.
+#[tauri::command]
+fn set_has_docs(has_docs: bool, app: tauri::AppHandle, state: AS<'_>) -> Result<(), String> {
+    *state.has_docs.lock().unwrap() = has_docs;
+    let recent = state.recent.lock().unwrap().clone();
+    let menu = build_menu(&app, &recent, has_docs).map_err(|e| e.to_string())?;
     app.set_menu(menu).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -400,24 +419,26 @@ pub fn run() {
         .manage(Arc::new(AppState {
             docs: Mutex::new(HashMap::new()),
             recent: Mutex::new(Vec::new()),
+            has_docs: Mutex::new(false),
             log_path: log_path.clone(),
             session_path: session_path.clone(),
             last_file: Mutex::new(loaded_session.last_file.clone()),
         }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf, save_page_image, take_startup_path,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image, take_startup_path,
         ])
         .setup(move |app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
             // 코드 에디터 개념이라 PDF 뷰어에는 대응되는 기능이 없다. Open Recent는
             // 프론트가 set_recent_menu로 채워주기 전까지는 빈 상태로 보여준다.
-            let menu = build_menu(app.handle(), &[])?;
+            let menu = build_menu(app.handle(), &[], false)?;
             app.set_menu(menu)?;
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref();
                 match id {
                     "file-open" => { app.emit("menu-open", ()).ok(); }
                     "file-close-tab" => { app.emit("menu-close-tab", ()).ok(); }
+                    "file-close-all-tabs" => { app.emit("menu-close-all-tabs", ()).ok(); }
                     "file-exit" => app.exit(0),
                     _ => {
                         if let Some(idx) = id.strip_prefix("recent-").and_then(|s| s.parse::<usize>().ok()) {

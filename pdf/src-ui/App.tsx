@@ -15,6 +15,7 @@ import { StatusBar } from './components/StatusBar'
 import { Viewer, type PageContextInfo } from './components/Viewer'
 import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
 import { HomeScreen } from './components/HomeScreen'
+import { Toast } from './components/Toast'
 import { load_recent, push_recent } from './recent'
 import type { DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
@@ -78,6 +79,9 @@ export function App() {
   const [refresh_token, set_refresh_token] = useState(0)
   const [context_menu, set_context_menu] = useState<PageContextInfo | null>(null)
   const [note_editor, set_note_editor] = useState<NoteEditorState | null>(null)
+  // 인쇄/저장/검색처럼 "지금 보던 문서는 멀쩡한데 이 동작만 실패"한 경우를 위한
+  // 팝업 — Viewer의 전체 화면 에러(문서 자체가 안 열리는 경우)와는 다르다.
+  const [toast, set_toast] = useState<string | null>(null)
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -96,6 +100,11 @@ export function App() {
   useEffect(() => {
     void invoke('set_recent_menu', { paths: recent.map((f) => f.path) })
   }, [recent])
+
+  // 열린 탭이 하나도 없으면 File > Close Tab/Close All Tabs를 회색으로 비활성화한다.
+  useEffect(() => {
+    void invoke('set_has_docs', { hasDocs: docs.length > 0 })
+  }, [docs.length > 0])
 
   useEffect(() => {
     if (!resizing) return
@@ -155,8 +164,9 @@ export function App() {
         .then((pageSize) => patch_doc(target_path, { pageSize }))
         .catch((e) => patch_doc(target_path, { error: String(e) }))
     } catch (e) {
-      // 문서를 열지 못하면 탭 자체를 만들지 않고, 지금 보고 있는 탭에 에러만 띄운다
-      if (active_path) patch_doc(active_path, { error: String(e) })
+      // 문서를 열지 못하면 탭 자체를 만들지 않는다 — 관계없는 다른 탭에 에러를
+      // 박아넣는 대신 팝업으로 알린다.
+      set_toast(String(e))
     }
   }, [docs, active_path])
 
@@ -171,12 +181,16 @@ export function App() {
     return () => { unsub.then((f) => f()) }
   }, [open_path])
 
-  // 네이티브 File 메뉴(Open.../Open Recent/Close Tab)에서 보내는 이벤트
+  // 네이티브 File 메뉴(Open.../Open Recent/Close Tab/Close All Tabs)에서 보내는 이벤트
   useEffect(() => {
     const unsub_open = listen('menu-open', () => { void handle_open() })
     const unsub_open_path = listen<string>('menu-open-path', (e) => { void open_path(e.payload) })
     const unsub_close = listen('menu-close-tab', () => { if (active_path) handle_close_doc(active_path) })
-    return () => { unsub_open.then((f) => f()); unsub_open_path.then((f) => f()); unsub_close.then((f) => f()) }
+    const unsub_close_all = listen('menu-close-all-tabs', () => handle_close_all_tabs())
+    return () => {
+      unsub_open.then((f) => f()); unsub_open_path.then((f) => f())
+      unsub_close.then((f) => f()); unsub_close_all.then((f) => f())
+    }
   }, [active_path, open_path])
 
   async function handle_open() {
@@ -191,6 +205,15 @@ export function App() {
       if (active_path === path) set_active_path(next.length > 0 ? next[next.length - 1].path : null)
       return next
     })
+    set_search_results(null)
+  }
+
+  function handle_close_all_tabs() {
+    set_docs((prev) => {
+      for (const d of prev) void invoke('close_pdf', { path: d.path })
+      return []
+    })
+    set_active_path(null)
     set_search_results(null)
   }
 
@@ -313,12 +336,12 @@ export function App() {
 
   function handle_print() {
     if (!active) return
-    invoke('print_pdf', { path: active.path }).catch((e) => patch_doc(active.path, { error: String(e) }))
+    invoke('print_pdf', { path: active.path }).catch((e) => set_toast(String(e)))
   }
 
   function handle_save() {
     if (!active) return
-    invoke('save_pdf', { path: active.path, dest: null }).catch((e) => patch_doc(active.path, { error: String(e) }))
+    invoke('save_pdf', { path: active.path, dest: null }).catch((e) => set_toast(String(e)))
   }
 
   async function handle_save_as() {
@@ -328,7 +351,7 @@ export function App() {
     try {
       await invoke('save_pdf', { path: active.path, dest })
     } catch (e) {
-      patch_doc(active.path, { error: String(e) })
+      set_toast(String(e))
     }
   }
 
@@ -362,7 +385,7 @@ export function App() {
     try {
       await invoke('save_page_image', { base64Png, dest })
     } catch (e) {
-      if (active) patch_doc(active.path, { error: String(e) })
+      set_toast(String(e))
     }
   }
 
@@ -392,7 +415,7 @@ export function App() {
       set_refresh_token((t) => t + 1)
       set_note_editor(null)
     } catch (e) {
-      patch_doc(active.path, { error: String(e) })
+      set_toast(String(e))
     }
   }
 
@@ -407,7 +430,7 @@ export function App() {
       const first = results[0]?.matches[0]
       if (first) handle_go_to_page(results[0].path, first.pageIndex)
     } catch (e) {
-      if (active_path) patch_doc(active_path, { error: String(e) })
+      set_toast(String(e))
     }
   }
 
@@ -517,6 +540,8 @@ export function App() {
         onSave={() => void save_note()}
         onCancel={() => set_note_editor(null)}
       />
+
+      <Toast message={toast} onDismiss={() => set_toast(null)} />
     </div>
   )
 }
