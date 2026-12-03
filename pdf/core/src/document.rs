@@ -174,35 +174,11 @@ impl Document {
         Ok(PageSize { width: page.width().value, height: page.height().value })
     }
 
-    /// dpi 기준으로 페이지를 PNG로 렌더링한다. 뷰어의 본문 페이지와 썸네일이
-    /// dpi 값만 다르게 주고 동일한 경로를 공유한다. rotation_degrees는
-    /// 0/90/180/270만 유효하며, 90/270일 때는 가로/세로가 뒤바뀐다.
+    /// 뷰어 본문/썸네일이 쓰는 PNG 인코딩 경로.
     pub fn render_page_png(&self, page_index: usize, dpi: f32, rotation_degrees: u16) -> Result<Vec<u8>, CoreError> {
         let page = self.page_at(page_index)?;
-
-        let rotation = match rotation_degrees % 360 {
-            90 => PdfPageRenderRotation::Degrees90,
-            180 => PdfPageRenderRotation::Degrees180,
-            270 => PdfPageRenderRotation::Degrees270,
-            _ => PdfPageRenderRotation::None,
-        };
-        let swapped = matches!(rotation, PdfPageRenderRotation::Degrees90 | PdfPageRenderRotation::Degrees270);
-        let (raw_w, raw_h) = (page.width().value, page.height().value);
-        let (base_w, base_h) = if swapped { (raw_h, raw_w) } else { (raw_w, raw_h) };
-
-        let target_width = ((base_w * dpi / 72.0) as i32).max(1);
-        let target_height = ((base_h * dpi / 72.0) as i32).max(1);
-
-        // do_rotate_constraints=false: target_width/height는 이미 회전을 반영해
-        // 직접 계산해뒀으므로, 라이브러리가 제약을 다시 뒤바꾸지 않게 한다.
-        let render_config = PdfRenderConfig::new()
-            .set_target_width(target_width)
-            .set_maximum_height(target_height)
-            .rotate(rotation, false);
-
-        let bitmap = page
-            .render_with_config(&render_config)
-            .map_err(|e| CoreError::Render(e.to_string()))?;
+        let config = page_render_config(&page, dpi, rotation_degrees);
+        let bitmap = page.render_with_config(&config).map_err(|e| CoreError::Render(e.to_string()))?;
 
         let image = bitmap
             .as_image()
@@ -214,6 +190,17 @@ impl Document {
             .map_err(|e| CoreError::Render(e.to_string()))?;
 
         Ok(buf.into_inner())
+    }
+
+    /// 인쇄용 경로 — PNG로 압축했다 다시 풀 필요 없이, GDI에 바로 넘길 수 있는
+    /// (너비, 높이, RGBA 바이트)를 돌려준다.
+    pub fn render_page_rgba(&self, page_index: usize, dpi: f32, rotation_degrees: u16) -> Result<(u32, u32, Vec<u8>), CoreError> {
+        let page = self.page_at(page_index)?;
+        let config = page_render_config(&page, dpi, rotation_degrees);
+        let bitmap = page.render_with_config(&config).map_err(|e| CoreError::Render(e.to_string()))?;
+        let width = bitmap.width() as u32;
+        let height = bitmap.height() as u32;
+        Ok((width, height, bitmap.as_rgba_bytes()))
     }
 
     pub fn extract_text(&self, page_index: usize) -> Result<String, CoreError> {
@@ -342,6 +329,30 @@ impl Document {
 const SNIPPET_CONTEXT_BYTES: usize = 40;
 const STICKY_NOTE_SIZE: f32 = 18.0;
 const BOOKMARK_PREFIX: &str = "[!mark]";
+
+// render_page_png/render_page_rgba가 공유하는 렌더 설정 계산. rotation_degrees는
+// 0/90/180/270만 유효하며, 90/270일 때는 가로/세로가 뒤바뀐다.
+fn page_render_config(page: &PdfPage, dpi: f32, rotation_degrees: u16) -> PdfRenderConfig {
+    let rotation = match rotation_degrees % 360 {
+        90 => PdfPageRenderRotation::Degrees90,
+        180 => PdfPageRenderRotation::Degrees180,
+        270 => PdfPageRenderRotation::Degrees270,
+        _ => PdfPageRenderRotation::None,
+    };
+    let swapped = matches!(rotation, PdfPageRenderRotation::Degrees90 | PdfPageRenderRotation::Degrees270);
+    let (raw_w, raw_h) = (page.width().value, page.height().value);
+    let (base_w, base_h) = if swapped { (raw_h, raw_w) } else { (raw_w, raw_h) };
+
+    let target_width = ((base_w * dpi / 72.0) as i32).max(1);
+    let target_height = ((base_h * dpi / 72.0) as i32).max(1);
+
+    // do_rotate_constraints=false: target_width/height는 이미 회전을 반영해
+    // 직접 계산해뒀으므로, 라이브러리가 제약을 다시 뒤바꾸지 않게 한다.
+    PdfRenderConfig::new()
+        .set_target_width(target_width)
+        .set_maximum_height(target_height)
+        .rotate(rotation, false)
+}
 
 fn floor_char_boundary(s: &str, mut idx: usize) -> usize {
     while idx > 0 && !s.is_char_boundary(idx) { idx -= 1; }
