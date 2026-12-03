@@ -54,15 +54,15 @@ export function StickyNoteLayer({
     <>
       {contextMenu && (
         <div ref={menu_ref} className="pdf-context-menu" style={{ left: contextMenu.clientX, top: contextMenu.clientY }}>
+          <button onClick={onAddNote}>Add Sticky Note</button>
           {contextMenu.imageDataUrl && (
             <>
-              <button onClick={onSaveImageAs}>다른 이름으로 사진 저장</button>
-              <button onClick={onCopyImage}>이미지 복사</button>
-              <button onClick={onCopyImageLink}>이미지 링크 복사</button>
               <div className="pdf-context-menu-sep" />
+              <button onClick={onSaveImageAs}>Save Image As...</button>
+              <button onClick={onCopyImage}>Copy Image</button>
+              <button onClick={onCopyImageLink}>Copy Image Link</button>
             </>
           )}
-          <button onClick={onAddNote}>포스트잇 추가</button>
         </div>
       )}
       {noteEditor && (
@@ -71,11 +71,11 @@ export function StickyNoteLayer({
             autoFocus
             value={noteEditor.text}
             onChange={(e) => onTextChange(e.target.value)}
-            placeholder="메모 입력..."
+            placeholder="Add a note..."
           />
           <div className="pdf-note-editor-actions">
-            <button className="pdf-note-editor-cancel" onClick={onCancel}>취소</button>
-            <button className="pdf-note-editor-save" onClick={onSave}>저장</button>
+            <button className="pdf-note-editor-cancel" onClick={onCancel}>Cancel</button>
+            <button className="pdf-note-editor-save" onClick={onSave}>Save</button>
           </div>
         </div>
       )}
