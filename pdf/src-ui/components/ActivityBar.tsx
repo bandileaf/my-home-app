@@ -1,6 +1,6 @@
-import { FolderOpen, Layers, LayoutGrid, Search, History } from 'lucide-react'
+import { FolderOpen, Layers, LayoutGrid, Search, StickyNote, Bookmark, History } from 'lucide-react'
 
-export type SidePanelKind = 'pages' | 'thumbnails' | 'search' | 'timeline'
+export type SidePanelKind = 'pages' | 'thumbnails' | 'search' | 'notes' | 'bookmarks' | 'timeline'
 
 interface ActivityBarProps {
   active: SidePanelKind
@@ -37,6 +37,20 @@ export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
         title="Search"
       >
         <Search size={20} />
+      </button>
+      <button
+        className={`pdf-activity-btn ${active === 'notes' ? 'pdf-activity-active' : ''}`}
+        onClick={() => onChange('notes')}
+        title="Sticky Notes"
+      >
+        <StickyNote size={20} />
+      </button>
+      <button
+        className={`pdf-activity-btn ${active === 'bookmarks' ? 'pdf-activity-active' : ''}`}
+        onClick={() => onChange('bookmarks')}
+        title="Bookmarks"
+      >
+        <Bookmark size={20} />
       </button>
       <button
         className={`pdf-activity-btn ${active === 'timeline' ? 'pdf-activity-active' : ''}`}

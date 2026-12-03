@@ -83,6 +83,19 @@ pub struct SearchMatch {
     pub matches: Vec<LineMatch>,
 }
 
+// 포스트잇/북마크 둘 다 같은 Text annotation으로 만들고, contents 맨 앞의
+// "[!mark]" 접두어로만 구분한다(PDF 스펙에 북마크 전용 필드가 없어서) —
+// 프론트에는 그 접두어를 뗀 text와 "bookmark"/"note" 구분만 넘긴다.
+#[derive(Debug, Serialize, Clone)]
+pub struct AnnotationInfo {
+    #[serde(rename = "pageIndex")]
+    pub page_index: usize,
+    #[serde(rename = "annotationIndex")]
+    pub annotation_index: usize,
+    pub kind: String,
+    pub text: String,
+}
+
 #[derive(Debug, Serialize)]
 pub struct OutlineNode {
     pub title: String,
@@ -243,6 +256,53 @@ impl Document {
         self.inner.save_to_file(path).map_err(|e| CoreError::Save(e.to_string()))
     }
 
+    // 우클릭한 지점 근처 한 "줄"의 텍스트를 뽑아 북마크 라벨로 쓰고, 그 줄의
+    // 오른쪽 끝(페이지 끝)에 마크 아이콘을 둔다. y_pt는 add_text_annotation과
+    // 같은 좌표계(페이지 자신의, 왼쪽 아래 원점). 아이콘 x는 width_pt를 그대로
+    // 넘겨서 add_text_annotation의 clamp가 알아서 오른쪽 끝에 붙이게 한다.
+    pub fn add_bookmark(&self, page_index: usize, y_pt: f32) -> Result<String, CoreError> {
+        const LINE_BAND: f32 = 7.0;
+        let page = self.page_at(page_index)?;
+        let width_pt = page.width().value;
+        let rect = PdfRect::new_from_values((y_pt - LINE_BAND).max(0.0), 0.0, y_pt + LINE_BAND, width_pt);
+        let line_text = page.text().map_err(|e| CoreError::Render(e.to_string()))?.inside_rect(rect);
+        let line_text = line_text.trim().to_string();
+
+        self.add_text_annotation(page_index, width_pt, y_pt, &format!("{BOOKMARK_PREFIX}{line_text}"))?;
+        Ok(line_text)
+    }
+
+    // 포스트잇/북마크로 추가한 Text annotation을 전부 모아 온다 — 다른 도구가
+    // 만들었을 수 있는 다른 종류의 annotation은 건드리지 않는다.
+    pub fn list_annotations(&self) -> Vec<AnnotationInfo> {
+        let mut out = Vec::new();
+        for (page_index, page) in self.inner.pages().iter().enumerate() {
+            for (annotation_index, annotation) in page.annotations().iter().enumerate() {
+                if annotation.annotation_type() != PdfPageAnnotationType::Text {
+                    continue;
+                }
+                let contents = annotation.contents().unwrap_or_default();
+                let (kind, text) = match contents.strip_prefix(BOOKMARK_PREFIX) {
+                    Some(rest) => ("bookmark".to_string(), rest.to_string()),
+                    None => ("note".to_string(), contents),
+                };
+                out.push(AnnotationInfo { page_index, annotation_index, kind, text });
+            }
+        }
+        out
+    }
+
+    pub fn delete_annotation(&self, page_index: usize, annotation_index: usize) -> Result<(), CoreError> {
+        let mut page = self.page_at(page_index)?;
+        let annotation = page
+            .annotations_mut()
+            .get(annotation_index)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        page.annotations_mut()
+            .delete_annotation(annotation)
+            .map_err(|e| CoreError::Annotation(e.to_string()))
+    }
+
     pub fn search_text(
         &self,
         query: &str,
@@ -281,6 +341,7 @@ impl Document {
 
 const SNIPPET_CONTEXT_BYTES: usize = 40;
 const STICKY_NOTE_SIZE: f32 = 18.0;
+const BOOKMARK_PREFIX: &str = "[!mark]";
 
 fn floor_char_boundary(s: &str, mut idx: usize) -> usize {
     while idx > 0 && !s.is_char_boundary(idx) { idx -= 1; }

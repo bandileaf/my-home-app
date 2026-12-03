@@ -2,7 +2,7 @@ mod session;
 mod system;
 
 use base64::Engine;
-use family_pdf_core::{Document, Metadata, OutlineNode, PageSize, SearchMatch};
+use family_pdf_core::{AnnotationInfo, Document, Metadata, OutlineNode, PageSize, SearchMatch};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -211,6 +211,70 @@ async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: 
     match &result {
         Ok(()) => log_state.log(&format!("add_sticky_note: 성공 path={} page_index={}", path, page_index)),
         Err(e) => log_state.log(&format!("add_sticky_note: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
+// y는 add_text_annotation과 같은 좌표계 — 우클릭한 줄의 텍스트를 core가 뽑아
+// 라벨로 쓰고, 아이콘은 그 줄의 페이지 오른쪽 끝에 둔다. 성공하면 그 라벨
+// 텍스트를 돌려준다(토스트 등에 바로 쓸 수 있게).
+#[tauri::command]
+async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) -> Result<String, String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        let label = doc.add_bookmark(page_index, y).map_err(|e| e.to_string())?;
+        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
+        Ok(label)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(label) => log_state.log(&format!("add_bookmark: 성공 path={} page_index={} label={:?}", path, page_index, label)),
+        Err(e) => log_state.log(&format!("add_bookmark: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
+// 포스트잇/북마크 목록 패널이 쓴다 — 두 종류 다 Text annotation이고 kind로
+// 구분된다(core의 "[!mark]" 접두어 처리 참고).
+#[tauri::command]
+async fn list_annotations(path: String, state: AS<'_>) -> Result<Vec<AnnotationInfo>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        Ok(doc.list_annotations())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// 패널에서 [삭제]를 누르면 호출 — annotation_index는 list_annotations가
+// 그 페이지 안에서 매긴 인덱스를 그대로 돌려써야 한다.
+#[tauri::command]
+async fn delete_annotation(path: String, page_index: usize, annotation_index: usize, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())?;
+        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("delete_annotation: 성공 path={} page_index={} annotation_index={}", path, page_index, annotation_index)),
+        Err(e) => log_state.log(&format!("delete_annotation: 실패 path={} page_index={} annotation_index={} err={}", path, page_index, annotation_index, e)),
     }
     result
 }
@@ -426,6 +490,7 @@ pub fn run() {
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image, take_startup_path,
+            add_bookmark, list_annotations, delete_annotation,
         ])
         .setup(move |app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은

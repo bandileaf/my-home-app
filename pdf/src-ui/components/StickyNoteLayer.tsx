@@ -8,6 +8,7 @@ export interface NoteEditorState extends PageContextInfo {
 interface StickyNoteLayerProps {
   contextMenu: PageContextInfo | null
   onAddNote: () => void
+  onAddBookmark: () => void
   onSaveImageAs: () => void
   onCopyImage: () => void
   onCopyImageLink: () => void
@@ -23,7 +24,7 @@ interface StickyNoteLayerProps {
 // 하면서 가려버렸던 걸, 그 항목들을 그대로 다시 만들어 "포스트잇 추가"와
 // 합쳤다. 입력 폼은 요청대로 그 페이지 오른쪽 바깥(여백)에 뜬다.
 export function StickyNoteLayer({
-  contextMenu, onAddNote, onSaveImageAs, onCopyImage, onCopyImageLink, onCloseMenu,
+  contextMenu, onAddNote, onAddBookmark, onSaveImageAs, onCopyImage, onCopyImageLink, onCloseMenu,
   noteEditor, onTextChange, onSave, onCancel,
 }: StickyNoteLayerProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
@@ -55,6 +56,7 @@ export function StickyNoteLayer({
       {contextMenu && (
         <div ref={menu_ref} className="pdf-context-menu" style={{ left: contextMenu.clientX, top: contextMenu.clientY }}>
           <button onClick={onAddNote}>Add Sticky Note</button>
+          <button onClick={onAddBookmark}>Add Bookmark</button>
           {contextMenu.imageDataUrl && (
             <>
               <div className="pdf-context-menu-sep" />

@@ -694,3 +694,40 @@ button { cursor: pointer; }
   color: #d0d0d0;
 }
 .pdf-toast-close:hover { background: rgba(255, 255, 255, 0.15); color: #ffffff; }
+
+/* ── 포스트잇 / 북마크 목록 패널 ── */
+
+.pdf-annot-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.pdf-annot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+  color: var(--pdf-text);
+  cursor: pointer;
+}
+.pdf-annot-row:hover { background: var(--pdf-border); }
+.pdf-annot-icon { flex-shrink: 0; color: #9b9b9b; }
+.pdf-annot-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdf-annot-delete {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #9b9b9b;
+}
+.pdf-annot-delete:hover { background: var(--pdf-bg); color: var(--pdf-accent); }

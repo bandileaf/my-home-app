@@ -44,3 +44,10 @@ export interface RecentFile {
   name: string
   openedAt: number
 }
+
+export interface AnnotationInfo {
+  pageIndex: number
+  annotationIndex: number
+  kind: 'bookmark' | 'note'
+  text: string
+}

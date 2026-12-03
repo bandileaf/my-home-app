@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar'
 import { ThumbnailPanel } from './components/ThumbnailPanel'
 import { SearchPanel } from './components/SearchPanel'
 import { TimelinePanel } from './components/TimelinePanel'
+import { AnnotationPanel } from './components/AnnotationPanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
 import { Viewer, type PageContextInfo } from './components/Viewer'
@@ -18,7 +19,7 @@ import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { load_recent, push_recent } from './recent'
-import type { DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
+import type { AnnotationInfo, DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
@@ -84,10 +85,20 @@ export function App() {
   // 인쇄/저장/검색처럼 "지금 보던 문서는 멀쩡한데 이 동작만 실패"한 경우를 위한
   // 팝업 — Viewer의 전체 화면 에러(문서 자체가 안 열리는 경우)와는 다르다.
   const [toast, set_toast] = useState<string | null>(null)
+  const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
   useEffect(() => { set_recent(load_recent()) }, [])
+
+  // 포스트잇/북마크 목록 — 탭을 바꾸거나(active_path) 뭔가 추가/삭제돼서
+  // refresh_token이 올라갈 때마다 다시 받아온다.
+  useEffect(() => {
+    if (!active_path) { set_annotations([]); return }
+    invoke<AnnotationInfo[]>('list_annotations', { path: active_path })
+      .then(set_annotations)
+      .catch(() => set_annotations([]))
+  }, [active_path, refresh_token])
 
   // 지난 세션에서 열려 있던 파일(session.toml)을 시작할 때 한 번 당겨와서 연다.
   useEffect(() => {
@@ -383,6 +394,29 @@ export function App() {
     set_context_menu(null)
   }
 
+  // 포스트잇과 달리 입력 폼이 없다 — 우클릭한 줄의 텍스트를 core가 그 자리에서
+  // 뽑아 라벨로 쓰고 바로 저장한다.
+  function handle_add_bookmark() {
+    if (!context_menu || !active || !active.pageSize) return
+    const { pageIndex, u, v } = context_menu
+    set_context_menu(null)
+    const { v0 } = unrotate_fraction(u, v, active.rotation)
+    const y = active.pageSize.height * (1 - v0)
+    invoke<string>('add_bookmark', { path: active.path, pageIndex, y })
+      .then((label) => {
+        set_refresh_token((t) => t + 1)
+        set_toast(`Bookmarked: ${label || '(empty line)'}`)
+      })
+      .catch((e) => set_toast(String(e)))
+  }
+
+  function handle_delete_annotation(item: AnnotationInfo) {
+    if (!active) return
+    invoke('delete_annotation', { path: active.path, pageIndex: item.pageIndex, annotationIndex: item.annotationIndex })
+      .then(() => set_refresh_token((t) => t + 1))
+      .catch((e) => set_toast(String(e)))
+  }
+
   // WebView2가 <img> 우클릭에서 원래 보여주던 "다른 이름으로 사진 저장/이미지
   // 복사/이미지 링크 복사"를 우리 메뉴로 되살린 것 — 포스트잇 메뉴와 같이 뜬다.
   async function handle_save_image_as() {
@@ -490,6 +524,14 @@ export function App() {
                 return d ? doc_title(d) : path
               }} />
           )}
+          {panel === 'notes' && (
+            <AnnotationPanel title="Sticky Notes" kind="note" hasDoc={!!active} annotations={annotations}
+              onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
+          )}
+          {panel === 'bookmarks' && (
+            <AnnotationPanel title="Bookmarks" kind="bookmark" hasDoc={!!active} annotations={annotations}
+              onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
+          )}
           {panel === 'timeline' && <TimelinePanel recent={recent} onOpen={open_path} />}
           <div
             className={`pdf-sidepanel-resize ${resizing ? 'pdf-sidepanel-resize-active' : ''}`}
@@ -542,6 +584,7 @@ export function App() {
       <StickyNoteLayer
         contextMenu={context_menu}
         onAddNote={open_note_editor}
+        onAddBookmark={handle_add_bookmark}
         onSaveImageAs={() => void handle_save_image_as()}
         onCopyImage={() => void handle_copy_image()}
         onCopyImageLink={() => void handle_copy_image_link()}
