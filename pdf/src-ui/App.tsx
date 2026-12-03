@@ -339,6 +339,37 @@ export function App() {
     set_context_menu(null)
   }
 
+  // WebView2가 <img> 우클릭에서 원래 보여주던 "다른 이름으로 사진 저장/이미지
+  // 복사/이미지 링크 복사"를 우리 메뉴로 되살린 것 — 포스트잇 메뉴와 같이 뜬다.
+  async function handle_save_image_as() {
+    if (!context_menu?.imageDataUrl) return
+    const data_url = context_menu.imageDataUrl
+    set_context_menu(null)
+    const dest = await save({ defaultPath: 'page.png', filters: [{ name: 'PNG', extensions: ['png'] }] }).catch(() => null)
+    if (!dest) return
+    const base64Png = data_url.split(',')[1] ?? ''
+    try {
+      await invoke('save_page_image', { base64Png, dest })
+    } catch (e) {
+      if (active) patch_doc(active.path, { error: String(e) })
+    }
+  }
+
+  async function handle_copy_image() {
+    if (!context_menu?.imageDataUrl) return
+    const data_url = context_menu.imageDataUrl
+    set_context_menu(null)
+    const blob = await (await fetch(data_url)).blob()
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+  }
+
+  async function handle_copy_image_link() {
+    if (!context_menu?.imageDataUrl) return
+    const data_url = context_menu.imageDataUrl
+    set_context_menu(null)
+    await navigator.clipboard.writeText(data_url)
+  }
+
   async function save_note() {
     if (!note_editor || !active || !active.pageSize || !note_editor.text.trim()) return
     const { pageIndex, u, v, text } = note_editor
@@ -466,6 +497,9 @@ export function App() {
       <StickyNoteLayer
         contextMenu={context_menu}
         onAddNote={open_note_editor}
+        onSaveImageAs={() => void handle_save_image_as()}
+        onCopyImage={() => void handle_copy_image()}
+        onCopyImageLink={() => void handle_copy_image_link()}
         onCloseMenu={() => set_context_menu(null)}
         noteEditor={note_editor}
         onTextChange={(text) => set_note_editor((prev) => (prev ? { ...prev, text } : prev))}

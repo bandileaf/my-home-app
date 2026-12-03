@@ -224,6 +224,19 @@ async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Result<(
     result
 }
 
+// 렌더링된 페이지 PNG를 "다른 이름으로 사진 저장"(WebView2 이미지 우클릭
+// 메뉴에 원래 있던 항목)으로 디스크에 쓴다 — 프론트가 이미 받아둔 base64를
+// 그대로 넘겨주므로 pdfium을 다시 거칠 필요는 없다.
+#[tauri::command]
+fn save_page_image(base64_png: String, dest: String, state: AS<'_>) -> Result<(), String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(base64_png.as_bytes())
+        .map_err(|e| e.to_string())?;
+    std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
+    state.log(&format!("save_page_image: 성공 dest={}", dest));
+    Ok(())
+}
+
 // scope="current"면 path 하나만, scope="all"이면 열려 있는 모든 문서를 훑어
 // 문서별로 묶어 반환한다 — 프론트는 두 경우 모두 Vec<DocumentSearchResult>
 // (0~N개 문서) 한 가지 모양만 다루면 된다.
@@ -370,7 +383,7 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf, save_page_image,
         ])
         .setup(|app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은

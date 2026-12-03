@@ -12,6 +12,9 @@ export interface PageContextInfo {
   clientX: number
   clientY: number
   pageRight: number
+  // 우클릭한 시점에 그 페이지가 이미 렌더링돼 있었다면 그 PNG data URL —
+  // "다른 이름으로 사진 저장"/"이미지 복사"에 쓴다. 아직 로딩 중이었다면 null.
+  imageDataUrl: string | null
 }
 
 interface ViewerProps {
@@ -189,6 +192,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       clientX: e.clientX,
       clientY: e.clientY,
       pageRight: rect.right,
+      imageDataUrl: images[idx] ?? null,
     })
   }
 

@@ -615,6 +615,7 @@ button { cursor: pointer; }
   color: var(--pdf-text);
 }
 .pdf-context-menu button:hover { background: var(--pdf-bg); }
+.pdf-context-menu-sep { height: 1px; background: var(--pdf-border); margin: 4px 2px; }
 
 .pdf-note-editor {
   position: fixed;
