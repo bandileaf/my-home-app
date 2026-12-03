@@ -19,7 +19,7 @@ export function push_recent(path: string): RecentFile[] {
   try {
     localStorage.setItem(KEY, JSON.stringify(next))
   } catch {
-    /* 저장 실패해도 세션 내 동작에는 영향 없음 */
+    /* a save failure doesn't affect in-session behavior */
   }
   return next
 }

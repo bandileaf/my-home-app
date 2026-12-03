@@ -42,7 +42,7 @@ interface SidebarProps {
   onJump: (pageIndex: number) => void
 }
 
-// "페이지" 패널: 썸네일 미리보기 대신 PDF의 목차(북마크)를 트리 구조로 보여준다.
+// The "Pages" panel: shows the PDF's table of contents (outline) as a tree, instead of thumbnail previews.
 export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
   return (
     <div className="pdf-panel">

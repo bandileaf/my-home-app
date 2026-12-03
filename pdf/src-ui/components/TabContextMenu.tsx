@@ -15,12 +15,12 @@ interface TabContextMenuProps {
   onCloseMenu: () => void
 }
 
-// 탭 헤더 우클릭 메뉴. 이 자리도 평범한 div라 WebView2 기본 메뉴(새로고침/
-// 다른 이름으로 저장/인쇄/기타 도구)가 뜨고 있었는데, 그 중 "새로고침"은
-// 우리 앱(SPA) 전체를 리로드해 모든 탭을 날려버리는 위험한 동작이라 의도적으로
-// 안 넣었고, "다른 이름으로 저장"/"인쇄"는 웹페이지 자체가 아니라 실제 PDF를
-// 대상으로 하는 우리 기능(Save As/Print)으로 바꿔 넣었다. 대신 탭 자체를
-// 다루는 Close Tab/Close All Tabs를 추가했다.
+// Tab header right-click menu. This is also just a plain div, so WebView2's
+// default menu (Reload/Save As/Print/Other Tools) used to show up here too.
+// "Reload" was deliberately left out — it reloads our whole SPA and wipes out
+// every tab. "Save As"/"Print" were swapped for our own features that target
+// the actual PDF instead of the web page itself. In their place we added
+// Close Tab/Close All Tabs, which operate on the tab itself.
 export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrint, onCloseMenu }: TabContextMenuProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
 

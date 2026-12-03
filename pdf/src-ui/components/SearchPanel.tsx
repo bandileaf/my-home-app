@@ -10,10 +10,10 @@ interface SearchPanelProps {
   getTitle: (path: string) => string
 }
 
-// VS Code SEARCH 패널과 동일한 아이콘(Aa/ab/.*)의 대소문자·단어·정규식 토글에
-// 더해, 여러 PDF 탭을 동시에 열 수 있다는 점 때문에 "현재 문서만" / "열려 있는
-// 전체 문서" 범위 토글을 추가로 둔다. "바꾸기"나 "파일 포함/제외"는 PDF 뷰어에는
-// 대응되는 개념이 없어 넣지 않았다.
+// Same case-sensitivity/whole-word/regex toggle icons (Aa/ab/.*) as VS Code's
+// SEARCH panel, plus a "current document only" / "all open documents" scope
+// toggle since several PDF tabs can be open at once. "Replace" and
+// "include/exclude files" have no equivalent concept in a PDF viewer, so they're left out.
 export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: SearchPanelProps) {
   const [query, set_query] = useState('')
   const [match_case, set_match_case] = useState(false)
@@ -24,19 +24,21 @@ export function SearchPanel({ hasDoc, onSearch, results, onJump, getTitle }: Sea
   const [collapsed_docs, set_collapsed_docs] = useState<Set<string>>(new Set())
   const [active_key, set_active_key] = useState<string | null>(null)
 
-  // 새로 검색하면 App이 자동으로 첫 결과로 점프하므로(onSearch), 그 첫 결과를
-  // 미리 활성으로 표시해 둔다. 이후에는 사용자가 클릭한 항목이 활성이 된다.
+  // A fresh search makes App auto-jump to the first result (via onSearch), so
+  // mark that first result active ahead of time. After that, whichever item
+  // the user clicks becomes active.
   useEffect(() => {
     const first_doc = results?.[0]
     const first_match = first_doc?.matches[0]
     set_active_key(first_doc && first_match ? `${first_doc.path}#${first_match.pageIndex}#0` : null)
   }, [results])
 
-  // "a"만 쳐도 바로 그 결과가 보이고 "ab"까지 치면 그걸로 좁혀지는 실시간
-  // 검색 — 타이핑이 멈추고 200ms 지나면 검색하고, 빈 검색어는 기다리지 않고
-  // 바로 지운다. 옵션 토글/범위 전환도 같은 effect를 타므로 따로 직접
-  // onSearch를 부르지 않는다. onSearch는 App이 렌더마다 새로 만드는
-  // 함수라 deps에 넣으면 무관한 리렌더에도 재검색이 돌아서 일부러 뺐다.
+  // Live search — typing just "a" shows that result right away, and typing on
+  // to "ab" narrows it down. Searches 200ms after typing stops; an empty
+  // query clears immediately with no wait. Option toggles/scope changes also
+  // go through this same effect, so they don't call onSearch directly. onSearch
+  // is a new function App creates on every render, so it's deliberately left
+  // out of the deps — otherwise an unrelated re-render would re-trigger a search.
   useEffect(() => {
     if (!hasDoc) return
     const opts: SearchOptions = { matchCase: match_case, wholeWord: whole_word, useRegex: use_regex }

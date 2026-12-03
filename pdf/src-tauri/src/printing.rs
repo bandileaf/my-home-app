@@ -1,7 +1,8 @@
-// 셸에 열기/인쇄를 위임하는 대신(기본 연결 프로그램이 브라우저인 PC도 많고,
-// 그런 경우 "인쇄" 쉘 동작 자체가 등록돼 있지 않은 경우가 흔해서 — print_pdf의
-// "open으로 대체" 로그 참고), 우리가 직접 Windows 프린터 API(GDI)로 렌더링한
-// 페이지를 보낸다. 어떤 PDF 연결 프로그램이 깔려 있는지와 무관하게 항상 동작한다.
+// Instead of delegating opening/printing to the shell (plenty of PCs have a
+// browser as the default association, and in that case the "print" shell verb
+// often isn't even registered — see print_pdf's "fell back to open" log), we
+// send pages we've rendered ourselves straight to the Windows printer API
+// (GDI). Works the same regardless of what's associated with .pdf.
 use family_pdf_core::Document;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{GlobalFree, HWND};
@@ -12,8 +13,9 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Storage::Xps::{AbortDoc, DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
 use windows::Win32::UI::Controls::Dialogs::{PD_NOPAGENUMS, PD_RETURNDC, PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGW, PrintDlgW};
 
-// 화면 dpi보다 높여서 인쇄 품질을 확보한다 — 그래도 StretchDIBits가 실제
-// 프린터 해상도까지 한 번 더 늘려 그린다(HALFTONE 모드로 품질 보정).
+// Raster higher than screen dpi for print quality — StretchDIBits still
+// stretches this up to the printer's actual resolution (HALFTONE mode keeps
+// that upscale looking decent).
 const PRINT_DPI: f32 = 300.0;
 
 pub fn print_document(owner: HWND, doc: &Document, page_count: usize, doc_name: &str) -> Result<(), String> {
@@ -21,13 +23,13 @@ pub fn print_document(owner: HWND, doc: &Document, page_count: usize, doc_name: 
     pd.Flags = PD_RETURNDC | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
 
     let accepted = unsafe { PrintDlgW(&mut pd) };
-    // PrintDlgW가 할당해 준 DEVMODE/DEVNAMES 핸들은 다 쓰고 나면 우리가 해제해야 한다.
+    // The DEVMODE/DEVNAMES handles PrintDlgW allocated for us are ours to free once we're done with them.
     unsafe {
         if !pd.hDevMode.is_invalid() { let _ = GlobalFree(Some(pd.hDevMode)); }
         if !pd.hDevNames.is_invalid() { let _ = GlobalFree(Some(pd.hDevNames)); }
     }
     if !accepted.as_bool() {
-        // 에러 코드가 0이면 그냥 사용자가 취소한 것 — 조용히 끝낸다.
+        // Error code 0 just means the user cancelled — end quietly.
         let err = unsafe { windows::Win32::UI::Controls::Dialogs::CommDlgExtendedError() };
         return if err.0 == 0 { Ok(()) } else { Err(format!("Print dialog error: {}", err.0)) };
     }
@@ -73,8 +75,8 @@ fn print_pages(hdc: windows::Win32::Graphics::Gdi::HDC, doc: &Document, page_cou
             continue;
         }
 
-        // GDI의 32bpp BI_RGB DIB는 픽셀당 B,G,R,X 순서를 기대한다 — pdfium이 주는
-        // R,G,B,A 순서에서 R/B만 맞바꾼다(알파는 인쇄에 쓰지 않음).
+        // GDI's 32bpp BI_RGB DIB expects B,G,R,X per pixel — swap just R/B from
+        // pdfium's R,G,B,A order (alpha isn't used for printing).
         let mut bgra = rgba;
         for px in bgra.chunks_exact_mut(4) {
             px.swap(0, 2);
@@ -90,7 +92,7 @@ fn print_pages(hdc: windows::Win32::Graphics::Gdi::HDC, doc: &Document, page_cou
             bmiHeader: BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
                 biWidth: src_w as i32,
-                biHeight: -(src_h as i32), // 음수 = top-down(위에서 아래로) 행 순서
+                biHeight: -(src_h as i32), // negative = top-down row order
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0 as u32,

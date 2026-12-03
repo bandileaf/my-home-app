@@ -1,14 +1,15 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-// exe 옆 session.toml — 설정값이라기보다 "마지막 상태를 기억해두는" 세션
-// 정보라 config/settings 대신 이 이름을 쓴다.
+// session.toml, next to the exe — named this way instead of config/settings
+// because it's "remembered last state" rather than a user-facing setting.
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct Session {
-    // 탭으로 여러 개를 동시에 열어 둘 수 있어서 배열이다 — 순서가 곧 탭 순서.
+    // An array because several tabs can be open at once — order is tab order.
     #[serde(default)]
     pub open_files: Vec<String>,
-    // open_files 중 어느 게 활성 탭이었는지 — 없으면(예전 session.toml 등) 그냥 첫 탭.
+    // Which of open_files was the active tab — falls back to the first tab if
+    // missing (e.g. an older session.toml).
     pub active_file: Option<String>,
     pub window: Option<WindowGeometry>,
 }
@@ -22,9 +23,10 @@ pub struct WindowGeometry {
 }
 
 impl WindowGeometry {
-    // 예전에(논리/물리 픽셀 단위를 혼동하던 버그가 있던 때) 저장된 값은 모니터
-    // 배율만큼씩 재실행할 때마다 계속 불어나 터무니없이 커지거나(또는 음수
-    // 좌표로) 망가져 있을 수 있다 — 그런 값을 쓰느니 기본 크기로 띄운다.
+    // A value saved back when there was a logical/physical pixel mixup bug
+    // could have kept growing by the monitor's scale factor on every relaunch,
+    // ending up absurdly large (or at a negative coordinate) — better to fall
+    // back to the default size than use a value like that.
     pub fn is_sane(&self) -> bool {
         (200..=10000).contains(&self.width)
             && (200..=10000).contains(&self.height)
@@ -37,7 +39,7 @@ pub fn path(app_dir: &Path) -> PathBuf {
     app_dir.join("session.toml")
 }
 
-// 파일이 없으면(최초 실행) 빈 기본값으로 하나 새로 만들어 둔다.
+// If the file doesn't exist yet (first run), create one with empty defaults.
 pub fn load_or_init(path: &Path) -> Session {
     if let Some(existing) = std::fs::read_to_string(path).ok().and_then(|s| toml::from_str(&s).ok()) {
         return existing;

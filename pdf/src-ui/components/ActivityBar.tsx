@@ -8,8 +8,8 @@ interface ActivityBarProps {
   onOpen: () => void
 }
 
-// VS Code의 Activity Bar처럼 열린 문서 유무와 상관없이 항상 클릭 가능하게 둔다
-// (패널 쪽에서 빈 상태를 보여주는 방식 — 아이콘을 비활성화하지 않음).
+// Like VS Code's Activity Bar, these stay clickable regardless of whether a
+// document is open (the panel itself shows an empty state — icons are never disabled).
 export function ActivityBar({ active, onChange, onOpen }: ActivityBarProps) {
   return (
     <div className="pdf-activitybar">

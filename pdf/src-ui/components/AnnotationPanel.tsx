@@ -10,8 +10,9 @@ interface AnnotationPanelProps {
   onDelete: (item: AnnotationInfo) => void
 }
 
-// 포스트잇/북마크 패널 — 둘 다 "같은 종류의 annotation을 모아 보여주고, 클릭하면
-// 그 페이지로 이동, 옆의 휴지통으로 삭제" 라는 동일한 모양이라 하나로 공유한다.
+// Sticky-note/bookmark panel — both follow the same shape ("collect one kind
+// of annotation, click to jump to its page, trash icon to delete"), so they
+// share this one component.
 export function AnnotationPanel({ title, kind, hasDoc, annotations, onJump, onDelete }: AnnotationPanelProps) {
   const items = annotations.filter((a) => a.kind === kind)
   const Icon = kind === 'bookmark' ? Bookmark : StickyNote

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { PageSize } from '../types'
 
-// 포스트잇 추가 등 "페이지 위 어디를 우클릭했는지"가 필요한 동작을 위한 좌표 —
-// u/v는 그 페이지 렌더링 이미지 안에서의 비율(0~1, 왼쪽 위 기준)이고, 실제
-// PDF 좌표로의 환산(회전 역산 포함)은 호출하는 쪽(App)이 담당한다.
+// Coordinates for actions like adding a sticky note that need to know "where
+// on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
+// within that page's rendered image, and converting to real PDF coordinates
+// (including inverting rotation) is the caller's (App's) job.
 export interface PageContextInfo {
   pageIndex: number
   u: number
@@ -12,8 +13,8 @@ export interface PageContextInfo {
   clientX: number
   clientY: number
   pageRight: number
-  // 우클릭한 시점에 그 페이지가 이미 렌더링돼 있었다면 그 PNG data URL —
-  // "다른 이름으로 사진 저장"/"이미지 복사"에 쓴다. 아직 로딩 중이었다면 null.
+  // If that page had already been rendered at the moment of the right-click,
+  // its PNG data URL — used by "Save Image As"/"Copy Image". Null if it was still loading.
   imageDataUrl: string | null
 }
 
@@ -34,14 +35,15 @@ interface ViewerProps {
 }
 
 const PAGE_GAP = 16
-const WINDOW = 3 // 현재 행 기준 앞뒤로 이만큼의 행만 실제로 렌더링(가상 스크롤)
+const WINDOW = 3 // only this many rows before/after the current one are actually rendered (virtual scroll)
 
-// Adobe Acrobat처럼 마우스 휠로 내리면 다음 페이지가 이어서 보이는 연속 스크롤
-// 뷰어. 수천 페이지짜리 문서도 버틸 수 있도록 현재 보이는 행 주변 몇 개만
-// 실제로 렌더링하고, 나머지는 위/아래 여백 div로 자리만 차지하게 한다
-// (대부분의 PDF는 모든 페이지 크기가 같다는 전제로 0번 페이지 크기를 재사용).
-// pageView==='two'면 한 행에 페이지 두 장을 나란히 두는 것만 다르고, 그 외
-// 가상 스크롤/캐시/점프 로직은 한 장짜리와 완전히 동일한 코드 경로를 쓴다.
+// Continuous-scroll viewer where scrolling down with the mouse wheel flows
+// into the next page, like Adobe Acrobat. To hold up on thousand-page
+// documents, only the rows around the currently visible one are actually
+// rendered, with the rest just taking up space as margin divs above/below
+// (assumes most PDFs use the same size for every page, reusing page 0's
+// size). When pageView === 'two', the only difference is placing two pages
+// side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
 export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, onPageChange, onViewportSize, onPageContextMenu, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
@@ -69,8 +71,9 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     set_pannable(el.scrollWidth > el.clientWidth + 1)
   }
 
-  // Fit Width/Fit Page 계산을 위해 실제 뷰 영역 크기를 부모에 알려주고, 뷰
-  // 영역 크기가 바뀔 때도 "확대된 페이지가 넘치는지"를 다시 확인한다.
+  // Reports the actual viewport size to the parent (for Fit Width/Fit Page
+  // calculations), and re-checks "is the zoomed-in page overflowing" whenever
+  // the viewport size changes too.
   useEffect(() => {
     const el = container_ref.current
     if (!el) return
@@ -84,10 +87,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 줌/회전/페이지뷰로 한 행의 크기가 바뀔 때도 넘침 여부를 다시 확인한다.
+  // Re-checks overflow whenever zoom/rotation/page view changes a row's size.
   useEffect(() => { check_overflow() }, [page_w, page_h, pages_per_row])
 
-  // 넘쳐서 손바닥 커서(pannable)일 때만 드래그로 화면을 끌어서 움직일 수 있다.
+  // Dragging to pan is only available while overflowing with the hand cursor (pannable).
   function handle_mouse_down(e: React.MouseEvent) {
     if (!pannable || e.button !== 0) return
     const el = container_ref.current
@@ -115,21 +118,24 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     }
   }, [dragging])
 
-  // 문서가 바뀔 때만 캐시를 완전히 비운다. 줌/회전은 일부러 비우지 않는다 —
-  // 전에 받아둔(해상도가 다른) 이미지를 새 크기로 늘려서라도 계속 보여주고,
-  // 그 사이에 조용히 새 해상도로 다시 받아온 뒤 바뀐 것만 교체한다. 그래야
-  // 줌 버튼을 연타해도 매번 빈 "Loading..." 칸으로 번쩍이지 않는다.
+  // Only wipe the cache fully when the document changes. Zoom/rotation
+  // deliberately don't clear it — we keep showing the previously fetched
+  // (different-resolution) image stretched to the new size, quietly refetch
+  // at the new resolution in the background, and swap in only what changed.
+  // That way mashing the zoom buttons doesn't flash an empty "Loading..." box each time.
   useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear() }, [path])
 
-  // 포스트잇 저장처럼 문서 내용이 바뀌었을 때, 지금 보고 있는 dpi/rotation이
-  // 그대로라 "새로 받아올 필요 없다"고 오해하지 않도록 캐시만 무효화한다
-  // (실제 재요청은 아래 ensure_loaded effect가 deps에 refreshToken을 넣어서 한다).
+  // When the document's content changes (e.g. a sticky note was saved), just
+  // invalidate the cache so we don't mistakenly think "dpi/rotation are the
+  // same, no need to refetch" (the actual refetch happens because the
+  // ensure_loaded effect below has refreshToken in its deps).
   useEffect(() => { fresh_key_ref.current = {} }, [refreshToken])
 
-  // 명시적 점프(페이지 입력/목차/검색 클릭 — scrollEpoch 증가)일 때만 강제로
-  // 페이지 맨 위로 스크롤을 옮긴다. row_h는 일부러 deps에서 뺐다 — 안 그러면
-  // 줌/회전으로 row_h가 바뀔 때마다 지금 보던 위치를 잃고 페이지 맨 위로
-  // 튕겨서 어색했다(그건 바로 아래 effect가 비율을 유지하며 처리한다).
+  // Only force-scrolls to the top of the page on an explicit jump (page entry/
+  // outline/search click — scrollEpoch incrementing). row_h is deliberately
+  // left out of the deps — otherwise every row_h change from zoom/rotation
+  // would snap back to the top of the page and lose your place (the effect
+  // right below handles that case by preserving the ratio instead).
   useEffect(() => {
     const el = container_ref.current
     if (!el || row_h === 0) return
@@ -138,8 +144,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollEpoch])
 
-  // 줌/회전으로 페이지 높이(row_h)가 바뀌면, 지금 보고 있던 위치의 "비율"을
-  // 유지한 채로만 스크롤을 다시 맞춘다(페이지 맨 위로 튕기지 않게).
+  // When zoom/rotation changes the row height (row_h), only preserve the
+  // "ratio" of the current scroll position (so it doesn't snap to the top of the page).
   const prev_row_h_ref = useRef(row_h)
   useEffect(() => {
     const el = container_ref.current
@@ -150,8 +156,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     prev_row_h_ref.current = row_h
   }, [row_h])
 
-  // 한 장/두 장 보기를 토글하면 행 구성이 바뀌므로, 비율 유지 대신 지금 보던
-  // 페이지가 포함된 행으로 스크롤을 다시 맞춘다.
+  // Toggling single/two-page view changes the row layout, so instead of
+  // preserving the ratio, re-align scroll to the row containing the current page.
   useEffect(() => {
     const el = container_ref.current
     if (!el || row_h === 0) return
@@ -170,7 +176,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
         fresh_key_ref.current[index] = key
         set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` }))
       })
-      .catch(() => { /* 실패하면 예전 이미지(있다면)를 그대로 둔다 */ })
+      .catch(() => { /* keep the previous image (if any) on failure */ })
       .finally(() => { loading_ref.current.delete(load_key) })
   }
 

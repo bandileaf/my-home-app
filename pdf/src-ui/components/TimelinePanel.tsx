@@ -14,8 +14,8 @@ function format_relative(ms: number): string {
   return `${Math.floor(diff / 1440)}d ago`
 }
 
-// 최근 연 문서 목록 — File > Open Recent 네이티브 메뉴와 같은 데이터를 쓰지만,
-// 여기서는 사이드바에서 바로 클릭해 열 수 있게 보여준다.
+// Recently opened documents — uses the same data as the native File > Open
+// Recent menu, but shown here so it can be clicked open directly from the sidebar.
 export function TimelinePanel({ recent, onOpen }: TimelinePanelProps) {
   return (
     <div className="pdf-panel">

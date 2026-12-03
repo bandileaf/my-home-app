@@ -19,17 +19,17 @@ interface StickyNoteLayerProps {
   onCancel: () => void
 }
 
-// 페이지 우클릭 메뉴. WebView2가 원래 <img> 위에서 보여주던 기본 메뉴(다른
-// 이름으로 사진 저장/이미지 복사/이미지 링크 복사)를 우리 메뉴로 preventDefault
-// 하면서 가려버렸던 걸, 그 항목들을 그대로 다시 만들어 "포스트잇 추가"와
-// 합쳤다. 입력 폼은 요청대로 그 페이지 오른쪽 바깥(여백)에 뜬다.
+// Page right-click menu. WebView2's default menu for an <img> ("Save Image
+// As/Copy Image/Copy Image Link") used to get hidden by our own menu's
+// preventDefault — we rebuilt those items and merged them with "Add Sticky
+// Note". The input form shows up outside the page on the right (in the margin), as requested.
 export function StickyNoteLayer({
   contextMenu, onAddNote, onAddBookmark, onSaveImageAs, onCopyImage, onCopyImageLink, onCloseMenu,
   noteEditor, onTextChange, onSave, onCancel,
 }: StickyNoteLayerProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
 
-  // 메뉴 바깥을 클릭하거나 Esc를 누르면 닫는다.
+  // Closes on a click outside the menu or on Escape.
   useEffect(() => {
     if (!contextMenu) return
     function on_pointer_down(e: MouseEvent) {

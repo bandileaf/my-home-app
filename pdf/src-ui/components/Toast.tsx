@@ -8,9 +8,10 @@ interface ToastProps {
 
 const AUTO_DISMISS_MS = 5000
 
-// 인쇄/저장/검색처럼 "지금 보던 문서는 멀쩡한데 이 동작만 실패"한 경우를 위한
-// 팝업. 전에는 이런 에러도 Viewer의 전체 화면 에러로 띄워서 보던 페이지가
-// 통째로 지워졌었는데, 그 대신 화면 한쪽에 잠깐 떴다 사라지는 걸로 바꿨다.
+// Popup for cases like print/save/search where "the document on screen is
+// fine, only this action failed". These errors used to go through the
+// Viewer's full-screen error too, wiping out the page you were looking at —
+// now they show briefly as a popup instead.
 export function Toast({ message, onDismiss }: ToastProps) {
   useEffect(() => {
     if (!message) return

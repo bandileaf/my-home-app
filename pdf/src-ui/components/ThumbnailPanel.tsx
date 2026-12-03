@@ -15,9 +15,9 @@ const THUMB_WIDTH = 120
 const THUMB_GAP = 10
 const LABEL_H = 18
 
-// Sidebar에서 Index(목차) 바로 아래 자리에 두는 페이지 썸네일 그리드.
-// Viewer와 동일하게 "보이는 범위 + 여유분"만 실제로 렌더링해 수천 페이지짜리
-// 문서에서도 한 번에 전부 요청하지 않는다.
+// Page thumbnail grid, placed right below Index in the sidebar. Just like the
+// Viewer, it only actually renders the "visible range plus a margin", so even
+// a thousand-page document never gets requested all at once.
 export function ThumbnailPanel({ path, pageCount, pageSize, rotation, activePage, onJump }: ThumbnailPanelProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -57,7 +57,7 @@ export function ThumbnailPanel({ path, pageCount, pageSize, rotation, activePage
           fresh_key_ref.current[i] = key
           set_images((prev) => ({ ...prev, [i]: `data:image/png;base64,${b64}` }))
         })
-        .catch(() => { /* 실패하면 플레이스홀더로 둔다 */ })
+        .catch(() => { /* leave the placeholder in place on failure */ })
         .finally(() => { loading_ref.current.delete(load_key) })
     }
   }, [visible_range, path, dpi, rotation, pageCount])

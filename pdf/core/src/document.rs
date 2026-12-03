@@ -6,7 +6,7 @@ use thiserror::Error;
 
 static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
 
-// 실행 파일과 같은 폴더를 우선 탐색 (배포 시 exe 옆에 pdfium.dll/libpdfium.so를 둔다).
+// Look next to the executable first (at deploy time, pdfium.dll/libpdfium.so sits beside the exe).
 fn exe_dir() -> std::path::PathBuf {
     std::env::current_exe()
         .ok()
@@ -14,9 +14,9 @@ fn exe_dir() -> std::path::PathBuf {
         .unwrap_or_else(|| std::path::PathBuf::from("."))
 }
 
-// Pdfium 바인딩을 프로세스 전역에서 한 번만 로드해서 'static 참조로 공유한다.
-// 이렇게 하면 PdfDocument<'static>을 그대로 구조체에 담아 Tauri AppState / Mutex에
-// 보관할 수 있어 self-referential 구조 없이 여러 명령 호출에서 재사용 가능하다.
+// Load the Pdfium bindings once per process and share them as a 'static reference.
+// This lets us store PdfDocument<'static> directly in a struct kept in Tauri
+// AppState / a Mutex, reusable across command calls without a self-referential struct.
 fn engine() -> &'static Pdfium {
     PDFIUM.get_or_init(|| {
         let dir = exe_dir();
@@ -46,10 +46,10 @@ pub enum CoreError {
     Save(String),
 }
 
-// 포인트(1/72인치) 단위 페이지 크기 — 연속 스크롤 뷰어가 각 페이지를 실제로
-// 렌더링하기 전에도 미리 높이를 계산해 스크롤 영역 전체 크기를 잡을 수 있게 해준다.
-// 대부분의 PDF는 모든 페이지 크기가 동일하므로, 0번 페이지 크기 하나만 받아와
-// 문서 전체에 재사용한다.
+// Page size in points (1/72 inch) — lets the continuous-scroll viewer compute the
+// total scrollable area's height before it has actually rendered every page. Most
+// PDFs use the same size for every page, so we fetch page 0's size once and reuse
+// it for the whole document.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct PageSize {
     pub width: f32,
@@ -64,9 +64,10 @@ pub struct Metadata {
     pub page_count: usize,
 }
 
-// 검색어와 일치한 한 지점 — snippet은 그 지점 앞뒤 문맥을 포함한 짧은 한 줄이고,
-// highlightStart/End는 그 snippet 안에서 실제로 일치한 구간의 문자(char) 범위(하이라이트용) —
-// 바이트 범위가 아니다. 프론트(JS)의 String.slice가 UTF-16 코드유닛 기준이라 맞춰줬다.
+// One point where the query matched — snippet is a short line of surrounding
+// context, and highlightStart/End are the char (not byte) range within that
+// snippet that actually matched. The frontend's String.slice works in UTF-16
+// code units, so we report char counts to match it.
 #[derive(Debug, Serialize, Clone)]
 pub struct LineMatch {
     pub snippet: String,
@@ -83,9 +84,10 @@ pub struct SearchMatch {
     pub matches: Vec<LineMatch>,
 }
 
-// 포스트잇/북마크 둘 다 같은 Text annotation으로 만들고, contents 맨 앞의
-// "[!mark]" 접두어로만 구분한다(PDF 스펙에 북마크 전용 필드가 없어서) —
-// 프론트에는 그 접두어를 뗀 text와 "bookmark"/"note" 구분만 넘긴다.
+// Sticky notes and bookmarks are both created as the same Text annotation, and
+// told apart only by a "[!mark]" prefix on the contents (PDF has no dedicated
+// bookmark field) — the frontend gets just the prefix-stripped text plus a
+// "bookmark"/"note" kind.
 #[derive(Debug, Serialize, Clone)]
 pub struct AnnotationInfo {
     #[serde(rename = "pageIndex")]
@@ -117,8 +119,8 @@ fn build_outline_node(bookmark: &PdfBookmark) -> OutlineNode {
     OutlineNode { title, page_index, children }
 }
 
-// first_child()/next_sibling()는 소유권을 넘겨주므로 참조로 돌지 않고
-// Option<PdfBookmark>를 그대로 받아 체인을 따라간다.
+// first_child()/next_sibling() hand over ownership rather than borrowing, so we
+// follow the chain by holding an Option<PdfBookmark> instead of a reference.
 fn collect_outline_siblings(first: PdfBookmark) -> Vec<OutlineNode> {
     let mut nodes = Vec::new();
     let mut current = Some(first);
@@ -174,7 +176,7 @@ impl Document {
         Ok(PageSize { width: page.width().value, height: page.height().value })
     }
 
-    /// 뷰어 본문/썸네일이 쓰는 PNG 인코딩 경로.
+    /// PNG-encoding path used by the viewer's main page view and thumbnails.
     pub fn render_page_png(&self, page_index: usize, dpi: f32, rotation_degrees: u16) -> Result<Vec<u8>, CoreError> {
         let page = self.page_at(page_index)?;
         let config = page_render_config(&page, dpi, rotation_degrees);
@@ -192,8 +194,8 @@ impl Document {
         Ok(buf.into_inner())
     }
 
-    /// 인쇄용 경로 — PNG로 압축했다 다시 풀 필요 없이, GDI에 바로 넘길 수 있는
-    /// (너비, 높이, RGBA 바이트)를 돌려준다.
+    /// Printing path — returns (width, height, RGBA bytes) that can go straight
+    /// to GDI, without the round trip of compressing to PNG and decoding again.
     pub fn render_page_rgba(&self, page_index: usize, dpi: f32, rotation_degrees: u16) -> Result<(u32, u32, Vec<u8>), CoreError> {
         let page = self.page_at(page_index)?;
         let config = page_render_config(&page, dpi, rotation_degrees);
@@ -216,10 +218,10 @@ impl Document {
         }
     }
 
-    // x_pt/y_pt는 그 페이지 자신의(회전 적용 전) PDF 좌표 — 왼쪽 아래가 원점,
-    // 위로 갈수록 y가 커진다. 프론트가 지금 보고 있는 회전/dpi를 역산해서
-    // 이 좌표로 넘겨준다. 아이콘 한 변 길이만큼의 정사각형을 클릭한 지점에
-    // 겹치게(세로 중앙 정렬) 두고, 페이지 밖으로 나가지 않게 clamp한다.
+    // x_pt/y_pt are in that page's own PDF coordinates (origin bottom-left,
+    // rotation not applied) — the frontend inverts whatever rotation/dpi it's
+    // currently viewing at before sending this. We center a square icon of one
+    // side length on the clicked point and clamp it to stay within the page.
     pub fn add_text_annotation(&self, page_index: usize, x_pt: f32, y_pt: f32, text: &str) -> Result<(), CoreError> {
         let mut page = self.page_at(page_index)?;
         let size = STICKY_NOTE_SIZE;
@@ -243,10 +245,12 @@ impl Document {
         self.inner.save_to_file(path).map_err(|e| CoreError::Save(e.to_string()))
     }
 
-    // 우클릭한 지점 근처 한 "줄"의 텍스트를 뽑아 북마크 라벨로 쓰고, 그 줄의
-    // 오른쪽 끝(페이지 끝)에 마크 아이콘을 둔다. y_pt는 add_text_annotation과
-    // 같은 좌표계(페이지 자신의, 왼쪽 아래 원점). 아이콘 x는 width_pt를 그대로
-    // 넘겨서 add_text_annotation의 clamp가 알아서 오른쪽 끝에 붙이게 한다.
+    // Pulls the text of the "line" near the right-clicked point to use as the
+    // bookmark's label, and places the mark icon at the right edge of that
+    // line (the page's right edge). y_pt uses the same coordinate system as
+    // add_text_annotation (that page's own, origin bottom-left). We pass
+    // width_pt as the icon's x so add_text_annotation's own clamp pins it to
+    // the right edge for us.
     pub fn add_bookmark(&self, page_index: usize, y_pt: f32) -> Result<String, CoreError> {
         const LINE_BAND: f32 = 7.0;
         let page = self.page_at(page_index)?;
@@ -259,8 +263,8 @@ impl Document {
         Ok(line_text)
     }
 
-    // 포스트잇/북마크로 추가한 Text annotation을 전부 모아 온다 — 다른 도구가
-    // 만들었을 수 있는 다른 종류의 annotation은 건드리지 않는다.
+    // Collects every Text annotation we've added as a sticky note or bookmark —
+    // leaves any other annotation type (possibly created by another tool) alone.
     pub fn list_annotations(&self) -> Vec<AnnotationInfo> {
         let mut out = Vec::new();
         for (page_index, page) in self.inner.pages().iter().enumerate() {
@@ -314,7 +318,7 @@ impl Document {
             .enumerate()
             .filter_map(|(page_index, page)| {
                 let raw = page.text().ok()?.all();
-                // 줄바꿈을 공백으로 바꿔도 바이트 길이가 같아 오프셋이 그대로 유효하다.
+                // Replacing newlines with spaces keeps the byte length the same, so offsets stay valid.
                 let text = raw.replace('\r', " ").replace('\n', " ");
                 let matches: Vec<LineMatch> = re
                     .find_iter(&text)
@@ -330,8 +334,8 @@ const SNIPPET_CONTEXT_BYTES: usize = 40;
 const STICKY_NOTE_SIZE: f32 = 18.0;
 const BOOKMARK_PREFIX: &str = "[!mark]";
 
-// render_page_png/render_page_rgba가 공유하는 렌더 설정 계산. rotation_degrees는
-// 0/90/180/270만 유효하며, 90/270일 때는 가로/세로가 뒤바뀐다.
+// Shared render-config computation for render_page_png/render_page_rgba.
+// rotation_degrees is only valid as 0/90/180/270; 90/270 swap width and height.
 fn page_render_config(page: &PdfPage, dpi: f32, rotation_degrees: u16) -> PdfRenderConfig {
     let rotation = match rotation_degrees % 360 {
         90 => PdfPageRenderRotation::Degrees90,
@@ -346,8 +350,8 @@ fn page_render_config(page: &PdfPage, dpi: f32, rotation_degrees: u16) -> PdfRen
     let target_width = ((base_w * dpi / 72.0) as i32).max(1);
     let target_height = ((base_h * dpi / 72.0) as i32).max(1);
 
-    // do_rotate_constraints=false: target_width/height는 이미 회전을 반영해
-    // 직접 계산해뒀으므로, 라이브러리가 제약을 다시 뒤바꾸지 않게 한다.
+    // do_rotate_constraints=false: target_width/height already account for the
+    // rotation ourselves, so don't let the library swap them again.
     PdfRenderConfig::new()
         .set_target_width(target_width)
         .set_maximum_height(target_height)
@@ -373,10 +377,10 @@ fn build_line_match(text: &str, start: usize, end: usize) -> LineMatch {
     let trimmed_end_len = snippet.trim_end().len();
     let snippet = &snippet[leading_ws..trimmed_end_len];
 
-    // 프론트(JS)는 문자열을 UTF-16 코드유닛 기준으로 slice하는데, 여기서 쓰는
-    // 바이트 오프셋은 Rust &str 기준이라 한글처럼 1글자가 3바이트인 문자가
-    // 섞이면 하이라이트 위치가 엉뚱하게 밀린다. snippet 안에서의 "문자 개수"로
-    // 환산해서 보내야 JS의 slice(highlightStart, highlightEnd)와 맞는다.
+    // The frontend (JS) slices strings by UTF-16 code units, but the offsets
+    // here are Rust &str byte offsets — multi-byte characters (e.g. 3 bytes per
+    // Korean syllable) would throw the highlight off. Convert to a char count
+    // within the snippet so it lines up with JS's slice(highlightStart, highlightEnd).
     let highlight_start_byte = ((start - snip_start).saturating_sub(leading_ws)).min(snippet.len());
     let highlight_end_byte = ((end - snip_start).saturating_sub(leading_ws)).min(snippet.len());
 

@@ -30,10 +30,11 @@ interface ToolbarProps {
 const MIN_DPI = 40
 const MAX_DPI = 400
 
-// Acrobat 툴바를 참고한 레이아웃. 읽기 전용 뷰어라 실제로 동작하는 건
-// Index 토글/줌/페이지 이동/폭 맞춤/화면 맞춤/회전/페이지뷰/다중 창 검색/인쇄/저장/프리젠테이션 모드뿐이고,
-// 하이라이트/그리기/지우개/텍스트/번역/설정은 지금은
-// 아이콘만 있고 클릭해도 아직 아무 동작이 없다(추후 구현 예정).
+// Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
+// only things that actually work are: Index toggle/zoom/page navigation/fit
+// width/fit page/rotate/page view/multi-tab search/print/save/presentation
+// mode. Highlight/Draw/Erase/Add Text/Translate/Settings are icon-only for
+// now and do nothing when clicked (planned for later).
 export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
 

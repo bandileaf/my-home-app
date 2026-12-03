@@ -21,11 +21,12 @@ html, body, #root, button, input {
 
 button { cursor: pointer; }
 
-/* VS Code의 모나코 스크롤바 느낌: 얇고(세로 14px/가로 12px), 각지고(둥글지 않음),
-   평소엔 완전히 숨어있다가 마우스가 그 영역에 들어오면 옅게 스스륵 나타난다.
-   네이티브 ::-webkit-scrollbar는 "컨테이너를 hover하면 보이기"를 pseudo-class
-   체이닝만으로는 안정적으로 지원하지 않아서, JS로 붙인 .scroll-hover 클래스로
-   보임 여부를 직접 제어한다(각 스크롤 컨테이너의 onMouseEnter/Leave). */
+/* VS Code's Monaco scrollbar feel: thin (14px vertical / 12px horizontal),
+   square-edged (not rounded), fully hidden by default and fading in faintly
+   when the mouse enters that area. Native ::-webkit-scrollbar can't reliably
+   do "show on container hover" through pseudo-class chaining alone, so
+   visibility is controlled directly via a JS-attached .scroll-hover class
+   (each scroll container's onMouseEnter/Leave). */
 *::-webkit-scrollbar {
   width: 14px;
   height: 12px;
@@ -60,7 +61,7 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 
-/* ── 전역 툴바 (File 메뉴 바로 아래, 창 전체 폭 — 탭/사이드바보다 위) ── */
+/* ── Global toolbar (right below the File menu, full window width — above the tabs/sidebar) ── */
 
 .pdf-toolbar {
   display: flex;
@@ -117,7 +118,7 @@ button { cursor: pointer; }
 }
 .pdf-page-input:focus { border-color: var(--pdf-accent); }
 
-/* ── VS Code 느낌의 레이아웃: Activity Bar + Side Bar + 탭/에디터 + 상태바 ── */
+/* ── VS Code-style layout: Activity Bar + Side Bar + tabs/editor + status bar ── */
 
 .pdf-main-row {
   flex: 1;
@@ -209,7 +210,7 @@ button { cursor: pointer; }
   background: #ffffff;
 }
 
-/* 프리젠테이션 모드: 페이지 바깥 여백은 검정, 커서는 "클릭해서 다음 페이지" 느낌으로 */
+/* Presentation mode: black margin outside the page, cursor hints "click for next page" */
 .pdf-editor-area-presentation { background: #000000; cursor: pointer; }
 .pdf-editor-area-presentation .pdf-viewer { background: #000000; }
 
@@ -265,7 +266,7 @@ button { cursor: pointer; }
   font-size: 12px;
 }
 
-/* ── 검색 패널 ── */
+/* ── Search panel ── */
 
 .pdf-searchpanel-input {
   display: flex;
@@ -388,7 +389,7 @@ button { cursor: pointer; }
 }
 .pdf-searchpanel-nested-item { padding-left: 44px; }
 
-/* ── 탐색기(목차 트리) ── */
+/* ── Explorer (outline tree) ── */
 
 .pdf-outline {
   flex: 1;
@@ -433,7 +434,7 @@ button { cursor: pointer; }
   text-overflow: ellipsis;
 }
 
-/* ── 썸네일 패널 ── */
+/* ── Thumbnail panel ── */
 
 .pdf-thumbs {
   flex: 1;
@@ -470,19 +471,19 @@ button { cursor: pointer; }
   color: var(--pdf-text-dim);
 }
 
-/* ── 뷰어 ── */
+/* ── Viewer ── */
 
 .pdf-viewer {
   flex: 1;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  align-items: flex-start; /* center 대신 — 확대해서 폭이 넘치면 스크롤이 막히는 걸 방지 */
+  align-items: flex-start; /* instead of center — prevents scrolling from getting stuck when zoomed-in width overflows */
   padding: 24px 24px 0;
   background: #ffffff;
 }
 
-/* 확대해서 보이는 화면보다 커지면(pannable) 손 모양 커서로 드래그 이동 가능 */
+/* When zoomed in larger than the visible area (pannable), a hand cursor lets you drag to move around */
 .pdf-viewer-grab { cursor: grab; }
 .pdf-viewer-grab * { cursor: grab; }
 .pdf-viewer-grabbing, .pdf-viewer-grabbing * { cursor: grabbing !important; user-select: none; }
@@ -502,7 +503,7 @@ button { cursor: pointer; }
   flex-direction: row;
   align-items: flex-start;
   gap: 16px;
-  margin: 0 auto; /* 확대해서 폭이 넘쳐도 좌우 스크롤이 막히지 않도록 */
+  margin: 0 auto; /* so horizontal scrolling doesn't get stuck even when zoomed-in width overflows */
 }
 
 .pdf-page-image {
@@ -514,7 +515,7 @@ button { cursor: pointer; }
   opacity: 0.55;
 }
 
-/* scrollBeyondLastLine과 동일한 취지: 문서 끝 너머로 화면 하나 정도 더 스크롤되게 둔다 */
+/* Same idea as scrollBeyondLastLine: lets you scroll about one more screen's worth past the end of the document */
 .pdf-scroll-beyond {
   flex-shrink: 0;
   height: 60vh;
@@ -534,7 +535,7 @@ button { cursor: pointer; }
   margin-top: 40px;
 }
 
-/* ── 홈 화면 ── */
+/* ── Home screen ── */
 
 .pdf-home {
   flex: 1;
@@ -591,7 +592,7 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
-/* ── 페이지 우클릭 메뉴 / 포스트잇 입력 폼 ── */
+/* ── Page right-click menu / sticky-note input form ── */
 
 .pdf-context-menu {
   position: fixed;
@@ -657,7 +658,7 @@ button { cursor: pointer; }
 }
 .pdf-note-editor-save { border-color: var(--pdf-accent); color: var(--pdf-accent); font-weight: 600; }
 
-/* ── 액션 실패 팝업(인쇄/저장/검색 등 — 문서 자체는 멀쩡할 때) ── */
+/* ── Action-failure popup (print/save/search etc. — when the document itself is fine) ── */
 
 .pdf-toast {
   position: fixed;
@@ -695,7 +696,7 @@ button { cursor: pointer; }
 }
 .pdf-toast-close:hover { background: rgba(255, 255, 255, 0.15); color: #ffffff; }
 
-/* ── 포스트잇 / 북마크 목록 패널 ── */
+/* ── Sticky note / bookmark list panel ── */
 
 .pdf-annot-list {
   flex: 1;
