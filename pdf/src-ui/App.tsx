@@ -34,6 +34,7 @@ interface OpenDoc {
   rotation: number // 0 | 90 | 180 | 270
   pageView: 'single' | 'two'
   fitPageOn: boolean // on이면 화면/문서 크기가 바뀔 때마다 계속 Fit Page를 다시 맞춘다
+  initialFitDone: boolean // 문서를 열 때 한 번 Fit Page 기본값을 적용했는지
   error: string | null
   outline: OutlineNode[] | null
 }
@@ -71,7 +72,6 @@ export function App() {
   const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
   const [resizing, set_resizing] = useState(false)
   const [viewport_size, set_viewport_size] = useState({ width: 0, height: 0 })
-  const viewport_size_ref = useRef(viewport_size)
   const [sidebar_visible, set_sidebar_visible] = useState(true)
   const [presentation, set_presentation] = useState(false)
   const presentation_restore_ref = useRef<{ dpi: number; pageView: 'single' | 'two' } | null>(null)
@@ -81,12 +81,13 @@ export function App() {
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
-  // open_path는 useCallback이라 클로저가 바로바로 최신 viewport_size를 보지
-  // 못할 수 있어서, 문서를 처음 열 때 기본 줌(Fit Page)을 계산할 때는 이
-  // ref로 항상 최신 값을 읽는다.
-  useEffect(() => { viewport_size_ref.current = viewport_size }, [viewport_size])
-
   useEffect(() => { set_recent(load_recent()) }, [])
+
+  // 지난 세션에서 열려 있던 파일(session.toml)을 시작할 때 한 번 당겨와서 연다.
+  useEffect(() => {
+    invoke<string | null>('take_startup_path').then((path) => { if (path) void open_path(path) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 탭을 바꾸면 이전 탭 기준으로 뜬 우클릭 메뉴/포스트잇 입력 폼은 의미가 없다.
   useEffect(() => { set_context_menu(null); set_note_editor(null) }, [active_path])
@@ -127,7 +128,8 @@ export function App() {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', fitPageOn: false, error: null, outline: null,
+        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', fitPageOn: false, initialFitDone: false,
+        error: null, outline: null,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -144,15 +146,13 @@ export function App() {
           patch_doc(target_path, { outline: [] })
           set_panel('thumbnails')
         })
-      // 문서를 열면 기본 줌을 고정 DPI가 아니라 Fit Width로 잡는다 — 뷰
-      // 영역 크기를 아직 모르면(막 처음 열려서 Viewer가 아직 측정 전이면)
-      // 기존 기본 DPI로 둔다.
+      // 기본 줌(Fit Page)은 여기서 바로 계산하지 않는다 — 막 처음 여는 문서면
+      // Viewer가 아직 뷰 영역 크기를 측정하기 전이라 viewport_size가 아직
+      // 0일 수 있어서, 그 경우 그대로 적용하면 고정 DPI로 굳어버린다. 대신
+      // pageSize만 받아두고, 아래 effect가 viewport_size가 실제로 잡히는
+      // 시점에 반응해서 적용하게 한다(타이밍에 안전).
       invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
-        .then((pageSize) => {
-          const vp = viewport_size_ref.current
-          const dpi = vp.width > 0 ? compute_fit_width_dpi(pageSize, 0, vp.width) : DEFAULT_DPI
-          patch_doc(target_path, { pageSize, dpi })
-        })
+        .then((pageSize) => patch_doc(target_path, { pageSize }))
         .catch((e) => patch_doc(target_path, { error: String(e) }))
     } catch (e) {
       // 문서를 열지 못하면 탭 자체를 만들지 않고, 지금 보고 있는 탭에 에러만 띄운다
@@ -249,6 +249,17 @@ export function App() {
     if (presentation) void exit_presentation()
     else void enter_presentation()
   }
+
+  // 문서를 열었을 때의 기본 줌(Fit Page) — pageSize와 viewport_size가 둘 다
+  // 알려지는 순간(둘 중 뭐가 먼저 와도 상관없이) 딱 한 번만 적용한다. 열자마자
+  // 바로 계산하지 않는 이유는 위 open_path 주석 참고.
+  useEffect(() => {
+    if (!active || active.initialFitDone || !active.pageSize) return
+    if (viewport_size.width === 0 || viewport_size.height === 0) return
+    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
+    patch_doc(active.path, { dpi, initialFitDone: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation])
 
   // 프리젠테이션 모드이거나 Fit Page 토글이 켜져 있으면, 뷰 영역/문서 크기가
   // 바뀔 때마다 계속 dpi를 Fit Page로 다시 맞춘다(사이드바 토글, 창 크기

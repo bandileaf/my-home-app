@@ -1,3 +1,4 @@
+mod session;
 mod system;
 
 use base64::Engine;
@@ -22,6 +23,10 @@ pub struct AppState {
     // 네이티브 메뉴 항목 클릭 시 인덱스로 실제 경로를 찾기 위해 필요하다.
     pub recent: Mutex<Vec<String>>,
     pub log_path: std::path::PathBuf,
+    pub session_path: std::path::PathBuf,
+    // 가장 최근에 open_pdf로 연 파일 — 창을 닫을 때 session.toml에 같이 적어서
+    // 다음 실행 때 복원한다.
+    pub last_file: Mutex<Option<String>>,
 }
 
 // "전체 문서에서 검색" 결과를 문서별로 묶어 반환하기 위한 래퍼 — "현재 문서만"
@@ -55,7 +60,8 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let doc = Document::open(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
         let meta = doc.metadata();
-        state.docs.lock().unwrap().insert(path_for_task, doc);
+        state.docs.lock().unwrap().insert(path_for_task.clone(), doc);
+        *state.last_file.lock().unwrap() = Some(path_for_task);
         Ok(meta)
     })
     .await
@@ -70,6 +76,14 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
         Err(e) => log_state.log(&format!("open_pdf: 실패 path={} err={} elapsed_ms={}", path, e, elapsed_ms)),
     }
     result
+}
+
+// 지난 세션에서 열려 있던 파일(session.toml의 last_file) — 프론트가 시작할 때
+// 한 번 가져가서 자동으로 연다. 이벤트로 밀어주는 대신 프론트가 준비됐을 때
+// 직접 당겨가는 방식이라, 리스너가 붙기 전에 이벤트를 놓치는 타이밍 문제가 없다.
+#[tauri::command]
+fn take_startup_path(state: AS<'_>) -> Option<String> {
+    state.last_file.lock().unwrap().clone()
 }
 
 // 연속 스크롤 뷰어가 각 페이지를 실제로 받아오기 전에 스크롤 영역 전체 높이를
@@ -363,6 +377,8 @@ fn set_recent_menu(paths: Vec<String>, app: tauri::AppHandle, state: AS<'_>) -> 
 pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
+    let session_path = session::path(&app_dir);
+    let loaded_session = session::load_or_init(&session_path);
 
     system::log(&log_path, "*************** family_pdf starting ***************");
     system::log(&log_path, &format!("build: {}", env!("GIT_DESCRIBE")));
@@ -381,11 +397,17 @@ pub fn run() {
                 let _ = win.set_focus();
             }
         }))
-        .manage(Arc::new(AppState { docs: Mutex::new(HashMap::new()), recent: Mutex::new(Vec::new()), log_path: log_path.clone() }))
+        .manage(Arc::new(AppState {
+            docs: Mutex::new(HashMap::new()),
+            recent: Mutex::new(Vec::new()),
+            log_path: log_path.clone(),
+            session_path: session_path.clone(),
+            last_file: Mutex::new(loaded_session.last_file.clone()),
+        }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf, save_page_image,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, print_pdf, add_sticky_note, save_pdf, save_page_image, take_startup_path,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
             // 코드 에디터 개념이라 PDF 뷰어에는 대응되는 기능이 없다. Open Recent는
             // 프론트가 set_recent_menu로 채워주기 전까지는 빈 상태로 보여준다.
@@ -409,11 +431,14 @@ pub fn run() {
                 }
             });
 
-            let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            let mut window_builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
-                .inner_size(1100.0, 760.0)
-                .visible(true)
-                .build()?;
+                .visible(true);
+            window_builder = match loaded_session.window {
+                Some(w) => window_builder.inner_size(w.width as f64, w.height as f64).position(w.x as f64, w.y as f64),
+                None => window_builder.inner_size(1100.0, 760.0),
+            };
+            let main_window = window_builder.build()?;
 
             #[cfg(windows)]
             {
@@ -424,6 +449,25 @@ pub fn run() {
                     }
                 }
             }
+
+            // 닫는 시점의 창 위치/크기 + 마지막으로 연 파일을 session.toml에 적어
+            // 다음 실행 때 되살린다.
+            let session_path_for_close = session_path.clone();
+            let window_for_close = main_window.clone();
+            main_window.on_window_event(move |event| {
+                if let tauri::WindowEvent::CloseRequested { .. } = event {
+                    let window_geometry = window_for_close
+                        .outer_position()
+                        .ok()
+                        .zip(window_for_close.outer_size().ok())
+                        .map(|(pos, size)| session::WindowGeometry { x: pos.x, y: pos.y, width: size.width, height: size.height });
+                    let last_file = window_for_close
+                        .app_handle()
+                        .try_state::<Arc<AppState>>()
+                        .and_then(|s| s.last_file.lock().unwrap().clone());
+                    session::save(&session_path_for_close, &session::Session { last_file, window: window_geometry });
+                }
+            });
 
             Ok(())
         })
