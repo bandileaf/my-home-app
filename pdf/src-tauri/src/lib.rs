@@ -534,14 +534,15 @@ pub fn run() {
             // (physical) 픽셀이라 그대로 넘기면 모니터 배율에 따라 어긋난다(가로세로
             // 비율도 안 맞게 벌어짐). 대신 기본 크기로 띄운 뒤 set_position/set_size에
             // Physical 값을 그대로 넣어서 단위 변환 없이 정확히 맞춘다.
+            let saved_window = loaded_session.window.filter(|w| w.is_sane());
             let mut window_builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
                 .visible(true);
-            if loaded_session.window.is_none() {
+            if saved_window.is_none() {
                 window_builder = window_builder.inner_size(1100.0, 760.0);
             }
             let main_window = window_builder.build()?;
-            if let Some(w) = loaded_session.window {
+            if let Some(w) = saved_window {
                 let _ = main_window.set_position(tauri::PhysicalPosition { x: w.x, y: w.y });
                 let _ = main_window.set_size(tauri::PhysicalSize { width: w.width, height: w.height });
             }

@@ -17,6 +17,18 @@ pub struct WindowGeometry {
     pub height: u32,
 }
 
+impl WindowGeometry {
+    // 예전에(논리/물리 픽셀 단위를 혼동하던 버그가 있던 때) 저장된 값은 모니터
+    // 배율만큼씩 재실행할 때마다 계속 불어나 터무니없이 커지거나(또는 음수
+    // 좌표로) 망가져 있을 수 있다 — 그런 값을 쓰느니 기본 크기로 띄운다.
+    pub fn is_sane(&self) -> bool {
+        (200..=10000).contains(&self.width)
+            && (200..=10000).contains(&self.height)
+            && self.x.abs() <= 10000
+            && self.y.abs() <= 10000
+    }
+}
+
 pub fn path(app_dir: &Path) -> PathBuf {
     app_dir.join("session.toml")
 }
