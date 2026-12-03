@@ -100,11 +100,22 @@ export function App() {
       .catch(() => set_annotations([]))
   }, [active_path, refresh_token])
 
-  // 지난 세션에서 열려 있던 파일(session.toml)을 시작할 때 한 번 당겨와서 연다.
+  // 지난 세션에서 열려 있던 탭들(session.toml)을 시작할 때 한 번 당겨와서
+  // 순서대로 다 열고, 그중 활성 탭이었던 걸로 되돌린다(open_path는 열 때마다
+  // 그 파일을 활성으로 만들어서, 마지막에 한 번 더 덮어써야 한다).
   useEffect(() => {
-    invoke<string | null>('take_startup_path').then((path) => { if (path) void open_path(path) })
+    invoke<{ openFiles: string[]; activeFile: string | null }>('take_startup_state').then(async ({ openFiles, activeFile }) => {
+      for (const path of openFiles) await open_path(path)
+      if (activeFile) set_active_path(activeFile)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 탭 상태(열린 파일 순서 + 활성 탭)가 바뀔 때마다 백엔드에 알려서, 창을
+  // 닫을 때 session.toml에 그 사본이 적히게 한다.
+  useEffect(() => {
+    void invoke('set_session_tabs', { openFiles: docs.map((d) => d.path), activeFile: active_path })
+  }, [docs, active_path])
 
   // 탭을 바꾸면 이전 탭 기준으로 뜬 우클릭 메뉴/포스트잇 입력 폼은 의미가 없다.
   useEffect(() => { set_context_menu(null); set_note_editor(null) }, [active_path])

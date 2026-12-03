@@ -26,9 +26,10 @@ pub struct AppState {
     pub has_docs: Mutex<bool>,
     pub log_path: std::path::PathBuf,
     pub session_path: std::path::PathBuf,
-    // 가장 최근에 open_pdf로 연 파일 — 창을 닫을 때 session.toml에 같이 적어서
-    // 다음 실행 때 복원한다.
-    pub last_file: Mutex<Option<String>>,
+    // 프론트의 탭 상태(열린 파일들과 어느 게 활성인지) 사본 — set_session_tabs로
+    // 바뀔 때마다 갱신되고, 창을 닫을 때 session.toml에 적어 다음 실행 때 복원한다.
+    pub open_files: Mutex<Vec<String>>,
+    pub active_file: Mutex<Option<String>>,
 }
 
 // "전체 문서에서 검색" 결과를 문서별로 묶어 반환하기 위한 래퍼 — "현재 문서만"
@@ -62,8 +63,7 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let doc = Document::open(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
         let meta = doc.metadata();
-        state.docs.lock().unwrap().insert(path_for_task.clone(), doc);
-        *state.last_file.lock().unwrap() = Some(path_for_task);
+        state.docs.lock().unwrap().insert(path_for_task, doc);
         Ok(meta)
     })
     .await
@@ -80,12 +80,32 @@ async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
     result
 }
 
-// 지난 세션에서 열려 있던 파일(session.toml의 last_file) — 프론트가 시작할 때
-// 한 번 가져가서 자동으로 연다. 이벤트로 밀어주는 대신 프론트가 준비됐을 때
+#[derive(Debug, Serialize)]
+pub struct StartupState {
+    #[serde(rename = "openFiles")]
+    pub open_files: Vec<String>,
+    #[serde(rename = "activeFile")]
+    pub active_file: Option<String>,
+}
+
+// 지난 세션에서 열려 있던 탭들(session.toml) — 프론트가 시작할 때 한 번
+// 가져가서 전부 자동으로 연다. 이벤트로 밀어주는 대신 프론트가 준비됐을 때
 // 직접 당겨가는 방식이라, 리스너가 붙기 전에 이벤트를 놓치는 타이밍 문제가 없다.
 #[tauri::command]
-fn take_startup_path(state: AS<'_>) -> Option<String> {
-    state.last_file.lock().unwrap().clone()
+fn take_startup_state(state: AS<'_>) -> StartupState {
+    StartupState {
+        open_files: state.open_files.lock().unwrap().clone(),
+        active_file: state.active_file.lock().unwrap().clone(),
+    }
+}
+
+// 프론트의 탭 상태(열린 파일 목록 순서 + 활성 탭)가 바뀔 때마다 호출 — 창을
+// 닫을 때 이 사본을 session.toml에 적어서 다음 실행 때 그대로 복원한다.
+#[tauri::command]
+fn set_session_tabs(open_files: Vec<String>, active_file: Option<String>, state: AS<'_>) -> Result<(), String> {
+    *state.open_files.lock().unwrap() = open_files;
+    *state.active_file.lock().unwrap() = active_file;
+    Ok(())
 }
 
 // 연속 스크롤 뷰어가 각 페이지를 실제로 받아오기 전에 스크롤 영역 전체 높이를
@@ -498,11 +518,12 @@ pub fn run() {
             has_docs: Mutex::new(false),
             log_path: log_path.clone(),
             session_path: session_path.clone(),
-            last_file: Mutex::new(loaded_session.last_file.clone()),
+            open_files: Mutex::new(loaded_session.open_files.clone()),
+            active_file: Mutex::new(loaded_session.active_file.clone()),
         }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image, take_startup_path,
-            add_bookmark, list_annotations, delete_annotation,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
+            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation,
         ])
         .setup(move |app| {
             // VS Code 흉내인 이 앱에는 File 메뉴만 둔다 — Edit/Selection/View/Run은
@@ -557,8 +578,8 @@ pub fn run() {
                 }
             }
 
-            // 닫는 시점의 창 위치/크기 + 마지막으로 연 파일을 session.toml에 적어
-            // 다음 실행 때 되살린다.
+            // 닫는 시점의 창 위치/크기 + 열려 있던 탭들(순서, 활성 탭)을
+            // session.toml에 적어 다음 실행 때 그대로 되살린다.
             let session_path_for_close = session_path.clone();
             let window_for_close = main_window.clone();
             main_window.on_window_event(move |event| {
@@ -568,11 +589,10 @@ pub fn run() {
                         .ok()
                         .zip(window_for_close.outer_size().ok())
                         .map(|(pos, size)| session::WindowGeometry { x: pos.x, y: pos.y, width: size.width, height: size.height });
-                    let last_file = window_for_close
-                        .app_handle()
-                        .try_state::<Arc<AppState>>()
-                        .and_then(|s| s.last_file.lock().unwrap().clone());
-                    session::save(&session_path_for_close, &session::Session { last_file, window: window_geometry });
+                    let app_state = window_for_close.app_handle().try_state::<Arc<AppState>>();
+                    let open_files = app_state.as_ref().map(|s| s.open_files.lock().unwrap().clone()).unwrap_or_default();
+                    let active_file = app_state.and_then(|s| s.active_file.lock().unwrap().clone());
+                    session::save(&session_path_for_close, &session::Session { open_files, active_file, window: window_geometry });
                 }
             });
 

@@ -5,7 +5,11 @@ use std::path::{Path, PathBuf};
 // 정보라 config/settings 대신 이 이름을 쓴다.
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct Session {
-    pub last_file: Option<String>,
+    // 탭으로 여러 개를 동시에 열어 둘 수 있어서 배열이다 — 순서가 곧 탭 순서.
+    #[serde(default)]
+    pub open_files: Vec<String>,
+    // open_files 중 어느 게 활성 탭이었는지 — 없으면(예전 session.toml 등) 그냥 첫 탭.
+    pub active_file: Option<String>,
     pub window: Option<WindowGeometry>,
 }
 
