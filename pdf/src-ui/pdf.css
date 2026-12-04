@@ -662,7 +662,7 @@ button { cursor: pointer; }
   color: var(--pdf-text);
 }
 .pdf-note-editor-actions button:hover { background: rgba(0, 0, 0, 0.06); }
-.pdf-note-editor-save { border-color: var(--pdf-accent); color: var(--pdf-accent); }
+.pdf-note-editor-save { color: var(--pdf-accent); }
 
 /* ── Mark/note icon overlays drawn on the page itself (pdfium's own icon for
    these is hidden — see core's add_text_annotation) ── */
