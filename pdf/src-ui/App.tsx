@@ -19,7 +19,7 @@ import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { load_recent, push_recent } from './recent'
-import type { AnnotationInfo, DocumentSearchResult, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
+import type { AnnotationInfo, DocumentSearchResult, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
@@ -88,6 +88,7 @@ export function App() {
   // (used when the document itself can't be opened).
   const [toast, set_toast] = useState<string | null>(null)
   const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
+  const [mark_display, set_mark_display] = useState<MarkDisplay>('icon')
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -279,6 +280,11 @@ export function App() {
     patch_doc(active.path, { pageView: active.pageView === 'two' ? 'single' : 'two' })
   }
 
+  const MARK_DISPLAY_ORDER: MarkDisplay[] = ['expanded', 'icon', 'hidden']
+  function handle_cycle_mark_display() {
+    set_mark_display((m) => MARK_DISPLAY_ORDER[(MARK_DISPLAY_ORDER.indexOf(m) + 1) % MARK_DISPLAY_ORDER.length])
+  }
+
   // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS
   // fullscreen and strips out the toolbar/sidebar/tab bar/status bar, showing
   // one page at a time filling the screen. Saves dpi/pageView before entering
@@ -412,7 +418,19 @@ export function App() {
 
   function open_note_editor() {
     if (!context_menu) return
-    set_note_editor({ ...context_menu, text: '' })
+    const { pageIndex, u, v, clientX, clientY } = context_menu
+    set_note_editor({ clientX, clientY, text: '', create: { pageIndex, u, v }, existing: null })
+    set_context_menu(null)
+  }
+
+  // Double-clicking a mark/note icon on the page opens the same editor, just
+  // pre-filled and aimed at updating that annotation instead of creating one.
+  function handle_mark_double_click(annotation: AnnotationInfo, clientX: number, clientY: number) {
+    set_note_editor({
+      clientX, clientY, text: annotation.text,
+      create: null,
+      existing: { pageIndex: annotation.pageIndex, annotationIndex: annotation.annotationIndex, kind: annotation.kind },
+    })
     set_context_menu(null)
   }
 
@@ -476,13 +494,21 @@ export function App() {
   }
 
   async function save_note() {
-    if (!note_editor || !active || !active.pageSize || !note_editor.text.trim()) return
-    const { pageIndex, u, v, text } = note_editor
-    const { u0, v0 } = unrotate_fraction(u, v, active.rotation)
-    const x = u0 * active.pageSize.width
-    const y = active.pageSize.height * (1 - v0)
+    if (!note_editor || !active || !note_editor.text.trim()) return
+    const { text } = note_editor
     try {
-      await invoke('add_sticky_note', { path: active.path, pageIndex, x, y, text })
+      if (note_editor.existing) {
+        const { pageIndex, annotationIndex, kind } = note_editor.existing
+        await invoke('update_annotation', { path: active.path, pageIndex, annotationIndex, kind, text })
+      } else if (note_editor.create && active.pageSize) {
+        const { pageIndex, u, v } = note_editor.create
+        const { u0, v0 } = unrotate_fraction(u, v, active.rotation)
+        const x = u0 * active.pageSize.width
+        const y = active.pageSize.height * (1 - v0)
+        await invoke('add_sticky_note', { path: active.path, pageIndex, x, y, text })
+      } else {
+        return
+      }
       set_refresh_token((t) => t + 1)
       patch_doc(active.path, { modified: true })
       set_note_editor(null)
@@ -530,6 +556,8 @@ export function App() {
         sidebarVisible={sidebar_visible}
         onToggleSidebar={() => set_sidebar_visible((v) => !v)}
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
+        markDisplay={mark_display}
+        onCycleMarkDisplay={handle_cycle_mark_display}
       />
       )}
       <div className="pdf-main-row">
@@ -599,9 +627,11 @@ export function App() {
               scrollEpoch={active.scrollEpoch}
               refreshToken={refresh_token}
               annotations={annotations}
+              markDisplay={mark_display}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}
+              onMarkDoubleClick={handle_mark_double_click}
               error={active.error}
             />
           ) : (

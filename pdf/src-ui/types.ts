@@ -55,3 +55,8 @@ export interface AnnotationInfo {
   xPt: number
   yPt: number
 }
+
+// How mark/note markers show up on the page: 'expanded' draws the icon plus
+// its text right there, 'icon' draws just the icon (hover for the text), and
+// 'hidden' draws neither.
+export type MarkDisplay = 'expanded' | 'icon' | 'hidden'

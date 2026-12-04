@@ -1,8 +1,15 @@
 import { useEffect, useRef } from 'react'
+import { Check, X } from 'lucide-react'
 import type { PageContextInfo } from './Viewer'
 
-export interface NoteEditorState extends PageContextInfo {
+export interface NoteEditorState {
+  clientX: number
+  clientY: number
   text: string
+  // Set when creating a brand new sticky note (save needs its page position).
+  create: { pageIndex: number; u: number; v: number } | null
+  // Set when editing an existing mark/note instead (save just updates its text).
+  existing: { pageIndex: number; annotationIndex: number; kind: 'bookmark' | 'note' } | null
 }
 
 interface StickyNoteLayerProps {
@@ -22,7 +29,8 @@ interface StickyNoteLayerProps {
 // Page right-click menu. WebView2's default menu for an <img> ("Save Image
 // As/Copy Image/Copy Image Link") used to get hidden by our own menu's
 // preventDefault — we rebuilt those items and merged them with "Add Sticky
-// Note". The input form shows up outside the page on the right (in the margin), as requested.
+// Note". The input form appears right where it was opened from (either the
+// right-click, or a double-clicked mark/note icon).
 export function StickyNoteLayer({
   contextMenu, onAddNote, onAddBookmark, onSaveImageAs, onCopyImage, onCopyImageLink, onCloseMenu,
   noteEditor, onTextChange, onSave, onCancel,
@@ -68,7 +76,7 @@ export function StickyNoteLayer({
         </div>
       )}
       {noteEditor && (
-        <div className="pdf-note-editor" style={{ left: noteEditor.pageRight + 12, top: noteEditor.clientY }}>
+        <div className="pdf-note-editor" style={{ left: noteEditor.clientX, top: noteEditor.clientY }}>
           <textarea
             autoFocus
             value={noteEditor.text}
@@ -76,8 +84,12 @@ export function StickyNoteLayer({
             placeholder="Add a note..."
           />
           <div className="pdf-note-editor-actions">
-            <button className="pdf-note-editor-cancel" onClick={onCancel}>Cancel</button>
-            <button className="pdf-note-editor-save" onClick={onSave}>Save</button>
+            <button className="pdf-note-editor-cancel" onClick={onCancel} title="Cancel">
+              <X size={14} />
+            </button>
+            <button className="pdf-note-editor-save" onClick={onSave} title="Save">
+              <Check size={14} />
+            </button>
           </div>
         </div>
       )}

@@ -2,8 +2,15 @@ import { useEffect, useState } from 'react'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, Languages, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
-  Search, Printer, Save, SaveAll, Maximize, Settings,
+  Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
+import type { MarkDisplay } from '../types'
+
+const MARK_DISPLAY_TITLES: Record<MarkDisplay, string> = {
+  expanded: 'Marks: Expanded (click for icon only)',
+  icon: 'Marks: Icon Only (click to hide)',
+  hidden: 'Marks: Hidden (click to expand)',
+}
 
 interface ToolbarProps {
   pageIndex: number
@@ -26,6 +33,8 @@ interface ToolbarProps {
   sidebarVisible: boolean
   onToggleSidebar: () => void
   onToggleSearch: () => void
+  markDisplay: MarkDisplay
+  onCycleMarkDisplay: () => void
 }
 
 const MIN_DPI = 40
@@ -36,7 +45,7 @@ const MAX_DPI = 400
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
 // mode. Highlight/Draw/Erase/Add Text/Translate/Settings are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -85,6 +94,13 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
       <div className="pdf-toolbar-group">
         <button className="pdf-btn" title="Translate">
           <Languages size={16} />
+        </button>
+        <button
+          className={`pdf-btn ${markDisplay !== 'hidden' ? 'active' : ''}`}
+          onClick={onCycleMarkDisplay}
+          title={MARK_DISPLAY_TITLES[markDisplay]}
+        >
+          {markDisplay === 'hidden' ? <EyeOff size={16} /> : <StickyNote size={16} fill={markDisplay === 'expanded' ? 'currentColor' : 'none'} />}
         </button>
       </div>
 

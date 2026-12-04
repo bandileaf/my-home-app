@@ -315,6 +315,20 @@ impl Document {
             .map_err(|e| CoreError::Annotation(e.to_string()))
     }
 
+    // Re-applies the "[!mark]" prefix when `kind` is "bookmark", so editing a
+    // bookmark's label doesn't quietly turn it into a sticky note.
+    pub fn update_annotation(&self, page_index: usize, annotation_index: usize, kind: &str, text: &str) -> Result<(), CoreError> {
+        let mut page = self.page_at(page_index)?;
+        let mut annotation = page
+            .annotations_mut()
+            .get(annotation_index)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        let contents = if kind == "bookmark" { format!("{BOOKMARK_PREFIX}{text}") } else { text.to_string() };
+        annotation
+            .set_contents(&contents)
+            .map_err(|e| CoreError::Annotation(e.to_string()))
+    }
+
     pub fn search_text(
         &self,
         query: &str,

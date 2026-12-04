@@ -641,7 +641,8 @@ button { cursor: pointer; }
   font-family: inherit;
   font-size: 13px;
   outline: none;
-  background: #ffffff;
+  background: transparent;
+  color: var(--pdf-text);
 }
 .pdf-note-editor textarea:focus { border-color: var(--pdf-accent); }
 .pdf-note-editor-actions {
@@ -650,13 +651,54 @@ button { cursor: pointer; }
   gap: 6px;
 }
 .pdf-note-editor-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   border: 1px solid var(--pdf-border);
   border-radius: 3px;
-  padding: 4px 10px;
-  font-size: 12.5px;
-  background: #ffffff;
+  background: transparent;
+  color: var(--pdf-text);
 }
-.pdf-note-editor-save { border-color: var(--pdf-accent); color: var(--pdf-accent); font-weight: 600; }
+.pdf-note-editor-actions button:hover { background: rgba(0, 0, 0, 0.06); }
+.pdf-note-editor-save { border-color: var(--pdf-accent); color: var(--pdf-accent); }
+
+/* ── Mark/note icon overlays drawn on the page itself (pdfium's own icon for
+   these is hidden — see core's add_text_annotation) ── */
+
+.pdf-mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.pdf-mark-icon { flex-shrink: 0; display: flex; }
+.pdf-mark-card {
+  display: flex;
+  align-items: center;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  background: #ffffff;
+  border: 1px solid var(--pdf-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: max-width 0.16s ease, opacity 0.16s ease, padding 0.16s ease, margin 0.16s ease;
+}
+.pdf-mark-expanded .pdf-mark-card {
+  max-width: 260px;
+  opacity: 1;
+  padding: 3px 8px;
+  margin-left: 4px;
+}
+.pdf-mark-text {
+  font-size: 12px;
+  color: var(--pdf-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ── Action-failure popup (print/save/search etc. — when the document itself is fine) ── */
 

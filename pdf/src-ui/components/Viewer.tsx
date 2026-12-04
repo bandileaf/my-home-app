@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import type { AnnotationInfo, PageSize } from '../types'
+import type { AnnotationInfo, MarkDisplay, PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
 // only to find that footprint's center; the icon we draw there is rendered
 // larger (MARK_ICON_DISPLAY_SCALE) for visibility, independent of this size.
 const MARK_ICON_SIZE_PT = 18
-const MARK_ICON_DISPLAY_SCALE = 2
+const MARK_ICON_DISPLAY_SCALE = 4
 
 // Coordinates for actions like adding a sticky note that need to know "where
 // on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
@@ -37,9 +37,11 @@ interface ViewerProps {
   scrollEpoch: number
   refreshToken: number
   annotations: AnnotationInfo[]
+  markDisplay: MarkDisplay
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
+  onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   error: string | null
 }
 
@@ -53,7 +55,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, onPageChange, onViewportSize, onPageContextMenu, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -62,6 +64,9 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   const [pannable, set_pannable] = useState(false)
   const [dragging, set_dragging] = useState(false)
   const drag_ref = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null)
+  // Marks the user clicked to pin expanded while markDisplay === 'icon' (keyed
+  // "pageIndex-annotationIndex") — cleared when the document changes.
+  const [pinned_marks, set_pinned_marks] = useState<Set<string>>(new Set())
 
   const swapped = rotation === 90 || rotation === 270
   const page_h = pageSize ? ((swapped ? pageSize.width : pageSize.height) * dpi) / 72 : 0
@@ -132,7 +137,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // (different-resolution) image stretched to the new size, quietly refetch
   // at the new resolution in the background, and swap in only what changed.
   // That way mashing the zoom buttons doesn't flash an empty "Loading..." box each time.
-  useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear() }, [path])
+  useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear(); set_pinned_marks(new Set()) }, [path])
 
   // When the document's content changes (e.g. a sticky note was saved), just
   // invalidate the cache so we don't mistakenly think "dpi/rotation are the
@@ -228,7 +233,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // add_text_annotation) — this draws our own in its place, centered on the
   // same square footprint, so it survives rotation/zoom like any other overlay.
   function render_marks(idx: number) {
-    if (!pageSize) return null
+    if (!pageSize || markDisplay === 'hidden') return null
     const icon_px = (MARK_ICON_SIZE_PT * dpi * MARK_ICON_DISPLAY_SCALE) / 72
     return annotations
       .filter((a) => a.pageIndex === idx)
@@ -236,22 +241,22 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
         const u0 = (a.xPt + MARK_ICON_SIZE_PT / 2) / pageSize.width
         const v0 = 1 - (a.yPt + MARK_ICON_SIZE_PT / 2) / pageSize.height
         const { u, v } = rotate_fraction(u0, v0, rotation)
-        const Icon = a.kind === 'bookmark' ? Bookmark : StickyNote
-        const style: React.CSSProperties = {
-          position: 'absolute',
-          left: u * page_w - icon_px / 2,
-          top: v * page_h - icon_px / 2,
-          width: icon_px,
-          height: icon_px,
-          pointerEvents: 'none',
-          filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))',
-        }
+        const key = `${a.pageIndex}-${a.annotationIndex}`
         return (
-          <div key={`${a.pageIndex}-${a.annotationIndex}`} className="pdf-page-mark" style={style} title={a.text}>
-            {a.kind === 'bookmark'
-              ? <Icon size={icon_px} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
-              : <Icon size={icon_px} stroke="#ef4444" />}
-          </div>
+          <MarkMarker
+            key={key}
+            annotation={a}
+            left={u * page_w - icon_px / 2}
+            top={v * page_h - icon_px / 2}
+            iconPx={icon_px}
+            forceExpanded={markDisplay === 'expanded' || pinned_marks.has(key)}
+            onTogglePin={() => set_pinned_marks((prev) => {
+              const next = new Set(prev)
+              if (next.has(key)) next.delete(key); else next.add(key)
+              return next
+            })}
+            onDoubleClick={(clientX, clientY) => onMarkDoubleClick(a, clientX, clientY)}
+          />
         )
       })
   }
@@ -312,6 +317,45 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       })}
       <div style={{ height: after_h, flexShrink: 0 }} />
       <div className="pdf-scroll-beyond" />
+    </div>
+  )
+}
+
+interface MarkMarkerProps {
+  annotation: AnnotationInfo
+  left: number
+  top: number
+  iconPx: number
+  // Expanded because markDisplay === 'expanded' or this one was clicked to pin —
+  // on top of that, hovering always shows the card too.
+  forceExpanded: boolean
+  onTogglePin: () => void
+  onDoubleClick: (clientX: number, clientY: number) => void
+}
+
+// A single mark/note marker — its own component (rather than inline JSX in
+// render_marks) so each one can track its own hover state without re-rendering
+// every other marker on the page.
+function MarkMarker({ annotation, left, top, iconPx, forceExpanded, onTogglePin, onDoubleClick }: MarkMarkerProps) {
+  const [hovered, set_hovered] = useState(false)
+  const expanded = forceExpanded || hovered
+  const Icon = annotation.kind === 'bookmark' ? Bookmark : StickyNote
+
+  return (
+    <div
+      className={`pdf-mark ${expanded ? 'pdf-mark-expanded' : ''}`}
+      style={{ left, top }}
+      onMouseEnter={() => set_hovered(true)}
+      onMouseLeave={() => set_hovered(false)}
+      onClick={(e) => { e.stopPropagation(); onTogglePin() }}
+      onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick(e.clientX, e.clientY) }}
+    >
+      <div className="pdf-mark-icon" style={{ width: iconPx, height: iconPx, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }}>
+        {annotation.kind === 'bookmark'
+          ? <Icon size={iconPx} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
+          : <Icon size={iconPx} stroke="#ef4444" />}
+      </div>
+      <div className="pdf-mark-card"><span className="pdf-mark-text">{annotation.text || '(empty note)'}</span></div>
     </div>
   )
 }

@@ -317,6 +317,31 @@ async fn delete_annotation(path: String, page_index: usize, annotation_index: us
     result
 }
 
+// Called on double-clicking a mark/note icon — kind must match what
+// list_annotations reported so a bookmark's "[!mark]" prefix survives the
+// edit. Only changes the in-memory document — see add_sticky_note's comment
+// on why there's no save() here.
+#[tauri::command]
+async fn update_annotation(path: String, page_index: usize, annotation_index: usize, kind: String, text: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.update_annotation(page_index, annotation_index, &kind, &text).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("update_annotation: 성공 path={} page_index={} annotation_index={}", path, page_index, annotation_index)),
+        Err(e) => log_state.log(&format!("update_annotation: 실패 path={} page_index={} annotation_index={} err={}", path, page_index, annotation_index, e)),
+    }
+    result
+}
+
 // Without dest (plain Save), writes back to the original path; with dest
 // (Save As), writes to that path instead — either way it exports the
 // in-memory document as-is (including annotation changes).
@@ -531,7 +556,7 @@ pub fn run() {
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
-            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation,
+            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation,
         ])
         .setup(move |app| {
             // This app only has a File menu, imitating VS Code's menu bar —
