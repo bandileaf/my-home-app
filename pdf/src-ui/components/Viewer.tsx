@@ -326,27 +326,22 @@ interface MarkMarkerProps {
   left: number
   top: number
   iconPx: number
-  // Expanded because markDisplay === 'expanded' or this one was clicked to pin —
-  // on top of that, hovering always shows the card too.
+  // Expanded because markDisplay === 'expanded' or this one was clicked to pin.
+  // Hovering deliberately does nothing — only an explicit click opens it.
   forceExpanded: boolean
   onTogglePin: () => void
   onDoubleClick: (clientX: number, clientY: number) => void
 }
 
 // A single mark/note marker — its own component (rather than inline JSX in
-// render_marks) so each one can track its own hover state without re-rendering
-// every other marker on the page.
+// render_marks) to keep each marker's own logic self-contained.
 function MarkMarker({ annotation, left, top, iconPx, forceExpanded, onTogglePin, onDoubleClick }: MarkMarkerProps) {
-  const [hovered, set_hovered] = useState(false)
-  const expanded = forceExpanded || hovered
   const Icon = annotation.kind === 'bookmark' ? Bookmark : StickyNote
 
   return (
     <div
-      className={`pdf-mark ${expanded ? 'pdf-mark-expanded' : ''}`}
+      className={`pdf-mark ${forceExpanded ? 'pdf-mark-expanded' : ''}`}
       style={{ left, top }}
-      onMouseEnter={() => set_hovered(true)}
-      onMouseLeave={() => set_hovered(false)}
       onClick={(e) => { e.stopPropagation(); onTogglePin() }}
       onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick(e.clientX, e.clientY) }}
     >
