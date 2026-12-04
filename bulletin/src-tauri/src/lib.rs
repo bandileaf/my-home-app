@@ -1109,6 +1109,8 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
     let mut last_err = String::new();
     let mut session_result = None;
     for attempt in 1..=MAX_ATTEMPTS {
+        let net = system::describe_network_environment(&settings.supabase_url).await;
+        state.log(&format!("network (attempt {}/{}): {}", attempt, MAX_ATTEMPTS, net));
         match user::upsert_user(&db, &state.hostname, ip.as_deref(), &device_id, Some(version)).await {
             Ok(session) => { session_result = Some(session); break; }
             Err(e) => {

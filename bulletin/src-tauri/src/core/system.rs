@@ -123,3 +123,36 @@ pub fn get_local_ip() -> Option<String> {
     socket.connect("8.8.8.8:80").ok()?;
     Some(socket.local_addr().ok()?.ip().to_string())
 }
+
+fn host_from_url(url: &str) -> String {
+    url.trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()
+        .unwrap_or(url)
+        .to_string()
+}
+
+// Snapshot of the network state at the moment this is called, meant for the
+// log right before a DB connection attempt — so a failure right after boot
+// (network not up yet) is distinguishable at a glance from a real outage.
+pub async fn describe_network_environment(supabase_url: &str) -> String {
+    let local_ip = get_local_ip().unwrap_or_else(|| "none".to_string());
+    let host = host_from_url(supabase_url);
+
+    let dns = match tokio::net::lookup_host(format!("{}:443", host)).await {
+        Ok(mut addrs) => addrs.next().map(|a| a.ip().to_string()).unwrap_or_else(|| "empty".to_string()),
+        Err(e) => format!("failed({})", e),
+    };
+
+    let tcp = match tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        tokio::net::TcpStream::connect(format!("{}:443", host)),
+    ).await {
+        Ok(Ok(_)) => "ok".to_string(),
+        Ok(Err(e)) => format!("failed({})", e),
+        Err(_) => "timeout".to_string(),
+    };
+
+    format!("local_ip={} dns({})={} tcp443={}", local_ip, host, dns, tcp)
+}
