@@ -358,7 +358,7 @@ function MarkMarker({ annotation, left, top, iconPx, forceExpanded, allowHover, 
       <div className="pdf-mark-icon" style={{ width: iconPx, height: iconPx, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }}>
         {annotation.kind === 'bookmark'
           ? <Icon size={iconPx} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
-          : <Icon size={iconPx} stroke="#ef4444" />}
+          : <Icon size={iconPx} fill="#eab308" stroke="#ffffff" strokeWidth={1.5} />}
       </div>
       {expanded && <span className="pdf-mark-text">{annotation.text || '(empty note)'}</span>}
     </div>
