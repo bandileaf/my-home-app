@@ -4,8 +4,11 @@ import { Bookmark, StickyNote } from 'lucide-react'
 import type { AnnotationInfo, PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
-// footprint pdfium would have drawn its (now hidden) default icon in.
+// footprint pdfium would have drawn its (now hidden) default icon in. Used
+// only to find that footprint's center; the icon we draw there is rendered
+// larger (MARK_ICON_DISPLAY_SCALE) for visibility, independent of this size.
 const MARK_ICON_SIZE_PT = 18
+const MARK_ICON_DISPLAY_SCALE = 2
 
 // Coordinates for actions like adding a sticky note that need to know "where
 // on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
@@ -226,7 +229,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // same square footprint, so it survives rotation/zoom like any other overlay.
   function render_marks(idx: number) {
     if (!pageSize) return null
-    const icon_px = (MARK_ICON_SIZE_PT * dpi) / 72
+    const icon_px = (MARK_ICON_SIZE_PT * dpi * MARK_ICON_DISPLAY_SCALE) / 72
     return annotations
       .filter((a) => a.pageIndex === idx)
       .map((a) => {
