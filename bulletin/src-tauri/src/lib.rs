@@ -555,11 +555,6 @@ async fn get_settings(state: State<'_, Arc<AppState>>) -> Result<Option<Settings
 }
 
 #[tauri::command]
-async fn save_settings_cmd(state: State<'_, Arc<AppState>>, value: serde_json::Value) -> Result<(), String> {
-    system::save_settings(&state.settings_path, &value).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 async fn has_settings(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
     Ok(std::path::Path::new(&state.settings_path).exists())
 }
@@ -586,11 +581,6 @@ async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> Resul
         init_db_and_session(state, app).await;
     });
     Ok(())
-}
-
-#[tauri::command]
-async fn is_admin(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
-    Ok(system::read_settings(&state.settings_path).map(|s| s.admin).unwrap_or(false))
 }
 
 fn sep(label: &str, ch: char) -> String {
@@ -660,11 +650,6 @@ fn set_active_page(state: State<'_, Arc<AppState>>, page: String) {
 #[tauri::command]
 fn chat_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
     chat::enter(state.inner().clone(), app);
-}
-
-#[tauri::command]
-fn cancel_update(state: State<'_, Arc<AppState>>) {
-    state.notify.cancel_update();
 }
 
 #[tauri::command]
@@ -1315,9 +1300,9 @@ pub fn run() {
             list_messages, send_message, delete_message, mark_read, chat_enter, chat_share_file, download_shared_file,
             list_schedules, create_schedule, delete_schedule,
             get_session, list_users, save_alias, save_avatar,
-            hide_window, show_window, quit_app, set_active_page, cancel_update,
+            hide_window, show_window, quit_app, set_active_page,
             get_toast_event, toast_closed, log_msg,
-            get_settings, save_settings_cmd, has_settings, is_admin, get_db_status, retry_db_init,
+            get_settings, has_settings, get_db_status, retry_db_init,
             scan_subnet, admin_fetch_log, admin_fetch_settings,
             admin_send_settings, admin_restart, admin_update, admin_disable, admin_enable,
         ])

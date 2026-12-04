@@ -179,25 +179,6 @@ body {
   background: var(--bg);
 }
 
-.notif-bar {
-  position: absolute;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(30, 27, 38, 0.40);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: rgba(255, 255, 255, 0.92);
-  border-radius: 18px;
-  padding: 18px 36px;
-  font-size: 20px;
-  white-space: nowrap;
-  max-width: 80%;
-  text-align: center;
-  pointer-events: none;
-  z-index: 10;
-}
-
 .page-row {
   display: flex;
   align-items: stretch;
@@ -242,49 +223,6 @@ body {
   margin-bottom: 28px;
 }
 .page-head h2 { font-size: 26px; font-weight: 700; color: var(--text); }
-
-.me-chip {
-  display: flex; align-items: center; gap: 12px;
-  font-size: 20px; color: var(--text-muted);
-  background: #f3f1f8;
-  padding: 7px 18px 7px 7px;
-  border-radius: 999px;
-}
-.me-chip .avatar {
-  width: 36px; height: 36px; border-radius: 999px;
-  background: var(--accent); color: white;
-  font-size: 17px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
-}
-
-.composer {
-  display: flex; gap: 14px;
-  margin-bottom: 28px;
-  background: var(--bg);
-  border: 1px solid var(--page-border);
-  border-radius: 20px;
-  padding: 16px;
-}
-.composer input {
-  flex: 1;
-  background: #fff;
-  border: 1px solid var(--page-border);
-  border-radius: 14px;
-  color: var(--text);
-  padding: 16px 22px;
-  font-size: 22px;
-  outline: none;
-}
-.composer button {
-  background: var(--accent);
-  color: white;
-  border: none;
-  border-radius: 14px;
-  padding: 0 28px;
-  font-size: 22px;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 .card {
   background: var(--card-bg);
@@ -335,21 +273,6 @@ body {
   padding: 7px 16px; font-size: 15px; font-weight: 700;
   color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;
 }
-
-.fab-compose {
-  position: absolute;
-  bottom: 28px; right: 28px;
-  width: 60px; height: 60px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: white;
-  border: none;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(124, 92, 219, 0.35);
-  transition: background 0.15s, transform 0.15s;
-}
-.fab-compose:hover { background: var(--accent-strong); transform: scale(1.07); }
 
 .compose-topbar {
   display: flex;
@@ -493,25 +416,10 @@ body {
   border-color: var(--accent);
 }
 
-.drag-hint {
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-faint);
-  margin-bottom: 20px;
-  user-select: none;
-}
-
 .compose-view {
   height: 100%;
   display: flex;
   flex-direction: column;
-}
-.compose-hint-top {
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-faint);
-  padding: 12px 0 24px;
-  user-select: none;
 }
 .compose-area {
   flex: 1;
@@ -933,7 +841,6 @@ body {
   cursor: pointer;
 }
 .admin-scan-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.admin-subnet { font-size: 13px; color: var(--text-muted); font-family: monospace; margin-right: 4px; }
 .admin-copy-btn { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 2px 4px; border-radius: 4px; display: inline-flex; align-items: center; margin-left: 6px; }
 .admin-copy-btn:hover { color: var(--accent); }
 
@@ -1052,12 +959,6 @@ body {
   flex-shrink: 0;
 }
 
-.admin-result {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-}
-
 .admin-state {
   display: inline-block;
   font-size: 11px;
@@ -1120,8 +1021,6 @@ body {
 .cal-nav-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; display: flex; align-items: center; }
 .cal-nav-btn:hover { background: var(--hover); color: var(--text); }
 .cal-month-label { font-size: 15px; font-weight: 700; color: var(--text); min-width: 108px; text-align: center; }
-.cal-add-btn { display: flex; align-items: center; gap: 3px; background: var(--accent); color: #fff; border: none; border-radius: 7px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.cal-add-btn:hover { opacity: 0.85; }
 
 .cal-dow-row { display: grid; grid-template-columns: repeat(7, 1fr); }
 .cal-dow { text-align: center; font-size: 11px; color: var(--text-muted); font-weight: 600; padding: 3px 0 4px; }
@@ -1320,7 +1219,6 @@ body {
 }
 .liar-ready-badge.ready { color: #d83a63; border-color: #F38BA8; }
 
-.liar-actions { display: flex; gap: 10px; }
 .liar-primary-btn {
   background: #F38BA8; color: #fff; border: none; border-radius: 12px;
   padding: 10px 22px; font-size: 15px; font-weight: 700; cursor: pointer;
@@ -1373,8 +1271,3 @@ body {
 
 .liar-vote-submit-btn { width: 100%; margin-top: 12px; }
 
-.liar-result-banner {
-  font-size: 20px; font-weight: 700; text-align: center; padding: 20px; border-radius: 16px;
-}
-.liar-result-banner.win  { background: rgba(64, 160, 43, 0.12); color: #2f9e17; }
-.liar-result-banner.lose { background: rgba(243, 139, 168, 0.15); color: #d83a63; }
