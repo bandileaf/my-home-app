@@ -76,8 +76,6 @@ impl WindowState {
         }
     }
 
-    /// 채팅 토스트를 표시해야 하는지
-    /// → 창이 숨김이거나, 보이더라도 채팅 화면이 아닌 경우
     pub fn should_notify_chat(&self) -> bool {
         match self.status() {
             WindowStatus::Tray => true,

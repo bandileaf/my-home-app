@@ -25,7 +25,7 @@ import type { DbStatus } from './types'
 import './dashboard.css'
 
 const DB_POLL_INTERVAL_MS = 500
-const DB_POLL_MAX_ATTEMPTS = 30 // 500ms * 30 = 15s
+const DB_POLL_MAX_ATTEMPTS = 30
 
 const PAGES = ['notices', 'messenger', 'calendar', 'menu', 'games'] as const
 type Page = typeof PAGES[number] | 'admin'
@@ -63,7 +63,7 @@ export function App() {
         const hn = typeof settings?.['hub.device-id'] === 'string' ? settings['hub.device-id'] : ''
         set_hostname(hn)
       }
-    } catch { /* ignore */ }
+    } catch { }
     set_ready(true)
   }, [])
 
@@ -79,8 +79,6 @@ export function App() {
     return () => { unsub.then(f => f()) }
   }, [])
 
-  // 화면을 그리기 전에 DB 연결이 실제로 준비됐는지 확정 확인 — 안 되면 계속 폴링하고,
-  // 진짜 문제(에러) 또는 시간 초과면 전체 화면을 막고 상태를 표시한다.
   useEffect(() => {
     if (!has_settings || is_disabled) return
     let cancelled = false
@@ -92,7 +90,7 @@ export function App() {
         const status = await invoke<DbStatus>('get_db_status')
         if (status.ready) { set_db_ready(true); return }
         if (status.error) { set_db_error(status.error); return }
-      } catch { /* 커맨드 자체가 아직 안 뜬 경우 등 — 계속 재시도 */ }
+      } catch { }
       attempts++
       if (attempts >= DB_POLL_MAX_ATTEMPTS) {
         set_db_error('DB 연결이 원활하지 않습니다 (시간 초과)')
@@ -136,7 +134,6 @@ export function App() {
     </div>
   )
 
-  // DB 연결이 확정되기 전까지는(에러도 아직 아님) 화면을 그리지 않는다 — "?" 같은 반쪽 데이터 노출 방지
   if (!db_ready) return null
 
   return (

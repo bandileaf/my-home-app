@@ -13,7 +13,6 @@ use core::{db::DbClient, system::{self, Settings}, update, window::{WindowState,
 use modules::{notice, chat, calendar, user, admin, menu, games};
 use modules::games::liar;
 
-// 테스트용: UpdateHandle 임시 보관
 pub struct TestHandle(pub std::sync::Mutex<Option<notify::UpdateHandle>>);
 
 pub struct AppState {
@@ -44,8 +43,6 @@ impl AppState {
         s.as_ref().map(|s| s.user_id.clone()).ok_or_else(|| "not logged in".to_string())
     }
 }
-
-// ─── commands: notices ────────────────────────────────────────────────────────
 
 #[tauri::command]
 async fn list_notices(state: State<'_, Arc<AppState>>) -> Result<Vec<notice::Notice>, String> {
@@ -92,8 +89,6 @@ async fn delete_notice(state: State<'_, Arc<AppState>>, notice_id: String) -> Re
     let db = guard.as_ref().ok_or("no db")?;
     notice::delete_notice(db, &notice_id, &user_id).await
 }
-
-// ─── commands: menu polls ───────────────────────────────────────────────────────
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -177,8 +172,6 @@ async fn delete_menu_poll(state: State<'_, Arc<AppState>>, poll_id: String) -> R
 fn menu_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
     menu::enter(state.inner().clone(), app);
 }
-
-// ─── commands: games (liar) ──────────────────────────────────────────────────
 
 fn spawn_liar_push(state: &State<'_, Arc<AppState>>, room_id: String, user_id: String) {
     let state2 = state.inner().clone();
@@ -297,8 +290,6 @@ async fn liar_reset(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     Ok(())
 }
 
-// ─── commands: chat ───────────────────────────────────────────────────────────
-
 #[tauri::command]
 async fn list_messages(state: State<'_, Arc<AppState>>) -> Result<Vec<chat::ChatMessage>, String> {
     let guard = state.db.lock().await;
@@ -310,7 +301,6 @@ async fn push_after_send(state: &Arc<AppState>, text: &str) {
     let sender = state.session.lock().await.as_ref()
         .and_then(|s| s.alias.clone())
         .unwrap_or_else(|| state.hostname.clone());
-    // DB 락은 클라이언트 복제까지만 — push 네트워크 호출 동안 다른 명령(예: list_messages)이 막히지 않도록 즉시 해제
     let db = state.db.lock().await.clone();
     if let Some(db) = db {
         chat::push_to_all(&db, &sender, text).await;
@@ -374,8 +364,6 @@ async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Resul
     Ok(())
 }
 
-// path 하나당 shared_files에 등록하고 FileMeta(id/name/size)로 반환 — 실제 바이트는 DB에
-// 저장하지 않고, 전송자 기기에서 download_shared_file로 직접 받아간다.
 async fn register_shared_files(state: &AppState, paths: &[String]) -> Result<Vec<chat::FileMeta>, String> {
     let mut metas = Vec::new();
     for path in paths {
@@ -389,7 +377,6 @@ async fn register_shared_files(state: &AppState, paths: &[String]) -> Result<Vec
     Ok(metas)
 }
 
-// 알림장 파일공유 공지는 제목 + 파일 목록(FileShareBody)을 text 컬럼에 마커로 저장.
 #[tauri::command]
 async fn notice_share_file(state: State<'_, Arc<AppState>>, title: String, paths: Vec<String>) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
@@ -400,7 +387,6 @@ async fn notice_share_file(state: State<'_, Arc<AppState>>, title: String, paths
     notice::create_notice(db, &user_id, &text, "file_share").await
 }
 
-// 이미 게시된 파일공유 공지에 파일을 이어서 추가 — 작성자 본인만 가능.
 #[tauri::command]
 async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String, paths: Vec<String>) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
@@ -421,7 +407,6 @@ async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String, pa
     notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())
 }
 
-// 파일공유 공지의 파일을 내려받은 뒤 "누가 받았는지"를 text 마커에 함께 기록.
 #[tauri::command]
 async fn notice_mark_downloaded(state: State<'_, Arc<AppState>>, notice_id: String, file_id: String) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
@@ -434,8 +419,6 @@ async fn notice_mark_downloaded(state: State<'_, Arc<AppState>>, notice_id: Stri
     notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())
 }
 
-// chat_share_file / notice_share_file 모두가 쓰는 공통 다운로드 — 전송자 user_id로 IP를 찾아
-// 그 기기의 컨트롤 서버(:61799)에서 직접 스트리밍 받는다 (DB 경유 없음).
 #[tauri::command]
 async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandle, sender_user_id: String, file_id: String, dest_path: String) -> Result<String, String> {
     use futures_util::StreamExt;
@@ -449,8 +432,6 @@ async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandle, s
         row["ip"].as_str().ok_or("보낸 사람의 IP를 알 수 없음")?.to_string()
     };
 
-    // 연결 자체가 안 되면(상대방 꺼짐/다른 네트워크) 5초 안에 실패. 연결된 후에는
-    // 큰 파일도 끝까지 받을 수 있게 전체 요청 타임아웃을 두지 않음.
     let client = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(5))
         .build()
@@ -499,8 +480,6 @@ async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandle, s
     Ok(dest_path)
 }
 
-// ─── commands: calendar ───────────────────────────────────────────────────────
-
 #[tauri::command]
 async fn list_schedules(state: State<'_, Arc<AppState>>) -> Result<Vec<calendar::Schedule>, String> {
     let guard = state.db.lock().await;
@@ -536,8 +515,6 @@ async fn delete_schedule(state: State<'_, Arc<AppState>>, id: String) -> Result<
     calendar::delete_schedule(db, &id, &user_id).await
 }
 
-// ─── commands: users ──────────────────────────────────────────────────────────
-
 #[tauri::command]
 async fn get_session(state: State<'_, Arc<AppState>>) -> Result<Option<user::UserSession>, String> {
     Ok(state.session.lock().await.clone())
@@ -572,8 +549,6 @@ async fn save_avatar(state: State<'_, Arc<AppState>>, avatar: Option<String>) ->
     Ok(())
 }
 
-// ─── commands: settings & system ─────────────────────────────────────────────
-
 #[tauri::command]
 async fn get_settings(state: State<'_, Arc<AppState>>) -> Result<Option<Settings>, String> {
     Ok(system::read_settings(&state.settings_path))
@@ -603,7 +578,6 @@ async fn get_db_status(state: State<'_, Arc<AppState>>) -> Result<DbStatus, Stri
     })
 }
 
-// Lets a user stuck on DbErrorPage retry without restarting the whole app.
 #[tauri::command]
 async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> Result<(), String> {
     *state.db_error.lock().await = None;
@@ -618,8 +592,6 @@ async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> Resul
 async fn is_admin(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
     Ok(system::read_settings(&state.settings_path).map(|s| s.admin).unwrap_or(false))
 }
-
-// ─── commands: window ────────────────────────────────────────────────────────
 
 fn sep(label: &str, ch: char) -> String {
     let total = 52usize;
@@ -646,7 +618,6 @@ fn hide_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
     state.window.set_visible(false);
 }
 
-// 트레이 "종료" 메뉴와 admin 모드 타이틀바의 X 버튼이 공유하는 종료 절차
 async fn do_quit(app: AppHandle, state: Arc<AppState>) {
     if let Some(w) = app.get_webview_window("main") {
         if let Ok(size) = w.inner_size() {
@@ -713,8 +684,6 @@ fn log_msg(msg: String, state: State<'_, Arc<AppState>>) {
     state.log(&format!("[front] {}", msg));
 }
 
-// ─── commands: admin ──────────────────────────────────────────────────────────
-
 #[tauri::command]
 async fn scan_subnet() -> Result<Vec<admin::DeviceStatus>, String> {
     admin::scan_subnet(None::<fn(String)>).await
@@ -754,8 +723,6 @@ async fn admin_disable(ip: String) -> Result<serde_json::Value, String> {
 async fn admin_enable(ip: String) -> Result<serde_json::Value, String> {
     admin::send_enable(&ip).await
 }
-
-// ─── control server (HTTP :61799) ────────────────────────────────────────────
 
 async fn run_control(state: Arc<AppState>, app: AppHandle) {
     use tokio::net::TcpListener;
@@ -817,7 +784,6 @@ fn http_text(body: &str) -> Vec<u8> {
     ).into_bytes()
 }
 
-// chat/알림장 첨부파일은 디스크→네트워크로 직접 스트리밍 — 대용량 파일도 메모리에 전체를 올리지 않음
 async fn serve_shared_file(stream: &mut tokio::net::TcpStream, state: &Arc<AppState>, file_id: &str) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -928,9 +894,6 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
             if state.window.should_notify_chat() {
                 state.notify.chat(sender, text);
             }
-            // 토스트 표시 여부와 무관하게 로컬 채팅 상태는 항상 최신화 — 안 그러면
-            // 이미 메신저 탭에 있던 채로(창만 숨김) 알림이 왔을 때, 클릭해도 페이지
-            // 전환이 "변화 없음"으로 처리돼 새 메시지가 안 보이는 문제가 있었음
             app.emit("refresh", ()).ok();
             http_json(200, "{\"ok\":true}")
         }
@@ -947,7 +910,6 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
             http_json(200, "{\"ok\":true}")
         }
         ("POST", "/game") => {
-            // 토스트 없이 조용히 새로고침만 — 게임 상태 변경은 참가/투표 등 빈번하게 발생
             app.emit("refresh", ()).ok();
             http_json(200, "{\"ok\":true}")
         }
@@ -971,11 +933,9 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
             state.log("control: enabled");
             http_json(200, "{\"ok\":true}")
         }
-        // CORS preflight
         ("OPTIONS", _) => {
             "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nContent-Length: 0\r\n\r\n".to_string().into_bytes()
         }
-        // 테스트용: 알림 직접 발생
         ("POST", "/test") => {
             let b = match body { Some(b) if !b.is_empty() => b, _ => return http_json(400, r#"{"error":"no body"}"#) };
             let v = match serde_json::from_str::<serde_json::Value>(b) {
@@ -1033,8 +993,6 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
     }
 }
 
-// ─── init ─────────────────────────────────────────────────────────────────────
-
 async fn persist_window_bounds(state: &Arc<AppState>, width: u32, height: u32) {
     let guard = state.db.lock().await;
     let session_guard = state.session.lock().await;
@@ -1044,8 +1002,6 @@ async fn persist_window_bounds(state: &Arc<AppState>, width: u32, height: u32) {
     }
 }
 
-// admin 기기에서만, 일정 주기로 외부 Supabase 프로젝트(hub.supabase.web.*)를 핑해서
-// 무활동으로 인한 프로젝트 정지(pause)를 막는다. admin이 아니거나 설정이 비어 있으면 조용히 쉰다.
 const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(4 * 60 * 60);
 
 async fn run_keepalive(state: Arc<AppState>) {
@@ -1070,7 +1026,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         _ => { state.log("init: no supabase settings"); return; }
     };
 
-    // autostart (Windows 레지스트리)
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -1101,9 +1056,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         system::get_device_id().unwrap_or_else(|| "unknown".to_string())
     };
 
-    // Boot-time connectivity can be flaky right after Windows autostart (network
-    // not fully up yet), so a single failed attempt shouldn't strand the app in
-    // "no db" for the rest of the session. Retry a few times before giving up.
     const MAX_ATTEMPTS: u32 = 4;
     const RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(4);
     let mut last_err = String::new();
@@ -1126,7 +1078,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
     match session_result {
         Some(session) => {
             state.log(&format!("user upsert 완료. userId={} alias={}", session.user_id, session.alias.as_deref().unwrap_or("null")));
-            // 창 크기 복원
             if let (Some(w), Some(win)) = (session.width, app.get_webview_window("main")) {
                 if let Some(h) = session.height {
                     let _ = win.set_size(tauri::Size::Physical(tauri::PhysicalSize { width: w, height: h }));
@@ -1136,9 +1087,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
             *state.session.lock().await = Some(session);
         }
         None => {
-            // DB 연결 자체가 안 된 상태 — 어설프게 이어가지 않고 여기서 확실히 멈춘다.
-            // 프론트는 get_db_status로 이 상태를 확인해 전체 화면을 막는다.
-            // retry_db_init 커맨드로 사용자가 재시도할 수 있다.
             state.log(&format!("user upsert giving up after {} attempts: {}", MAX_ATTEMPTS, last_err));
             *state.db_error.lock().await = Some(last_err);
             app.emit("refresh", ()).ok();
@@ -1148,11 +1096,8 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
 
     *state.db.lock().await = Some(db);
     state.log("init: db ready");
-    // DB 준비 전에 list_users/get_session 등이 이미 "no db"로 실패했을 수 있음 —
-    // 여기서 한 번 더 refresh를 쏴서 프론트가 재시도하도록 보장 (특정 탭 진입에 의존하지 않게)
     app.emit("refresh", ()).ok();
 
-    // 앱 재시작 시 마감 안 된 메뉴 투표 재예약 (스케줄러는 메모리 기반이라 사라짐)
     {
         let guard = state.db.lock().await;
         if let Some(db) = guard.as_ref() {
@@ -1169,7 +1114,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         }
     }
 
-    // 업데이트 체크 (app did-finish-load 대신 DB ready 후 실행)
     let sp = state.settings_path.clone();
     let exe = std::env::current_exe().unwrap_or_default();
     let base_dir = exe.parent().unwrap_or(std::path::Path::new(".")).to_string_lossy().to_string();
@@ -1184,8 +1128,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         app.exit(0);
     }
 }
-
-// ─── entry point ──────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -1271,7 +1213,6 @@ pub fn run() {
 
             app.manage(sched.clone());
 
-            // notify 스케줄러 (별도 task) — 큐가 비면 대기, 들어오면 자율 동작
             tauri::async_runtime::spawn(notify::run_scheduler(
                 notify_rx, handle.clone(), state.log_path.clone(), webview_data_dir.clone(),
             ));
@@ -1286,7 +1227,6 @@ pub fn run() {
             let state_ctrl = state.clone();
             let handle_ctrl = handle.clone();
 
-            // tray icon
             let open_item = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
@@ -1328,7 +1268,6 @@ pub fn run() {
                 .data_directory(webview_data_dir)
                 .build()?;
 
-            // window: X 버튼 → hide (종료 아님)
             if let Some(w) = app.get_webview_window("main") {
                 let w2 = w.clone();
                 let state_win = state.clone();
@@ -1346,25 +1285,20 @@ pub fn run() {
                         state_win.window.set_visible(false);
                     }
                 });
-                // settings 없으면 창 표시 (관리자 대기 모드)
                 if !has_settings {
                     let _ = w.show();
                     state.window.set_visible(true);
                 }
             }
 
-            // init DB + user in background
             tauri::async_runtime::spawn(async move {
                 init_db_and_session(state_init, handle.clone()).await;
             });
 
-            // control server
             tauri::async_runtime::spawn(async move {
                 run_control(state_ctrl, handle_ctrl).await;
             });
 
-            // keepalive: admin 기기에서만, 4시간마다 외부 Supabase 프로젝트(hub.supabase.web.*)에
-            // 핑을 보내 무활동으로 인한 프로젝트 정지(pause)를 막는다.
             let state_keepalive = state.clone();
             tauri::async_runtime::spawn(async move {
                 run_keepalive(state_keepalive).await;
@@ -1373,26 +1307,17 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            // notices
             list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice,
             notice_share_file, notice_add_files, notice_mark_downloaded,
-            // menu polls
             list_menu_polls, create_menu_poll, add_menu_option, cast_menu_vote, delete_menu_poll, menu_enter,
-            // games: liar
             liar_get_room, liar_join, liar_leave, liar_toggle_ready, liar_open_voting, liar_cast_vote,
             liar_list_messages, liar_send_message, liar_reset,
-            // chat
             list_messages, send_message, delete_message, mark_read, chat_enter, chat_share_file, download_shared_file,
-            // calendar
             list_schedules, create_schedule, delete_schedule,
-            // users
             get_session, list_users, save_alias, save_avatar,
-            // window
             hide_window, show_window, quit_app, set_active_page, cancel_update,
             get_toast_event, toast_closed, log_msg,
-            // system
             get_settings, save_settings_cmd, has_settings, is_admin, get_db_status, retry_db_init,
-            // admin
             scan_subnet, admin_fetch_log, admin_fetch_settings,
             admin_send_settings, admin_restart, admin_update, admin_disable, admin_enable,
         ])

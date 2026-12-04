@@ -14,7 +14,6 @@ interface LiarGamePageProps {
 
 function name_of(get_profile: (id: string) => UserProfile | null, id: string): string {
   const p = get_profile(id)
-  // users 목록에서 프로필을 못 찾은 경우 원인 파악이 가능하도록 순수 '?' 대신 id 일부를 남긴다
   return p?.alias || p?.hostname || `?(${id.slice(0, 6)})`
 }
 
@@ -36,7 +35,6 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
 
   const my_id = session?.userId
 
-  // 투표 단계에 들어올 때 이미 낸 표가 있으면 그걸 선택 상태로 복원, 아니면 초기화
   useEffect(() => {
     if (room?.phase === 'voting') {
       set_selected_vote(room.votes.find(v => v.userId === my_id)?.targetUserId ?? null)

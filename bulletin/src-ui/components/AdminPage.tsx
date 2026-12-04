@@ -33,9 +33,9 @@ export function AdminPage() {
     while (Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 600))
       try {
-        await invoke('admin_fetch_log', { ip }) // just ping
+        await invoke('admin_fetch_log', { ip })
         return true
-      } catch { /* still offline */ }
+      } catch { }
     }
     return false
   }

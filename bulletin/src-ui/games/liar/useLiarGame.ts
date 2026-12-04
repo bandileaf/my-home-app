@@ -13,7 +13,7 @@ export function useLiarGame() {
       const r = await invoke<LiarRoomView | null>('liar_get_room')
       setRoom(r)
       setMessages(r ? await invoke<LiarMessage[]>('liar_list_messages', { roomId: r.id }) : [])
-    } catch { /* db not ready */ }
+    } catch { }
   }, [])
 
   useEffect(() => {

@@ -24,11 +24,9 @@ async fn probe_and_fetch(ip: String) -> Option<DeviceStatus> {
     use tokio::net::TcpStream;
     use tokio::time::{timeout, Duration};
 
-    // TCP probe first (800ms)
     let conn = timeout(Duration::from_millis(800), TcpStream::connect(format!("{}:61799", ip))).await;
     if conn.is_err() || conn.unwrap().is_err() { return None; }
 
-    // Fetch /status
     let json = http_get_json(&format!("http://{}:61799/status", ip), 2000).await.ok()?;
     Some(DeviceStatus {
         ip,

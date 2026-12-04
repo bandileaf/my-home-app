@@ -11,17 +11,15 @@ interface SharedFileMessageProps {
   on_downloaded?: () => void
 }
 
-// chat_share_file / notice_share_file 로 등록된 파일을 받는 공통 UI — 클릭하면
-// download_shared_file로 전송자 기기에서 직접 받아온다 (DB 경유 없음).
 export function SharedFileMessage({ senderUserId, meta, on_downloaded }: SharedFileMessageProps){
   const [status, set_status] = useState<'idle' | 'saving' | 'done' | 'error'>('idle')
-  const [progress, set_progress] = useState(-1) // -1 = 전체 크기 모름(진행바 숨김)
+  const [progress, set_progress] = useState(-1)
   const [error_msg, set_error_msg] = useState('')
 
   async function start_save(){
     if (status === 'saving') return
     const dest_path = await save({ defaultPath: meta.name }).catch(() => null)
-    if (!dest_path) return // 사용자가 취소
+    if (!dest_path) return
 
     set_status('saving')
     set_progress(-1)

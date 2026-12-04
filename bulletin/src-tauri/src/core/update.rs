@@ -81,7 +81,6 @@ pub async fn run_update_check(
         None => { log(&format!("update: {} not found in release assets", zip_name)); return false; }
     };
 
-    // 업데이트 알림 시작 — handle 로 진행상황 push
     let handle = notify.update_start(latest_tag.clone());
 
     if notify.is_update_cancelled() { log("update: cancelled before download"); return false; }
@@ -95,7 +94,6 @@ pub async fn run_update_check(
     log(&format!("update: downloading {}", zip_name));
     handle.status("다운로드 준비 중...");
 
-    // 스트리밍 다운로드 + 진행률 + 취소 체크
     let dl_resp = match reqwest::get(&asset.browser_download_url).await {
         Ok(r) => r,
         Err(e) => { log(&format!("update: download request failed — {}", e)); return false; }
@@ -130,7 +128,6 @@ pub async fn run_update_check(
 
     if notify.is_update_cancelled() { log("update: cancelled after download"); return false; }
 
-    // 압축 해제
     log("update: extracting...");
     handle.status("압축 해제 중...");
     handle.progress(85);
@@ -163,7 +160,6 @@ pub async fn run_update_check(
     }
     log(&format!("update: bat written to {}", bat_path.display()));
 
-    // hub.tag 저장
     if let Ok(c) = fs::read_to_string(settings_path) {
         if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&c) {
             v["hub.tag"] = serde_json::json!(latest_tag);
@@ -175,7 +171,6 @@ pub async fn run_update_check(
     handle.progress(95);
     handle.status("재시작 준비 중...");
 
-    // bat 실행 (Job Object 탈출)
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;

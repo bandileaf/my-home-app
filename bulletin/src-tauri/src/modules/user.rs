@@ -97,7 +97,6 @@ pub async fn save_window_bounds(db: &DbClient, user_id: &str, width: u32, height
     db.update("users", &format!("id=eq.{}", user_id), json!({ "app_info": app_info })).await
 }
 
-
 fn str_v(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_string()
 }

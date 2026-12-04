@@ -25,7 +25,6 @@ pub struct FileMeta {
     pub size: u64,
 }
 
-// DB 스키마 변경 없이 메시지 텍스트에 파일 메타정보를 마커로 인코딩
 pub const FILE_PREFIX: &str = "[[FILE]]";
 
 pub fn encode_file_message(meta: &FileMeta) -> String {
@@ -72,8 +71,6 @@ pub async fn send_message(db: &DbClient, user_id: &str, text: &str) -> Result<()
     })).await
 }
 
-// 로그인 중인 모든 기기(나 자신 포함)에 즉시 push — 폴링 없이 push가 유일한 전달 경로
-// 오프라인인데 is_online=true로 남아있는 stale 기기가 있어도 다른 기기 전달이 늦어지지 않도록 병렬로 발사
 pub async fn push_to_all(db: &DbClient, sender: &str, text: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
@@ -110,13 +107,9 @@ pub async fn mark_read(db: &DbClient, user_id: &str) -> Result<(), String> {
     Ok(())
 }
 
-
 fn str_v(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_string()
 }
-
-// ── 대화방 진입 ─────────────────────────────────────────────────────────────
-// 이후 갱신은 /chat push로 처리 (poll-sec 폴링 제거됨). 진입 시 1회만 정리+갱신.
 
 pub fn enter(state: Arc<AppState>, app: AppHandle) {
     tauri::async_runtime::spawn(async move {

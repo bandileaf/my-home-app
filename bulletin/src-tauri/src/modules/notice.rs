@@ -4,9 +4,6 @@ use uuid::Uuid;
 use crate::core::db::DbClient;
 use crate::modules::chat::FileMeta;
 
-// 파일공유 공지는 제목 + 파일 목록을 text 컬럼에 마커로 인코딩해 저장 — 실제 파일은
-// DB에 없고 전송자 기기에서 직접 받아오므로(core/lib.rs의 download_shared_file), 여기엔
-// FileMeta(id/name/size)만 쌓인다. 게시 후에도 같은 공지에 파일을 계속 추가할 수 있다.
 pub const FILES_PREFIX: &str = "[[FILES]]";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,8 +38,6 @@ pub fn decode_file_share(text: &str) -> Option<FileShareBody> {
     text.strip_prefix(FILES_PREFIX).and_then(|s| serde_json::from_str(s).ok())
 }
 
-// 누가 어떤 파일을 받았는지 같은 공지의 text 마커에 함께 기록 — 같은 사람이 같은
-// 파일을 다시 받으면 시각만 갱신(중복 추가 안 함).
 pub fn mark_downloaded(text: &str, file_id: &str, user_id: &str, downloaded_at: i64) -> Option<String> {
     let mut body = decode_file_share(text)?;
     body.downloads.retain(|d| !(d.file_id == file_id && d.user_id == user_id));

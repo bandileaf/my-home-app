@@ -7,12 +7,11 @@ export function useChat() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try { setMessages(await invoke<ChatMessage[]>('list_messages')) } catch { /* db not ready */ }
+    try { setMessages(await invoke<ChatMessage[]>('list_messages')) } catch { }
   }, [])
 
   useEffect(() => {
     refresh()
-    // 'refresh' 이벤트 구독은 ChatPage가 소유 (조회 → 읽음처리 순서를 강제하기 위해)
   }, [refresh])
 
   const report_error = (e: unknown) => {

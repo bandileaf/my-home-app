@@ -9,15 +9,11 @@ fn fmt_ms(ms: u64) -> String {
     if ms % 1000 == 0 { format!("{}s", ms / 1000) } else { format!("{:.1}s", s) }
 }
 
-// ── 내부 ticket ───────────────────────────────────────────────────────────────
-
 struct Ticket {
     label:    String,
     delay_ms: u64,
     run:      Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> + Send + 'static>,
 }
-
-// ── 공개 핸들 ─────────────────────────────────────────────────────────────────
 
 #[derive(Clone)]
 pub struct Scheduler {
@@ -26,7 +22,6 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
-    /// `label` 식별자로 `delay_ms` 후에 `f` 를 실행하는 ticket 발행.
     pub fn after<F, Fut>(&self, label: &str, delay_ms: u64, f: F)
     where
         F:   FnOnce() -> Fut + Send + 'static,
@@ -40,8 +35,6 @@ impl Scheduler {
         });
     }
 }
-
-// ── 팩토리 ────────────────────────────────────────────────────────────────────
 
 pub fn create(log_path: String) -> Scheduler {
     let (tx, mut rx) = mpsc::channel::<Ticket>(256);

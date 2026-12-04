@@ -5,8 +5,6 @@ use tokio::sync::mpsc;
 use tauri::{AppHandle, Emitter, Manager};
 use serde::Serialize;
 
-// ── 프론트엔드 이벤트 ────────────────────────────────────────────────────────
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind")]
 pub enum ToastEvent {
@@ -26,11 +24,7 @@ pub enum ToastEvent {
     UpdateCancelled,
 }
 
-// ── 창 마운트 시 단일 이벤트 조회용 managed state ─────────────────────────────
-
 pub struct PendingEvents(pub Mutex<HashMap<String, ToastEvent>>);
-
-// ── 스케줄러 내부 명령 ────────────────────────────────────────────────────────
 
 pub enum NotifyCmd {
     Chat          { sender: String, text: String },
@@ -43,8 +37,6 @@ pub enum NotifyCmd {
     CancelUpdate,
     WindowClosed  { label: String },
 }
-
-// ── UpdateHandle ─────────────────────────────────────────────────────────────
 
 #[derive(Clone)]
 pub struct UpdateHandle {
@@ -62,8 +54,6 @@ impl UpdateHandle {
         let _ = self.tx.try_send(NotifyCmd::UpdateDone);
     }
 }
-
-// ── 외부 큐 핸들 ─────────────────────────────────────────────────────────────
 
 #[derive(Clone)]
 pub struct NotifyQueue {
@@ -104,15 +94,11 @@ impl NotifyQueue {
     }
 }
 
-// ── 팩토리 ───────────────────────────────────────────────────────────────────
-
 pub fn create() -> (NotifyQueue, mpsc::Receiver<NotifyCmd>) {
     let (tx, rx) = mpsc::channel(64);
     let queue = NotifyQueue { tx, update_cancelled: Arc::new(AtomicBool::new(false)) };
     (queue, rx)
 }
-
-// ── 활성 창 추적 구조체 ───────────────────────────────────────────────────────
 
 struct WinInfo {
     label:    String,
@@ -121,8 +107,6 @@ struct WinInfo {
     phys_h:   i32,
     phys_gap: i32,
 }
-
-// ── 창 생성 ──────────────────────────────────────────────────────────────────
 
 fn create_window(app: &AppHandle, log_path: &str, label: &str, event: ToastEvent, slot: usize, data_dir: &Path) -> Option<WinInfo> {
     let h: f64 = match &event { ToastEvent::Update { .. } => 110.0, _ => 84.0 };
@@ -171,8 +155,6 @@ fn create_window(app: &AppHandle, log_path: &str, label: &str, event: ToastEvent
         }
     }
 }
-
-// ── 자율 스케줄러 ─────────────────────────────────────────────────────────────
 
 pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, log_path: String, data_dir: PathBuf) {
     let mut next_id:      u64            = 1;
@@ -262,14 +244,11 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
                     }
                 }
                 update_label = None;
-                // Toast.tsx가 2초 후 toast_closed → win.destroy() 호출
             }
 
             NotifyCmd::CancelUpdate => {
                 if let Some(ref lbl) = update_label {
                     if let Some(win) = app.get_webview_window(lbl) {
-                        // 직접 destroy 하지 않고 이벤트로 알림
-                        // → Toast.tsx가 toast_closed → win.destroy() 처리 (reposition 포함)
                         win.emit("toast", &ToastEvent::UpdateCancelled).ok();
                     }
                 }
@@ -278,7 +257,6 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
 
             NotifyCmd::WindowClosed { label } => {
                 super::system::log(&log_path, &format!("notify: WindowClosed label={} active_before={}", label, active.len()));
-                // 백엔드에서 실제 소멸 처리 (프론트는 win.hide()만 호출)
                 if let Some(w) = app.get_webview_window(&label) {
                     let _ = w.destroy();
                 }
@@ -290,14 +268,12 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
                 let delta = active[closed_idx].phys_h + active[closed_idx].phys_gap;
                 active.remove(closed_idx);
 
-                if active.len() <= closed_idx { continue; } // 위에 창 없음
+                if active.len() <= closed_idx { continue; }
 
-                // 닫힌 창 위쪽에 있던 창들의 시작 위치 캡처
                 let to_move: Vec<(String, i32, i32)> = active[closed_idx..].iter()
                     .map(|w| (w.label.clone(), w.x, w.y))
                     .collect();
 
-                // 300ms 애니메이션으로 아래로 이동
                 let steps = 15u32;
                 for step in 1..=steps {
                     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
@@ -310,7 +286,6 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
                     }
                 }
 
-                // 추적 위치 갱신
                 for (i, (_, _, start_y)) in to_move.iter().enumerate() {
                     active[closed_idx + i].y = start_y + delta;
                 }

@@ -8,7 +8,7 @@ export function useNotices() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try { setNotices(await invoke<Notice[]>('list_notices')) } catch { /* db not ready */ }
+    try { setNotices(await invoke<Notice[]>('list_notices')) } catch { }
   }, [])
 
   useEffect(() => {

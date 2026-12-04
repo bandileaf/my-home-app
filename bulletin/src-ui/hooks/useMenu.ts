@@ -7,7 +7,7 @@ export function useMenu() {
   const [polls, setPolls] = useState<MenuPoll[]>([])
 
   const refresh = useCallback(async () => {
-    try { setPolls(await invoke<MenuPoll[]>('list_menu_polls')) } catch { /* db not ready */ }
+    try { setPolls(await invoke<MenuPoll[]>('list_menu_polls')) } catch { }
   }, [])
 
   useEffect(() => {

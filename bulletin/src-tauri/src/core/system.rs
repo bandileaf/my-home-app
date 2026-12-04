@@ -65,7 +65,6 @@ pub fn get_mac_addresses() -> Vec<String> {
         .map(|mac| mac.to_string())
         .filter(|s| s != "00:00:00:00:00:00")
         .filter(|s| {
-            // filter virtual MAC addresses
             let lower = s.to_lowercase();
             let first_byte = u8::from_str_radix(&lower[..2], 16).unwrap_or(0);
             if (first_byte & 0x02) != 0 { return false; }
@@ -76,13 +75,12 @@ pub fn get_mac_addresses() -> Vec<String> {
 }
 
 pub fn get_device_id() -> Option<String> {
-    // Try BIOS UUID (Windows)
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         if let Ok(out) = std::process::Command::new("wmic")
             .args(["csproduct", "get", "UUID", "/value"])
-            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .creation_flags(0x08000000)
             .output()
         {
             let text = String::from_utf8_lossy(&out.stdout);
@@ -96,8 +94,6 @@ pub fn get_device_id() -> Option<String> {
             }
         }
     }
-    // wmic이 실패하면 레지스트리 MachineGuid로 폴백 — Windows 설치 시 한 번 생성되어
-    // 재부팅/네트워크 어댑터 변경과 무관하게 유지되는 안정적인 값 (MAC 주소보다 신뢰 가능)
     #[cfg(target_os = "windows")]
     {
         if let Some(guid) = get_machine_guid() {
@@ -133,9 +129,6 @@ fn host_from_url(url: &str) -> String {
         .to_string()
 }
 
-// Snapshot of the network state at the moment this is called, meant for the
-// log right before a DB connection attempt — so a failure right after boot
-// (network not up yet) is distinguishable at a glance from a real outage.
 pub async fn describe_network_environment(supabase_url: &str) -> String {
     let local_ip = get_local_ip().unwrap_or_else(|| "none".to_string());
     let host = host_from_url(supabase_url);

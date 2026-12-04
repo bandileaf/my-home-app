@@ -131,13 +131,11 @@ pub async fn delete_poll(db: &DbClient, poll_id: &str, user_id: &str) -> Result<
     db.delete("menu_polls", &format!("id=eq.{}&created_by=eq.{}", poll_id, user_id)).await
 }
 
-// 하루 지난 투표는 메뉴 화면 진입 시 정리
 pub async fn purge_old(db: &DbClient) -> Result<(), String> {
     let cutoff = now_ms() - 24 * 60 * 60 * 1000;
     db.delete("menu_polls", &format!("created_at=lt.{}", cutoff)).await
 }
 
-// ── 메뉴 화면 진입 ───────────────────────────────────────────────────────────
 pub fn enter(state: Arc<AppState>, app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let guard = state.db.lock().await;
@@ -151,7 +149,6 @@ pub fn enter(state: Arc<AppState>, app: AppHandle) {
     });
 }
 
-// 로그인 중인 다른 기기들에 즉시 push (병렬 발사 — stale 기기 하나가 나머지를 지연시키지 않도록)
 pub async fn push_to_others(db: &DbClient, my_id: &str, poll_id: &str, title: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();

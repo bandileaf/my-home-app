@@ -7,7 +7,7 @@ export function useSchedules() {
   const [schedules, setSchedules] = useState<Schedule[]>([])
 
   const refresh = useCallback(async () => {
-    try { setSchedules(await invoke<Schedule[]>('list_schedules')) } catch { /* db not ready */ }
+    try { setSchedules(await invoke<Schedule[]>('list_schedules')) } catch { }
   }, [])
 
   useEffect(() => {

@@ -125,7 +125,6 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
     const ws: (string | null)[][] = []
     for (let i = 0; i < cells.length; i += 7) ws.push(cells.slice(i, i + 7))
     return ws
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year, month])
 
   const week_events = useMemo(() => {
