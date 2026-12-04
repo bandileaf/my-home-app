@@ -669,35 +669,26 @@ button { cursor: pointer; }
 
 .pdf-mark {
   position: absolute;
-  display: flex;
-  align-items: center;
   cursor: pointer;
+  z-index: 1;
 }
-.pdf-mark-icon { flex-shrink: 0; display: flex; }
-.pdf-mark-card {
-  display: flex;
-  align-items: center;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  white-space: nowrap;
+.pdf-mark-icon { float: left; }
+.pdf-mark-expanded {
+  max-width: 220px;
   background: #ffffff;
   border: 1px solid var(--pdf-border);
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  transition: max-width 0.16s ease, opacity 0.16s ease, padding 0.16s ease, margin 0.16s ease;
+  padding: 4px 6px 4px 4px;
 }
-.pdf-mark-expanded .pdf-mark-card {
-  max-width: 260px;
-  opacity: 1;
-  padding: 3px 8px;
-  margin-left: 4px;
-}
+.pdf-mark-expanded .pdf-mark-icon { margin-right: 4px; }
+.pdf-mark-expanded::after { content: ""; display: block; clear: both; }
 .pdf-mark-text {
   font-size: 12px;
+  line-height: 1.35;
   color: var(--pdf-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* ── Action-failure popup (print/save/search etc. — when the document itself is fine) ── */

@@ -8,7 +8,7 @@ import type { AnnotationInfo, MarkDisplay, PageSize } from '../types'
 // only to find that footprint's center; the icon we draw there is rendered
 // larger (MARK_ICON_DISPLAY_SCALE) for visibility, independent of this size.
 const MARK_ICON_SIZE_PT = 18
-const MARK_ICON_DISPLAY_SCALE = 4
+const MARK_ICON_DISPLAY_SCALE = 2
 
 // Coordinates for actions like adding a sticky note that need to know "where
 // on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
@@ -232,16 +232,20 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // pdfium's own icon for these annotations is hidden (see core's
   // add_text_annotation) — this draws our own in its place, centered on the
   // same square footprint, so it survives rotation/zoom like any other overlay.
+  // markDisplay only governs sticky notes ("post-it") — bookmarks always show
+  // as a plain icon (click still pins one open, just no hover/global toggle).
   function render_marks(idx: number) {
-    if (!pageSize || markDisplay === 'hidden') return null
+    if (!pageSize) return null
     const icon_px = (MARK_ICON_SIZE_PT * dpi * MARK_ICON_DISPLAY_SCALE) / 72
     return annotations
       .filter((a) => a.pageIndex === idx)
+      .filter((a) => a.kind === 'bookmark' || markDisplay !== 'hidden')
       .map((a) => {
         const u0 = (a.xPt + MARK_ICON_SIZE_PT / 2) / pageSize.width
         const v0 = 1 - (a.yPt + MARK_ICON_SIZE_PT / 2) / pageSize.height
         const { u, v } = rotate_fraction(u0, v0, rotation)
         const key = `${a.pageIndex}-${a.annotationIndex}`
+        const is_note = a.kind === 'note'
         return (
           <MarkMarker
             key={key}
@@ -249,7 +253,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
             left={u * page_w - icon_px / 2}
             top={v * page_h - icon_px / 2}
             iconPx={icon_px}
-            forceExpanded={markDisplay === 'expanded' || pinned_marks.has(key)}
+            forceExpanded={(is_note && markDisplay === 'expanded') || pinned_marks.has(key)}
+            allowHover={is_note && markDisplay === 'icon'}
             onTogglePin={() => set_pinned_marks((prev) => {
               const next = new Set(prev)
               if (next.has(key)) next.delete(key); else next.add(key)
@@ -326,22 +331,27 @@ interface MarkMarkerProps {
   left: number
   top: number
   iconPx: number
-  // Expanded because markDisplay === 'expanded' or this one was clicked to pin.
-  // Hovering deliberately does nothing — only an explicit click opens it.
+  // Expanded because markDisplay === 'expanded' (notes only) or this one was clicked to pin.
   forceExpanded: boolean
+  // Only sticky notes in "icon" display mode react to hover — bookmarks never do.
+  allowHover: boolean
   onTogglePin: () => void
   onDoubleClick: (clientX: number, clientY: number) => void
 }
 
 // A single mark/note marker — its own component (rather than inline JSX in
 // render_marks) to keep each marker's own logic self-contained.
-function MarkMarker({ annotation, left, top, iconPx, forceExpanded, onTogglePin, onDoubleClick }: MarkMarkerProps) {
+function MarkMarker({ annotation, left, top, iconPx, forceExpanded, allowHover, onTogglePin, onDoubleClick }: MarkMarkerProps) {
+  const [hovered, set_hovered] = useState(false)
+  const expanded = forceExpanded || (allowHover && hovered)
   const Icon = annotation.kind === 'bookmark' ? Bookmark : StickyNote
 
   return (
     <div
-      className={`pdf-mark ${forceExpanded ? 'pdf-mark-expanded' : ''}`}
+      className={`pdf-mark ${expanded ? 'pdf-mark-expanded' : ''}`}
       style={{ left, top }}
+      onMouseEnter={allowHover ? () => set_hovered(true) : undefined}
+      onMouseLeave={allowHover ? () => set_hovered(false) : undefined}
       onClick={(e) => { e.stopPropagation(); onTogglePin() }}
       onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick(e.clientX, e.clientY) }}
     >
@@ -350,7 +360,7 @@ function MarkMarker({ annotation, left, top, iconPx, forceExpanded, onTogglePin,
           ? <Icon size={iconPx} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
           : <Icon size={iconPx} stroke="#ef4444" />}
       </div>
-      <div className="pdf-mark-card"><span className="pdf-mark-text">{annotation.text || '(empty note)'}</span></div>
+      {expanded && <span className="pdf-mark-text">{annotation.text || '(empty note)'}</span>}
     </div>
   )
 }

@@ -6,10 +6,12 @@ import {
 } from 'lucide-react'
 import type { MarkDisplay } from '../types'
 
+// Governs sticky notes ("post-it") only — bookmark icons always show and
+// aren't affected by this.
 const MARK_DISPLAY_TITLES: Record<MarkDisplay, string> = {
-  expanded: 'Marks: Expanded (click for icon only)',
-  icon: 'Marks: Icon Only (click to hide)',
-  hidden: 'Marks: Hidden (click to expand)',
+  expanded: 'Sticky Notes: Expanded (click for icon only)',
+  icon: 'Sticky Notes: Icon Only (click to hide)',
+  hidden: 'Sticky Notes: Hidden (click to expand)',
 }
 
 interface ToolbarProps {
