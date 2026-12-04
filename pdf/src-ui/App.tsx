@@ -40,6 +40,7 @@ interface OpenDoc {
   initialFitDone: boolean // whether the Fit Page default has been applied once for this document
   error: string | null
   outline: OutlineNode[] | null
+  modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
 }
 
 function doc_title(doc: OpenDoc): string {
@@ -165,7 +166,7 @@ export function App() {
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
         dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', fitPageOn: false, initialFitDone: false,
-        error: null, outline: null,
+        error: null, outline: null, modified: false,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -387,7 +388,9 @@ export function App() {
 
   function handle_save() {
     if (!active) return
-    invoke('save_pdf', { path: active.path, dest: null }).catch((e) => set_toast(String(e)))
+    invoke('save_pdf', { path: active.path, dest: null })
+      .then(() => patch_doc(active.path, { modified: false }))
+      .catch((e) => set_toast(String(e)))
   }
 
   function handle_save_as() {
@@ -424,6 +427,7 @@ export function App() {
     invoke<string>('add_bookmark', { path: active.path, pageIndex, y })
       .then((label) => {
         set_refresh_token((t) => t + 1)
+        patch_doc(active.path, { modified: true })
         set_toast(`Bookmarked: ${label || '(empty line)'}`)
       })
       .catch((e) => set_toast(String(e)))
@@ -432,7 +436,10 @@ export function App() {
   function handle_delete_annotation(item: AnnotationInfo) {
     if (!active) return
     invoke('delete_annotation', { path: active.path, pageIndex: item.pageIndex, annotationIndex: item.annotationIndex })
-      .then(() => set_refresh_token((t) => t + 1))
+      .then(() => {
+        set_refresh_token((t) => t + 1)
+        patch_doc(active.path, { modified: true })
+      })
       .catch((e) => set_toast(String(e)))
   }
 
@@ -477,6 +484,7 @@ export function App() {
     try {
       await invoke('add_sticky_note', { path: active.path, pageIndex, x, y, text })
       set_refresh_token((t) => t + 1)
+      patch_doc(active.path, { modified: true })
       set_note_editor(null)
     } catch (e) {
       set_toast(String(e))
@@ -515,6 +523,7 @@ export function App() {
         onTogglePageView={handle_toggle_page_view}
         onPrint={handle_print}
         onSave={handle_save}
+        saveDisabled={!(active?.modified ?? false)}
         onSaveAs={() => void handle_save_as()}
         presentation={presentation}
         onTogglePresentation={handle_toggle_presentation}
@@ -570,7 +579,7 @@ export function App() {
         >
           {!presentation && docs.length > 0 && (
             <TabBar
-              tabs={docs.map((d) => ({ path: d.path, title: doc_title(d) }))}
+              tabs={docs.map((d) => ({ path: d.path, title: doc_title(d), modified: d.modified }))}
               activePath={active_path}
               onSelect={set_active_path}
               onClose={handle_close_doc}

@@ -230,8 +230,8 @@ fn print_pdf(_path: String) -> Result<(), String> {
 
 // x/y are in that page's own PDF coordinates (rotation not applied) — the
 // frontend inverts whatever rotation/dpi it's currently viewing at before
-// sending this. We add the annotation to the in-memory document, then
-// overwrite the same path right away, so it lands in the file, not just this session.
+// sending this. Only changes the in-memory document — the frontend marks the
+// tab modified and the actual file write waits for an explicit Save.
 #[tauri::command]
 async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
@@ -241,8 +241,7 @@ async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())?;
-        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())
+        doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -257,7 +256,8 @@ async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: 
 // y uses the same coordinate system as add_text_annotation — core pulls the
 // text of the right-clicked line for the label and places the icon at that
 // line's right-hand page edge. On success, returns that label text (so it can
-// go straight into a toast, etc).
+// go straight into a toast, etc). Only changes the in-memory document — see
+// add_sticky_note's comment on why there's no save() here.
 #[tauri::command]
 async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
@@ -267,9 +267,7 @@ async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) ->
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        let label = doc.add_bookmark(page_index, y).map_err(|e| e.to_string())?;
-        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
-        Ok(label)
+        doc.add_bookmark(page_index, y).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -296,7 +294,8 @@ async fn list_annotations(path: String, state: AS<'_>) -> Result<Vec<AnnotationI
 }
 
 // Called when the panel's [Delete] is clicked — annotation_index must be the
-// same index list_annotations assigned it within that page.
+// same index list_annotations assigned it within that page. Only changes the
+// in-memory document — see add_sticky_note's comment on why there's no save() here.
 #[tauri::command]
 async fn delete_annotation(path: String, page_index: usize, annotation_index: usize, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
@@ -306,8 +305,7 @@ async fn delete_annotation(path: String, page_index: usize, annotation_index: us
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())?;
-        doc.save(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())
+        doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;

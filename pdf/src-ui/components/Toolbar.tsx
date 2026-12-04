@@ -19,6 +19,7 @@ interface ToolbarProps {
   onTogglePageView: () => void
   onPrint: () => void
   onSave: () => void
+  saveDisabled: boolean
   onSaveAs: () => void
   presentation: boolean
   onTogglePresentation: () => void
@@ -35,7 +36,7 @@ const MAX_DPI = 400
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
 // mode. Highlight/Draw/Erase/Add Text/Translate/Settings are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -134,7 +135,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
         <button className="pdf-btn" onClick={onPrint} title="Print">
           <Printer size={16} />
         </button>
-        <button className="pdf-btn" onClick={onSave} title="Save">
+        <button className="pdf-btn" onClick={onSave} disabled={saveDisabled} title="Save">
           <Save size={16} />
         </button>
         <button className="pdf-btn" onClick={onSaveAs} title="Save As">

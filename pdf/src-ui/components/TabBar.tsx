@@ -1,8 +1,9 @@
-import { FileText, X } from 'lucide-react'
+import { FilePen, FileText, X } from 'lucide-react'
 
 interface Tab {
   path: string
   title: string
+  modified: boolean
 }
 
 interface TabBarProps {
@@ -23,7 +24,7 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu }: T
           onClick={() => onSelect(tab.path)}
           onContextMenu={(e) => { e.preventDefault(); onContextMenu(tab.path, e.clientX, e.clientY) }}
         >
-          <FileText size={14} />
+          {tab.modified ? <FilePen size={14} /> : <FileText size={14} />}
           <span className="pdf-tab-title">{tab.title}</span>
           <button className="pdf-tab-close" onClick={(e) => { e.stopPropagation(); onClose(tab.path) }} title="Close">
             <X size={13} />
