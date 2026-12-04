@@ -38,6 +38,7 @@ export function App() {
   const [hostname, set_hostname] = useState('')
   const [db_ready, set_db_ready] = useState(false)
   const [db_error, set_db_error] = useState<string | null>(null)
+  const [db_retry_token, set_db_retry_token] = useState(0)
   const [page, set_page_state] = useState<Page>('notices')
   function set_page(p: Page) {
     set_page_state(p)
@@ -101,7 +102,13 @@ export function App() {
     }
     poll()
     return () => { cancelled = true }
-  }, [has_settings, is_disabled])
+  }, [has_settings, is_disabled, db_retry_token])
+
+  const retry_db = useCallback(() => {
+    set_db_error(null)
+    invoke('retry_db_init').catch(() => {})
+    set_db_retry_token((t) => t + 1)
+  }, [])
 
   const get_profile = useCallback((id: string) => {
     return users.find(u => u.id === id) ?? null
@@ -118,7 +125,7 @@ export function App() {
 
   if (!ready) return null
 
-  const waiting_screen = !has_settings ? <NoSettingsPage /> : is_disabled ? <DisabledPage /> : db_error ? <DbErrorPage /> : null
+  const waiting_screen = !has_settings ? <NoSettingsPage /> : is_disabled ? <DisabledPage /> : db_error ? <DbErrorPage error={db_error} onRetry={retry_db} /> : null
   if (waiting_screen) return (
     <div className="app-shell">
       <div className="titlebar">

@@ -1128,6 +1128,18 @@ body {
   font-size: 16px;
   color: var(--text-faint);
 }
+.db-error-retry-btn {
+  margin-top: 8px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.db-error-retry-btn:hover { opacity: 0.85; }
 
 /* ── Calendar ─────────────────────────────────────── */
 .calendar-page { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 0; }

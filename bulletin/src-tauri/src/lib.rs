@@ -603,6 +603,17 @@ async fn get_db_status(state: State<'_, Arc<AppState>>) -> Result<DbStatus, Stri
     })
 }
 
+// Lets a user stuck on DbErrorPage retry without restarting the whole app.
+#[tauri::command]
+async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> Result<(), String> {
+    *state.db_error.lock().await = None;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        init_db_and_session(state, app).await;
+    });
+    Ok(())
+}
+
 #[tauri::command]
 async fn is_admin(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
     Ok(system::read_settings(&state.settings_path).map(|s| s.admin).unwrap_or(false))
@@ -1090,8 +1101,28 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         system::get_device_id().unwrap_or_else(|| "unknown".to_string())
     };
 
-    match user::upsert_user(&db, &state.hostname, ip.as_deref(), &device_id, Some(version)).await {
-        Ok(session) => {
+    // Boot-time connectivity can be flaky right after Windows autostart (network
+    // not fully up yet), so a single failed attempt shouldn't strand the app in
+    // "no db" for the rest of the session. Retry a few times before giving up.
+    const MAX_ATTEMPTS: u32 = 4;
+    const RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(4);
+    let mut last_err = String::new();
+    let mut session_result = None;
+    for attempt in 1..=MAX_ATTEMPTS {
+        match user::upsert_user(&db, &state.hostname, ip.as_deref(), &device_id, Some(version)).await {
+            Ok(session) => { session_result = Some(session); break; }
+            Err(e) => {
+                state.log(&format!("user upsert failed (attempt {}/{}): {}", attempt, MAX_ATTEMPTS, e));
+                last_err = e;
+                if attempt < MAX_ATTEMPTS {
+                    tokio::time::sleep(RETRY_DELAY).await;
+                }
+            }
+        }
+    }
+
+    match session_result {
+        Some(session) => {
             state.log(&format!("user upsert 완료. userId={} alias={}", session.user_id, session.alias.as_deref().unwrap_or("null")));
             // 창 크기 복원
             if let (Some(w), Some(win)) = (session.width, app.get_webview_window("main")) {
@@ -1102,11 +1133,12 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
             }
             *state.session.lock().await = Some(session);
         }
-        Err(e) => {
+        None => {
             // DB 연결 자체가 안 된 상태 — 어설프게 이어가지 않고 여기서 확실히 멈춘다.
             // 프론트는 get_db_status로 이 상태를 확인해 전체 화면을 막는다.
-            state.log(&format!("user upsert failed: {}", e));
-            *state.db_error.lock().await = Some(e);
+            // retry_db_init 커맨드로 사용자가 재시도할 수 있다.
+            state.log(&format!("user upsert giving up after {} attempts: {}", MAX_ATTEMPTS, last_err));
+            *state.db_error.lock().await = Some(last_err);
             app.emit("refresh", ()).ok();
             return;
         }
@@ -1357,7 +1389,7 @@ pub fn run() {
             hide_window, show_window, quit_app, set_active_page, cancel_update,
             get_toast_event, toast_closed, log_msg,
             // system
-            get_settings, save_settings_cmd, has_settings, is_admin, get_db_status,
+            get_settings, save_settings_cmd, has_settings, is_admin, get_db_status, retry_db_init,
             // admin
             scan_subnet, admin_fetch_log, admin_fetch_settings,
             admin_send_settings, admin_restart, admin_update, admin_disable, admin_enable,
