@@ -589,6 +589,7 @@ export function App() {
               pageIndex={active.pageIndex}
               scrollEpoch={active.scrollEpoch}
               refreshToken={refresh_token}
+              annotations={annotations}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}

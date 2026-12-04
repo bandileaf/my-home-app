@@ -50,4 +50,8 @@ export interface AnnotationInfo {
   annotationIndex: number
   kind: 'bookmark' | 'note'
   text: string
+  // The icon's own square bounds (left/bottom corner), in that page's own
+  // (rotation-independent) PDF point coordinates.
+  xPt: number
+  yPt: number
 }

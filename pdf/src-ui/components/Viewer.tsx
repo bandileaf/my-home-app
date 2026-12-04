@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import type { PageSize } from '../types'
+import { Bookmark, StickyNote } from 'lucide-react'
+import type { AnnotationInfo, PageSize } from '../types'
+
+// Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
+// footprint pdfium would have drawn its (now hidden) default icon in.
+const MARK_ICON_SIZE_PT = 18
 
 // Coordinates for actions like adding a sticky note that need to know "where
 // on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
@@ -28,6 +33,7 @@ interface ViewerProps {
   pageIndex: number
   scrollEpoch: number
   refreshToken: number
+  annotations: AnnotationInfo[]
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
@@ -44,7 +50,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, onPageChange, onViewportSize, onPageContextMenu, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, onPageChange, onViewportSize, onPageContextMenu, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   const [images, set_images] = useState<Record<number, string>>({})
@@ -202,6 +208,51 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     })
   }
 
+  // Inverse of App's unrotate_fraction: maps a fraction within the page's own
+  // (rotation-independent) space back to a fraction within the currently
+  // rendered (possibly rotated) page image, so the mark icon lands on the
+  // same spot it was saved at regardless of the current rotation.
+  function rotate_fraction(u0: number, v0: number, rotation: number): { u: number; v: number } {
+    switch (rotation) {
+      case 90: return { u: 1 - v0, v: u0 }
+      case 180: return { u: 1 - u0, v: 1 - v0 }
+      case 270: return { u: v0, v: 1 - u0 }
+      default: return { u: u0, v: v0 }
+    }
+  }
+
+  // pdfium's own icon for these annotations is hidden (see core's
+  // add_text_annotation) — this draws our own in its place, centered on the
+  // same square footprint, so it survives rotation/zoom like any other overlay.
+  function render_marks(idx: number) {
+    if (!pageSize) return null
+    const icon_px = (MARK_ICON_SIZE_PT * dpi) / 72
+    return annotations
+      .filter((a) => a.pageIndex === idx)
+      .map((a) => {
+        const u0 = (a.xPt + MARK_ICON_SIZE_PT / 2) / pageSize.width
+        const v0 = 1 - (a.yPt + MARK_ICON_SIZE_PT / 2) / pageSize.height
+        const { u, v } = rotate_fraction(u0, v0, rotation)
+        const Icon = a.kind === 'bookmark' ? Bookmark : StickyNote
+        const style: React.CSSProperties = {
+          position: 'absolute',
+          left: u * page_w - icon_px / 2,
+          top: v * page_h - icon_px / 2,
+          width: icon_px,
+          height: icon_px,
+          pointerEvents: 'none',
+          filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))',
+        }
+        return (
+          <div key={`${a.pageIndex}-${a.annotationIndex}`} className="pdf-page-mark" style={style} title={a.text}>
+            {a.kind === 'bookmark'
+              ? <Icon size={icon_px} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
+              : <Icon size={icon_px} stroke="#ef4444" />}
+          </div>
+        )
+      })
+  }
+
   function handle_scroll() {
     const el = container_ref.current
     if (!el || row_h === 0) return
@@ -233,19 +284,23 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
           <div key={row} className="pdf-page-row" style={{ marginBottom: PAGE_GAP }}>
             {indices.map((idx) => {
               const is_stale = fresh_key_ref.current[idx] !== `${dpi}:${rotation}`
-              return images[idx] ? (
-                <img
-                  key={idx}
-                  className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
-                  src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
-                  onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                />
-              ) : (
-                <div
-                  key={idx} className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}
-                  onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                >
-                  Loading page {idx + 1}...
+              return (
+                <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
+                  {images[idx] ? (
+                    <img
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
+                      src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
+                      onContextMenu={(e) => handle_page_context_menu(e, idx)}
+                    />
+                  ) : (
+                    <div
+                      className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}
+                      onContextMenu={(e) => handle_page_context_menu(e, idx)}
+                    >
+                      Loading page {idx + 1}...
+                    </div>
+                  )}
+                  {render_marks(idx)}
                 </div>
               )
             })}

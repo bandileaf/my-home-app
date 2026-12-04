@@ -96,6 +96,13 @@ pub struct AnnotationInfo {
     pub annotation_index: usize,
     pub kind: String,
     pub text: String,
+    // The icon's own square bounds (left/bottom), in that page's coordinate
+    // system — same one add_text_annotation takes. The frontend draws its own
+    // marker here instead of pdfium's hidden default icon.
+    #[serde(rename = "xPt")]
+    pub x_pt: f32,
+    #[serde(rename = "yPt")]
+    pub y_pt: f32,
 }
 
 #[derive(Debug, Serialize)]
@@ -238,6 +245,12 @@ impl Document {
         annotation
             .set_bounds(bounds)
             .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        // pdfium's own default icon for a Text annotation (a yellow note/comment
+        // glyph) isn't ours to style, so we hide it from both screen and print and
+        // let the frontend draw its own marker at these bounds instead.
+        annotation
+            .set_is_hidden(true)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
         Ok(())
     }
 
@@ -277,7 +290,15 @@ impl Document {
                     Some(rest) => ("bookmark".to_string(), rest.to_string()),
                     None => ("note".to_string(), contents),
                 };
-                out.push(AnnotationInfo { page_index, annotation_index, kind, text });
+                let bounds = annotation.bounds().unwrap_or(PdfRect::ZERO);
+                out.push(AnnotationInfo {
+                    page_index,
+                    annotation_index,
+                    kind,
+                    text,
+                    x_pt: bounds.left().value,
+                    y_pt: bounds.bottom().value,
+                });
             }
         }
         out
