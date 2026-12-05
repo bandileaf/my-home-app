@@ -623,6 +623,11 @@ button { cursor: pointer; }
   z-index: 1000;
   transform: translateY(-50%);
   width: 220px;
+  height: 160px;
+  min-width: 180px;
+  min-height: 110px;
+  resize: both;
+  overflow: hidden;
   background: #fffbe6;
   border: 1px solid #f0d878;
   border-radius: 4px;
@@ -632,9 +637,19 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: 6px;
 }
+.pdf-note-editor-handle {
+  flex-shrink: 0;
+  height: 10px;
+  margin: -8px -8px 0 -8px;
+  border-radius: 4px 4px 0 0;
+  background: rgba(0, 0, 0, 0.08);
+  cursor: grab;
+}
+.pdf-note-editor-handle:active { cursor: grabbing; }
 .pdf-note-editor textarea {
-  resize: vertical;
-  min-height: 60px;
+  flex: 1;
+  min-height: 0;
+  resize: none;
   border: 1px solid var(--pdf-border);
   border-radius: 3px;
   padding: 6px;

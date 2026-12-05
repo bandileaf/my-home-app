@@ -1,6 +1,7 @@
 @echo off
 rem Kills any running family_pdf.exe (it locks release\family_pdf.exe, which
 rem otherwise makes the build:exe copy step fail), rebuilds, then relaunches it.
+cd /d "%~dp0"
 taskkill /F /IM family_pdf.exe >nul 2>nul
 
 call npm run build:exe

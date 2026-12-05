@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import type { PageContextInfo } from './Viewer'
 
@@ -36,6 +36,37 @@ export function StickyNoteLayer({
   noteEditor, onTextChange, onSave, onCancel,
 }: StickyNoteLayerProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
+  // The popup can be dragged away from the point it was opened at — tracked
+  // purely locally since it never affects the annotation's own page position.
+  const [drag_pos, set_drag_pos] = useState<{ x: number; y: number } | null>(null)
+  const drag_state_ref = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
+  const was_open_ref = useRef(false)
+
+  useEffect(() => {
+    const is_open = Boolean(noteEditor)
+    if (is_open && !was_open_ref.current) set_drag_pos(null)
+    was_open_ref.current = is_open
+  }, [noteEditor])
+
+  function on_handle_mouse_down(e: React.MouseEvent) {
+    if (!noteEditor) return
+    const base = drag_pos ?? { x: noteEditor.clientX, y: noteEditor.clientY }
+    drag_state_ref.current = { startX: e.clientX, startY: e.clientY, origX: base.x, origY: base.y }
+    function on_move(ev: MouseEvent) {
+      const d = drag_state_ref.current
+      if (!d) return
+      set_drag_pos({ x: d.origX + (ev.clientX - d.startX), y: d.origY + (ev.clientY - d.startY) })
+    }
+    function on_up() {
+      drag_state_ref.current = null
+      window.removeEventListener('mousemove', on_move)
+      window.removeEventListener('mouseup', on_up)
+    }
+    window.addEventListener('mousemove', on_move)
+    window.addEventListener('mouseup', on_up)
+  }
+
+  const editor_pos = noteEditor ? (drag_pos ?? { x: noteEditor.clientX, y: noteEditor.clientY }) : null
 
   // Closes on a click outside the menu or on Escape.
   useEffect(() => {
@@ -75,8 +106,9 @@ export function StickyNoteLayer({
           )}
         </div>
       )}
-      {noteEditor && (
-        <div className="pdf-note-editor" style={{ left: noteEditor.clientX, top: noteEditor.clientY }}>
+      {noteEditor && editor_pos && (
+        <div className="pdf-note-editor" style={{ left: editor_pos.x, top: editor_pos.y }}>
+          <div className="pdf-note-editor-handle" onMouseDown={on_handle_mouse_down} />
           <textarea
             autoFocus
             value={noteEditor.text}
