@@ -377,13 +377,7 @@ async fn add_highlight(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        let rects = if text_only {
-            let found = doc.text_line_rects_in_rect(page_index, (left, bottom, right, top)).map_err(|e| e.to_string())?;
-            if found.is_empty() { vec![(left, bottom, right, top)] } else { found }
-        } else {
-            vec![(left, bottom, right, top)]
-        };
-        doc.add_highlight(page_index, &rects, color).map_err(|e| e.to_string())
+        doc.add_highlight(page_index, (left, bottom, right, top), text_only, color).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;

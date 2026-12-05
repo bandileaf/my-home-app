@@ -355,19 +355,35 @@ impl Document {
         Ok(lines.into_iter().map(|ln| (ln.left, ln.bottom, ln.right, ln.top)).collect())
     }
 
-    // rects are each (left, bottom, right, top) in that page's own PDF
-    // coordinates (same system as add_text_annotation) — one filled rect per
-    // line for a multi-line highlight. This draws the highlight as a plain
-    // page content object (a translucent, Multiply-blended rectangle)
-    // instead of a real Highlight annotation: pdfium only auto-generates a
-    // visible appearance for a markup annotation created through
-    // FPDFAnnot_AppendAttachmentPoints if the page already had one to copy,
-    // which a fresh annotation never does — it was created successfully
-    // (list_annotations would even find it) but rendered as nothing at all.
-    // A page content object doesn't have that problem (adding one always
-    // triggers content regeneration), at the cost of it not showing up in
-    // the Sticky Notes/Bookmarks-style annotation list/delete flow yet.
-    pub fn add_highlight(&self, page_index: usize, rects: &[(f32, f32, f32, f32)], color: (u8, u8, u8)) -> Result<(), CoreError> {
+    // rect is (left, bottom, right, top) in that page's own PDF coordinates
+    // (same system as add_text_annotation) — the raw area a drag covered.
+    // When text_only is true, that's narrowed down to just the lines of
+    // text the drag actually touches (falling back to the raw rect if there
+    // was no text there); otherwise the raw rect is highlighted as-is. The
+    // decision lives here rather than in the Tauri command so the command
+    // stays a thin lock-and-delegate wrapper.
+    pub fn add_highlight(&self, page_index: usize, rect: (f32, f32, f32, f32), text_only: bool, color: (u8, u8, u8)) -> Result<(), CoreError> {
+        let rects = if text_only {
+            let found = self.text_line_rects_in_rect(page_index, rect)?;
+            if found.is_empty() { vec![rect] } else { found }
+        } else {
+            vec![rect]
+        };
+        self.draw_highlight_rects(page_index, &rects, color)
+    }
+
+    // One filled rect per line for a multi-line highlight. This draws the
+    // highlight as a plain page content object (a translucent,
+    // Multiply-blended rectangle) instead of a real Highlight annotation:
+    // pdfium only auto-generates a visible appearance for a markup
+    // annotation created through FPDFAnnot_AppendAttachmentPoints if the
+    // page already had one to copy, which a fresh annotation never does —
+    // it was created successfully (list_annotations would even find it) but
+    // rendered as nothing at all. A page content object doesn't have that
+    // problem (adding one always triggers content regeneration), at the
+    // cost of it not showing up in the Sticky Notes/Bookmarks-style
+    // annotation list/delete flow yet.
+    fn draw_highlight_rects(&self, page_index: usize, rects: &[(f32, f32, f32, f32)], color: (u8, u8, u8)) -> Result<(), CoreError> {
         if rects.is_empty() {
             return Err(CoreError::Annotation("No area to highlight".to_string()));
         }
