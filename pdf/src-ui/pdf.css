@@ -809,23 +809,27 @@ button { cursor: pointer; }
   outline: 2px solid var(--pdf-accent);
   outline-offset: 2px;
 }
-/* Strips Chromium's default color-input chrome (border/padding) so it reads
-   as a plain circular button matching the preset swatches beside it, rather
-   than a visibly different form control. */
+/* Square (not round) on purpose — reads as visibly different from the 5
+   round presets beside it, rather than a 6th same-shaped swatch. Chromium's
+   default color-input chrome (padding on the wrapper pseudo-element, a
+   border on the swatch pseudo-element) is zeroed on every layer — wrapper,
+   swatch, and the input itself — so the color fills the full 26x26 box with
+   no leftover inset gap around it. */
 .pdf-pen-color-input {
   -webkit-appearance: none;
   appearance: none;
   width: 26px;
   height: 26px;
   border: none;
-  border-radius: 50%;
+  border-radius: 4px;
   padding: 0;
+  margin: 0;
   cursor: pointer;
   background: none;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
-.pdf-pen-color-input::-webkit-color-swatch-wrapper { padding: 0; border-radius: 50%; }
-.pdf-pen-color-input::-webkit-color-swatch { border: none; border-radius: 50%; }
+.pdf-pen-color-input::-webkit-color-swatch-wrapper { padding: 0; border-radius: 4px; }
+.pdf-pen-color-input::-webkit-color-swatch { border: none; border-radius: 4px; }
 .pdf-pen-color-input.selected {
   outline: 2px solid var(--pdf-accent);
   outline-offset: 2px;
