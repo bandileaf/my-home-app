@@ -31,6 +31,8 @@ This agent's real capability depends entirely on what's available in the session
    - `HIGHLIGHT_MODE_TOGGLE` — toggles highlight-drag (create) mode on/off (`Toolbar.tsx`)
    - `HIGHLIGHT_EDIT_MODE_TOGGLE` — toggles edit mode (dashed outline + click-to-select + Delete-to-remove existing highlights) on/off (`Toolbar.tsx`)
    - `ERASE_MODE_TOGGLE` — toggles erase mode (click an existing highlight's dashed outline to delete it immediately) on/off (`Toolbar.tsx`)
+   - `DRAW_DROPDOWN_TOGGLE` — opens/closes the Draw toolbar's color/width dropdown (`Toolbar.tsx`)
+   - `DRAW_MODE_TOGGLE` — toggles the Pencil tool (drag to draw freehand on the page) on/off (`Toolbar.tsx`)
 
    This only triggers clicks/toggles, not drags or typing — for a drag-to-highlight test, trigger `HIGHLIGHT_MODE_TOGGLE` then fall back to the non-UI render check below for the actual drag result. If the prompt asks you to verify something with no matching action id yet, say so in your report rather than guessing — adding a new id means adding a `useTestAction` call next to the real handler in the component that owns it (see existing ones for the pattern), which is implementation work, not this agent's job.
 
