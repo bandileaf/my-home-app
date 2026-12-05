@@ -28,6 +28,15 @@ import sys
 import urllib.error
 import urllib.request
 
+# Piped stdout/stderr (as opposed to a real console) fall back to the
+# system's default codepage on Windows, which can't represent every
+# character (e.g. "—") — forcing UTF-8 here matters for more than just that:
+# without it, non-ASCII text in the actual streamed answer (Korean document
+# content, Korean questions) could get mangled the same way when read back
+# as UTF-8 on the Rust side.
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+
 MODEL = "claude-sonnet-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
 
