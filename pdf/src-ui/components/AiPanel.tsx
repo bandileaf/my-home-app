@@ -4,8 +4,6 @@ import { listen } from '@tauri-apps/api/event'
 import { X, Loader2, Archive } from 'lucide-react'
 import { useTestAction } from '../test_action'
 
-const DEFAULT_QUESTION = '이 내용을 요약해줘'
-
 interface AiTurn {
   id: number
   question: string
@@ -36,7 +34,7 @@ interface AiPanelProps {
 // Width/resizing live in App.tsx (same split as the left Sidebar's own
 // resize handle) so a drag survives this component unmounting/remounting.
 export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged }: AiPanelProps) {
-  const [question, set_question] = useState(DEFAULT_QUESTION)
+  const [question, set_question] = useState('')
   // A growing list, not a single answer — asking again appends a new turn
   // instead of overwriting the previous one, so the whole conversation for
   // this document stays visible and scrolls, newest at the bottom next to
@@ -146,7 +144,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   function delete_kept() {
     if (!path) return
     void invoke('delete_chat_history', { path })
-      .then(() => { onChanged(); set_keep_dialog_open(false) })
+      .then(() => { onChanged(); set_turns([]); set_keep_dialog_open(false) })
       .catch((e) => set_keep_error(String(e)))
   }
 
@@ -181,7 +179,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
         <div className="pdf-modal-overlay" onClick={() => set_keep_dialog_open(false)}>
           <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pdf-modal-body">
-              이 대화 내용을 PDF 파일 안에 보관합니다. 일부 PDF 뷰어는 이런 첨부 내용을 표시하지 못해 호환성 문제가 될 수 있습니다. 계속할까요?
+              This keeps the current conversation inside the PDF file. Some PDF viewers can't display this kind of attachment, which may cause compatibility issues. Continue?
               {keep_error && <div className="pdf-ai-error">{keep_error}</div>}
             </div>
             <div className="pdf-modal-actions pdf-modal-actions-split">
@@ -207,7 +205,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
               <div className="pdf-ai-error">{t.error}</div>
             ) : (
               <div className={`pdf-ai-answer ${t.loading && !t.answer ? 'pdf-ai-answer-pending' : ''}`}>
-                {t.answer || (t.loading ? '답변 생성 중...' : '')}
+                {t.answer || (t.loading ? 'Generating answer...' : '')}
               </div>
             )}
           </div>
@@ -219,7 +217,6 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
           className="pdf-ai-question"
           value={question}
           onChange={(e) => set_question(e.target.value)}
-          placeholder={DEFAULT_QUESTION}
         />
         <button className="pdf-ai-ask-btn" onClick={ask} disabled={!path || loading || !question.trim()}>
           {loading ? <Loader2 size={14} className="pdf-ai-spin" /> : 'Ask'}

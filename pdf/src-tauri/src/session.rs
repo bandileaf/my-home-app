@@ -15,10 +15,6 @@ pub struct Session {
     // session.toml, or first run).
     #[serde(default)]
     pub mark_display: Option<String>,
-    // "fitWidth" | "fitPage" | "original" — applied once when a document is
-    // first opened. Defaults to "fitPage" when missing.
-    #[serde(default)]
-    pub default_zoom_mode: Option<String>,
     // "page" | "time" — the Sticky Notes/Bookmarks panels' own sort order.
     #[serde(default)]
     pub notes_sort: Option<String>,

@@ -1215,21 +1215,6 @@ button { cursor: pointer; }
   color: var(--pdf-text-dim);
   margin-bottom: 8px;
 }
-.pdf-settings-radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.pdf-settings-radio {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--pdf-text);
-  cursor: pointer;
-}
-
 .pdf-settings-ai-group {
   display: flex;
   flex-direction: column;
@@ -1250,7 +1235,6 @@ button { cursor: pointer; }
 .pdf-settings-text-input:focus { border-color: var(--pdf-accent); }
 .pdf-settings-file-row { display: flex; gap: 6px; align-items: flex-start; }
 .pdf-settings-file-row .pdf-settings-text-input { margin-bottom: 0; }
-.pdf-settings-ai-save { align-self: flex-end; margin-top: 2px; }
 
 .pdf-modal-actions {
   display: flex;

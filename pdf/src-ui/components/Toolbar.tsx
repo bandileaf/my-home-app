@@ -187,7 +187,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
           />
           {highlight_menu_open && highlight_menu_pos && (
             <div className="pdf-highlight-menu" style={{ left: highlight_menu_pos.left, top: highlight_menu_pos.top }}>
-              <div className="pdf-highlight-menu-title">색</div>
+              <div className="pdf-highlight-menu-title">Color</div>
               <div className="pdf-highlight-colors">
                 {HIGHLIGHT_COLORS.map((c) => (
                   <button
@@ -201,7 +201,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
               </div>
               <div className="pdf-highlight-menu-sep" />
               <label className="pdf-highlight-menu-row">
-                <span>수정 모드</span>
+                <span>Edit mode</span>
                 <span
                   className={`pdf-switch ${editMode ? 'on' : ''}`}
                   role="switch"
@@ -230,7 +230,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
           />
           {draw_menu_open && draw_menu_pos && (
             <div className="pdf-highlight-menu" style={{ left: draw_menu_pos.left, top: draw_menu_pos.top }}>
-              <div className="pdf-highlight-menu-title">색</div>
+              <div className="pdf-highlight-menu-title">Color</div>
               <div className="pdf-pen-colors">
                 {PEN_PRESET_COLORS.map((hex) => (
                   <button
@@ -251,11 +251,11 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
                   className={`pdf-pen-color-input ${PEN_PRESET_COLORS.includes(penColor) ? '' : 'selected'}`}
                   value={penColor}
                   onChange={(e) => onChangePenColor(e.target.value)}
-                  title="사용자 지정 색"
+                  title="Custom color"
                 />
               </div>
               <div className="pdf-highlight-menu-sep" />
-              <div className="pdf-highlight-menu-title">굵기</div>
+              <div className="pdf-highlight-menu-title">Width</div>
               <div className="pdf-pen-widths">
                 {PEN_WIDTHS.map((w) => (
                   <button

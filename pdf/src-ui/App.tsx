@@ -122,7 +122,6 @@ export function App() {
   const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
   const [mark_display, set_mark_display] = useState<MarkDisplay>('icon')
   const [unsaved_prompt, set_unsaved_prompt] = useState<UnsavedPrompt | null>(null)
-  const [default_zoom_mode, set_default_zoom_mode] = useState<DefaultZoomMode>('fitPage')
   const [notes_sort, set_notes_sort] = useState<AnnotationSort>('page')
   const [bookmarks_sort, set_bookmarks_sort] = useState<AnnotationSort>('page')
   const [last_open_dir, set_last_open_dir] = useState<string | null>(null)
@@ -172,14 +171,13 @@ export function App() {
   useEffect(() => {
     invoke<{
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
-      defaultZoomMode: DefaultZoomMode; notesSort: AnnotationSort; bookmarksSort: AnnotationSort
+      notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
       editMode: boolean
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource, editMode,
+      openFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource, editMode,
     }) => {
       set_mark_display(markDisplay)
-      set_default_zoom_mode(defaultZoomMode)
       set_notes_sort(notesSort)
       set_bookmarks_sort(bookmarksSort)
       set_last_open_dir(lastOpenDir)
@@ -465,24 +463,19 @@ export function App() {
     else void enter_presentation()
   }
 
-  // Default zoom when a document is opened (Settings: Fit Width/Fit Page/
-  // Original Size) — applied exactly once, the moment both pageSize and
-  // viewport_size become known (whichever arrives first). See the comment in
-  // open_path for why we don't compute it right away.
+  // Default zoom when a document is opened — applied exactly once, the
+  // moment both pageSize and viewport_size become known (whichever arrives
+  // first). See the comment in open_path for why we don't compute it right
+  // away. No longer user-configurable (used to be a Settings radio group);
+  // Fit Width/Fit Page's own toolbar toggles are the per-tab, persistent way
+  // to change zoom now, so new tabs just start at a fixed sensible default.
   useEffect(() => {
     if (!active || active.initialFitDone || !active.pageSize) return
     if (viewport_size.width === 0 || viewport_size.height === 0) return
-    if (default_zoom_mode === 'original') {
-      patch_doc(active.path, { zoomMode: 'original', dpi: ORIGINAL_DPI, initialFitDone: true })
-    } else if (default_zoom_mode === 'fitWidth') {
-      const dpi = compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width)
-      patch_doc(active.path, { zoomMode: 'fitWidth', dpi, initialFitDone: true })
-    } else {
-      const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
-      patch_doc(active.path, { zoomMode: 'fitPage', dpi, initialFitDone: true })
-    }
+    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
+    patch_doc(active.path, { zoomMode: 'fitPage', dpi, initialFitDone: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation, default_zoom_mode])
+  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation])
 
   // While in presentation mode (always forces Fit Page), or while the
   // document's own zoom mode is Fit Width/Fit Page, keep re-fitting dpi
@@ -999,8 +992,6 @@ export function App() {
 
       <SettingsDialog
         open={settings_open}
-        defaultZoomMode={default_zoom_mode}
-        onChangeDefaultZoomMode={(mode) => { set_default_zoom_mode(mode); void invoke('set_default_zoom_mode', { mode }) }}
         aiExecutor={ai_executor}
         aiSource={ai_source}
         onSaveAi={(executor, source) => {
