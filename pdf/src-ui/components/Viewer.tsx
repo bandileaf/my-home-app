@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import { HIGHLIGHT_COLOR_RGB, unrotate_fraction, type AnnotationInfo, type HighlightColor, type MarkDisplay, type PageSize } from '../types'
+import { HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, type AnnotationInfo, type HighlightColor, type MarkDisplay, type PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -373,12 +373,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     const lines = text_rects[idx]
     if (!highlightTextOnly || !pageSize || !lines || lines.length === 0) return [whole_box]
 
-    const a = unrotate_fraction(d.u1, d.v1, rotation)
-    const b = unrotate_fraction(d.u2, d.v2, rotation)
-    const drag_left = Math.min(a.u0, b.u0) * pageSize.width
-    const drag_right = Math.max(a.u0, b.u0) * pageSize.width
-    const drag_top = pageSize.height * (1 - Math.min(a.v0, b.v0))
-    const drag_bottom = pageSize.height * (1 - Math.max(a.v0, b.v0))
+    const { left: drag_left, right: drag_right, top: drag_top, bottom: drag_bottom } =
+      drag_to_page_bounds(d.u1, d.v1, d.u2, d.v2, rotation, pageSize)
 
     const boxes: { left: number; top: number; width: number; height: number }[] = []
     for (const [l, bo, r, t] of lines) {

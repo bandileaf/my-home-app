@@ -23,7 +23,7 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import {
-  HIGHLIGHT_COLOR_RGB, unrotate_fraction,
+  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction,
   type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
   type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type RecentFile,
   type SearchOptions, type SearchScope,
@@ -601,12 +601,7 @@ export function App() {
   async function handle_highlight_selection(selection: HighlightSelection) {
     if (!active || !active.pageSize) return
     const { pageIndex, u1, v1, u2, v2 } = selection
-    const a = unrotate_fraction(u1, v1, active.rotation)
-    const b = unrotate_fraction(u2, v2, active.rotation)
-    const left = Math.min(a.u0, b.u0) * active.pageSize.width
-    const right = Math.max(a.u0, b.u0) * active.pageSize.width
-    const top = active.pageSize.height * (1 - Math.min(a.v0, b.v0))
-    const bottom = active.pageSize.height * (1 - Math.max(a.v0, b.v0))
+    const { left, right, top, bottom } = drag_to_page_bounds(u1, v1, u2, v2, active.rotation, active.pageSize)
     try {
       await invoke('add_highlight', {
         path: active.path, pageIndex, left, bottom, right, top,

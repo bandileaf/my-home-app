@@ -94,3 +94,21 @@ export function unrotate_fraction(u: number, v: number, rotation: number): { u0:
     default: return { u0: u, v0: v }
   }
 }
+
+// Turns a drag's two screen-fraction corners into that page's own PDF
+// point bounds (left/bottom/right/top) — shared by App's handle_highlight_selection
+// (the final, on-mouse-up backend call) and Viewer's highlight_preview_boxes
+// (the live, per-mouse-move drag preview), so both agree on exactly the same
+// rect for exactly the same drag.
+export function drag_to_page_bounds(
+  u1: number, v1: number, u2: number, v2: number, rotation: number, pageSize: PageSize,
+): { left: number; right: number; top: number; bottom: number } {
+  const a = unrotate_fraction(u1, v1, rotation)
+  const b = unrotate_fraction(u2, v2, rotation)
+  return {
+    left: Math.min(a.u0, b.u0) * pageSize.width,
+    right: Math.max(a.u0, b.u0) * pageSize.width,
+    top: pageSize.height * (1 - Math.min(a.v0, b.v0)),
+    bottom: pageSize.height * (1 - Math.max(a.v0, b.v0)),
+  }
+}
