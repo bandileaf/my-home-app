@@ -153,6 +153,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
   useTestAction('DRAW_DROPDOWN_TOGGLE', toggle_draw_dropdown)
   useTestAction('DRAW_MODE_TOGGLE', onToggleDrawMode)
   useTestAction('AI_PANEL_TOGGLE', onToggleAiPanel)
+  useTestAction('SIDEBAR_TOGGLE', onToggleSidebar)
   useTestAction('SETTINGS_OPEN', onOpenSettings)
 
   function commit_page_input() {
