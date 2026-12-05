@@ -154,12 +154,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
 
   // Dragging to pan is only available while overflowing with the hand cursor
   // (pannable) — and never while a highlight drag is starting on the same
-  // mousedown (handle_highlight_mouse_down below no longer stops propagation
-  // to get here, since that also blocked Toolbar's own window-level
-  // outside-click listener from closing its dropdown once a highlight drag
-  // started on the page).
+  // mousedown, or while clicking an edit-mode highlight outline to select
+  // it (handle_highlight_mouse_down and the outline's own onMouseDown below
+  // no longer stop propagation to get here, since that also blocked
+  // Toolbar's own window-level outside-click listener from closing its
+  // dropdown — so this is where that conflict gets guarded against instead).
   function handle_mouse_down(e: React.MouseEvent) {
     if (highlightMode || !pannable || e.button !== 0) return
+    if ((e.target as HTMLElement).closest('.pdf-highlight-outline')) return
     const el = container_ref.current
     if (!el) return
     e.preventDefault()
@@ -307,9 +309,11 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // Bar's reordering: Tauri's own native drag-drop handling for files dropped
   // onto the window would otherwise swallow it).
   function handle_highlight_mouse_down(e: React.MouseEvent<HTMLElement>, idx: number) {
-    // A highlight's own outline div stops propagation before this fires, so
-    // reaching here means the click missed every highlight on the page —
-    // deselect. (Doesn't run at all if a highlight's own handler caught it first.)
+    // This only ever fires for a mousedown that actually landed on the page
+    // image — a highlight's own outline div is a sibling, not an ancestor,
+    // so clicking one never reaches here at all, regardless of propagation.
+    // Reaching this line in edit mode therefore means the click missed
+    // every highlight on the page — deselect.
     if (editMode) set_selected_highlight(null)
     if (!highlightMode || e.button !== 0) return
     // No e.stopPropagation() here (React's synthetic stopPropagation calls
@@ -605,8 +609,18 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                         className={`pdf-highlight-outline ${is_selected ? 'selected' : ''}`}
                         style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
                         onMouseDown={(e) => {
+                          // No e.stopPropagation() — same reason as
+                          // handle_highlight_mouse_down: it would block
+                          // Toolbar's window-level outside-click listener
+                          // from closing its dropdown. This div is a
+                          // sibling of the page's <img> (both direct
+                          // children of pdf-page-wrap), not nested inside
+                          // it, so the click never reaches that img's own
+                          // mousedown handler (and its deselect-on-miss
+                          // logic) either way — the only other ancestor
+                          // handler it could still reach is handle_mouse_down
+                          // (pan-drag start), which is guarded below instead.
                           e.preventDefault()
-                          e.stopPropagation()
                           set_selected_highlight({ pageIndex: idx, highlightIndex: box.highlightIndex })
                         }}
                       />
