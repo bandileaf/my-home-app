@@ -39,6 +39,14 @@ pub struct AppState {
     // discarded unsaved changes — only then does CloseRequested let the window
     // actually close instead of asking the frontend to check first.
     pub closing_confirmed: Mutex<bool>,
+    // "fitWidth" | "fitPage" | "original" — the default zoom applied when a
+    // document is first opened, user-configurable in Settings.
+    pub default_zoom_mode: Mutex<String>,
+    // "page" | "time" — the Sticky Notes/Bookmarks panels' own sort order.
+    pub notes_sort: Mutex<String>,
+    pub bookmarks_sort: Mutex<String>,
+    pub last_open_dir: Mutex<Option<String>>,
+    pub activity_bar: Mutex<Vec<session::ActivityBarItem>>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -98,6 +106,16 @@ pub struct StartupState {
     pub active_file: Option<String>,
     #[serde(rename = "markDisplay")]
     pub mark_display: String,
+    #[serde(rename = "defaultZoomMode")]
+    pub default_zoom_mode: String,
+    #[serde(rename = "notesSort")]
+    pub notes_sort: String,
+    #[serde(rename = "bookmarksSort")]
+    pub bookmarks_sort: String,
+    #[serde(rename = "lastOpenDir")]
+    pub last_open_dir: Option<String>,
+    #[serde(rename = "activityBar")]
+    pub activity_bar: Vec<session::ActivityBarItem>,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -110,6 +128,11 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
         open_files: state.open_files.lock().unwrap().clone(),
         active_file: state.active_file.lock().unwrap().clone(),
         mark_display: state.mark_display.lock().unwrap().clone(),
+        default_zoom_mode: state.default_zoom_mode.lock().unwrap().clone(),
+        notes_sort: state.notes_sort.lock().unwrap().clone(),
+        bookmarks_sort: state.bookmarks_sort.lock().unwrap().clone(),
+        last_open_dir: state.last_open_dir.lock().unwrap().clone(),
+        activity_bar: state.activity_bar.lock().unwrap().clone(),
     }
 }
 
@@ -128,6 +151,33 @@ fn set_session_tabs(open_files: Vec<String>, active_file: Option<String>, state:
 #[tauri::command]
 fn set_mark_display(display: String, state: AS<'_>) -> Result<(), String> {
     *state.mark_display.lock().unwrap() = display;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_default_zoom_mode(mode: String, state: AS<'_>) -> Result<(), String> {
+    *state.default_zoom_mode.lock().unwrap() = mode;
+    Ok(())
+}
+
+// kind is "note" or "bookmark" — the Sticky Notes and Bookmarks panels keep
+// independent sort orders.
+#[tauri::command]
+fn set_annotation_sort(kind: String, sort: String, state: AS<'_>) -> Result<(), String> {
+    let target = if kind == "bookmark" { &state.bookmarks_sort } else { &state.notes_sort };
+    *target.lock().unwrap() = sort;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_last_open_dir(dir: String, state: AS<'_>) -> Result<(), String> {
+    *state.last_open_dir.lock().unwrap() = Some(dir);
+    Ok(())
+}
+
+#[tauri::command]
+fn set_activity_bar(items: Vec<session::ActivityBarItem>, state: AS<'_>) -> Result<(), String> {
+    *state.activity_bar.lock().unwrap() = items;
     Ok(())
 }
 
@@ -586,10 +636,16 @@ pub fn run() {
             active_file: Mutex::new(loaded_session.active_file.clone()),
             mark_display: Mutex::new(loaded_session.mark_display.clone().unwrap_or_else(|| "icon".to_string())),
             closing_confirmed: Mutex::new(false),
+            default_zoom_mode: Mutex::new(loaded_session.default_zoom_mode.clone().unwrap_or_else(|| "fitPage".to_string())),
+            notes_sort: Mutex::new(loaded_session.notes_sort.clone().unwrap_or_else(|| "page".to_string())),
+            bookmarks_sort: Mutex::new(loaded_session.bookmarks_sort.clone().unwrap_or_else(|| "page".to_string())),
+            last_open_dir: Mutex::new(loaded_session.last_open_dir.clone()),
+            activity_bar: Mutex::new(loaded_session.activity_bar.clone()),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
+            set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar,
         ])
         .setup(move |app| {
             // This app only has a File menu, imitating VS Code's menu bar —
@@ -674,7 +730,15 @@ pub fn run() {
                     let open_files = app_state.as_ref().map(|s| s.open_files.lock().unwrap().clone()).unwrap_or_default();
                     let active_file = app_state.as_ref().and_then(|s| s.active_file.lock().unwrap().clone());
                     let mark_display = app_state.as_ref().map(|s| s.mark_display.lock().unwrap().clone());
-                    session::save(&session_path_for_close, &session::Session { open_files, active_file, window: window_geometry, mark_display });
+                    let default_zoom_mode = app_state.as_ref().map(|s| s.default_zoom_mode.lock().unwrap().clone());
+                    let notes_sort = app_state.as_ref().map(|s| s.notes_sort.lock().unwrap().clone());
+                    let bookmarks_sort = app_state.as_ref().map(|s| s.bookmarks_sort.lock().unwrap().clone());
+                    let last_open_dir = app_state.as_ref().and_then(|s| s.last_open_dir.lock().unwrap().clone());
+                    let activity_bar = app_state.as_ref().map(|s| s.activity_bar.lock().unwrap().clone()).unwrap_or_default();
+                    session::save(&session_path_for_close, &session::Session {
+                        open_files, active_file, window: window_geometry, mark_display,
+                        default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
+                    });
                 }
             });
 

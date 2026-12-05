@@ -16,6 +16,28 @@ pub struct Session {
     // session.toml, or first run).
     #[serde(default)]
     pub mark_display: Option<String>,
+    // "fitWidth" | "fitPage" | "original" — applied once when a document is
+    // first opened. Defaults to "fitPage" when missing.
+    #[serde(default)]
+    pub default_zoom_mode: Option<String>,
+    // "page" | "time" — the Sticky Notes/Bookmarks panels' own sort order.
+    #[serde(default)]
+    pub notes_sort: Option<String>,
+    #[serde(default)]
+    pub bookmarks_sort: Option<String>,
+    // Folder the native Open dialog starts in — the last file's own folder.
+    #[serde(default)]
+    pub last_open_dir: Option<String>,
+    // Activity Bar icon order + which are shown — empty means "use the
+    // built-in default order, all visible" (older session.toml, or first run).
+    #[serde(default)]
+    pub activity_bar: Vec<ActivityBarItem>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct ActivityBarItem {
+    pub kind: String,
+    pub visible: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy)]
