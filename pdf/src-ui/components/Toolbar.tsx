@@ -257,7 +257,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
                     onClick={() => onChangePenWidth(w)}
                     title={`${w}pt`}
                   >
-                    <span className="pdf-pen-width-dot" style={{ width: Math.min(26, 4 + w * 2), height: Math.min(26, 4 + w * 2) }} />
+                    <span className="pdf-pen-width-dot" style={{ width: Math.min(28, 4 + w * 2), height: Math.min(28, 4 + w * 2) }} />
                   </button>
                 ))}
               </div>

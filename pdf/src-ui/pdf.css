@@ -793,12 +793,15 @@ button { cursor: pointer; }
 /* Draw's color row: 5 basic presets (plain buttons, same shape as Highlight's
    own swatches) followed by a real <input type="color"> for anything else —
    on WebView2/Chromium that opens Windows' own system color picker dialog.
-   Six items at the same 28px size as Highlight's own 5-item row, with a
-   tighter 8px gap (Highlight uses 12px) — together these fill the dropdown's
-   fixed 240px width edge to edge instead of leaving a dead strip after the
-   last item (6*28 + 5*8 = 208px of 212px usable, vs. 196px at the smaller
-   26px size this used to be, which left a visible 16px gap on the right). */
-.pdf-pen-colors { display: flex; gap: 8px; }
+   justify-content: space-between stretches the row across the dropdown's
+   full content width and puts the gap's slack *between* items instead of
+   dumping it all after the last one — this used to be a fixed 8px gap
+   with 6 items (28px each) sized to roughly match .pdf-highlight-menu's
+   content width, but that depended on correctly guessing the box's content
+   width vs. border-box, got it wrong, and still left a large visible strip
+   after the last item. space-between fills whatever the real width turns
+   out to be, so it isn't fragile to that kind of math mistake. */
+.pdf-pen-colors { display: flex; gap: 8px; justify-content: space-between; }
 .pdf-pen-color-swatch {
   width: 28px;
   height: 28px;
@@ -843,8 +846,11 @@ button { cursor: pointer; }
    Highlight's own menu contents). Six choices, previewed as a filled circle
    sized to each one's actual stroke width rather than a label; the dot's
    own size is set inline in Toolbar.tsx since it scales continuously with
-   the width value, not from a fixed set of named sizes. */
-.pdf-pen-widths { display: flex; gap: 8px; }
+   the width value, not from a fixed set of named sizes. Same
+   justify-content: space-between as pdf-pen-colors above, for the same
+   reason — fills the row's real width instead of leaving a dead strip
+   after the last item. */
+.pdf-pen-widths { display: flex; gap: 8px; justify-content: space-between; }
 .pdf-pen-width-btn {
   width: 28px;
   height: 28px;
