@@ -331,9 +331,12 @@ export function App() {
   // current view position as a ratio (the Viewer handles that), while
   // scrollEpoch means "jump to the top of the page"; bumping it on every zoom
   // used to lose your place and snap back to the top of the page.
+  // Manual zoom always drops to Original Size (starting from the dpi it
+  // lands on) — otherwise Fit Width/Fit Page would silently snap it back on
+  // the next viewport/rotation change.
   function handle_zoom(next_dpi: number) {
     if (!active) return
-    patch_doc(active.path, { dpi: next_dpi })
+    patch_doc(active.path, { dpi: next_dpi, zoomMode: 'original' })
   }
 
   function handle_rotate() {
