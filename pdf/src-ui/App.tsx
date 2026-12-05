@@ -18,7 +18,7 @@ import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLa
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
-import { load_recent, push_recent } from './recent'
+import { load_recent, push_recent, remove_recent } from './recent'
 import type { AnnotationInfo, DocumentSearchResult, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
 
@@ -599,7 +599,14 @@ export function App() {
             <AnnotationPanel title="Bookmarks" kind="bookmark" hasDoc={!!active} annotations={annotations}
               onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
           )}
-          {panel === 'timeline' && <TimelinePanel recent={recent} onOpen={open_path} />}
+          {panel === 'timeline' && (
+            <TimelinePanel
+              recent={recent}
+              openPaths={docs.map((d) => d.path)}
+              onOpen={open_path}
+              onRemove={(path) => set_recent(remove_recent(path))}
+            />
+          )}
           <div
             className={`pdf-sidepanel-resize ${resizing ? 'pdf-sidepanel-resize-active' : ''}`}
             onMouseDown={() => set_resizing(true)}

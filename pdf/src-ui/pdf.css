@@ -420,6 +420,60 @@ button { cursor: pointer; }
 .pdf-timeline-row svg { flex-shrink: 0; color: #9b9b9b; }
 .pdf-timeline-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf-timeline-time { color: var(--pdf-text-dim); font-size: 11px; flex-shrink: 0; }
+
+.pdf-timeline-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+}
+.pdf-timeline-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 86px;
+  cursor: pointer;
+}
+.pdf-timeline-thumb-image, .pdf-timeline-thumb-placeholder {
+  border: 1px solid var(--pdf-border);
+  border-radius: 3px;
+  background: #ffffff;
+}
+.pdf-timeline-thumb-placeholder {
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9b9b9b;
+}
+.pdf-timeline-thumb-name {
+  width: 100%;
+  font-size: 11px;
+  color: var(--pdf-text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdf-timeline-thumb-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--pdf-text-dim);
+}
+.pdf-timeline-thumb:hover .pdf-timeline-thumb-remove { display: inline-flex; }
+.pdf-timeline-thumb-remove:hover { color: var(--pdf-accent); }
 .pdf-outline-row:hover { background: var(--pdf-border); }
 .pdf-outline-row-active { background: #fde2e2; color: var(--pdf-accent); }
 .pdf-outline-chevron {
