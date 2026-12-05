@@ -61,6 +61,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
+  const retry_ref = useRef<Record<number, number>>({})
+  // Pages that failed to render 3 times in a row — shown with an explicit
+  // "failed, tap to retry" placeholder instead of a spinner stuck forever.
+  const [failed, set_failed] = useState<Set<number>>(new Set())
   const [pannable, set_pannable] = useState(false)
   const [dragging, set_dragging] = useState(false)
   const drag_ref = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null)
@@ -137,7 +141,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // (different-resolution) image stretched to the new size, quietly refetch
   // at the new resolution in the background, and swap in only what changed.
   // That way mashing the zoom buttons doesn't flash an empty "Loading..." box each time.
-  useEffect(() => { set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear(); set_pinned_marks(new Set()) }, [path])
+  useEffect(() => {
+    set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear(); set_pinned_marks(new Set())
+    retry_ref.current = {}; set_failed(new Set())
+  }, [path])
 
   // When the document's content changes (e.g. a sticky note was saved), just
   // invalidate the cache so we don't mistakenly think "dpi/rotation are the
@@ -179,6 +186,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageView])
 
+  // A failed render_page (e.g. a transient pdfium hiccup) used to leave the
+  // page silently stuck on "Loading..." forever — the surrounding effect
+  // only re-triggers ensure_loaded when scroll/zoom/rotation changes, so if
+  // the user doesn't touch anything after a failure, nothing ever retries.
+  // Now it retries a few times on its own, then shows an explicit
+  // failed state with a manual retry button instead of an endless spinner.
   function ensure_loaded(index: number) {
     if (index < 0 || index >= pageCount) return
     const key = `${dpi}:${rotation}`
@@ -188,10 +201,23 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     invoke<string>('render_page', { path, pageIndex: index, dpi, rotation })
       .then((b64) => {
         fresh_key_ref.current[index] = key
+        retry_ref.current[index] = 0
+        set_failed((prev) => (prev.has(index) ? (() => { const next = new Set(prev); next.delete(index); return next })() : prev))
         set_images((prev) => ({ ...prev, [index]: `data:image/png;base64,${b64}` }))
       })
-      .catch(() => { /* keep the previous image (if any) on failure */ })
+      .catch(() => {
+        const attempts = (retry_ref.current[index] ?? 0) + 1
+        retry_ref.current[index] = attempts
+        if (attempts < 3) setTimeout(() => ensure_loaded(index), 500 * attempts)
+        else set_failed((prev) => new Set(prev).add(index))
+      })
       .finally(() => { loading_ref.current.delete(load_key) })
+  }
+
+  function retry_page(index: number) {
+    retry_ref.current[index] = 0
+    set_failed((prev) => { const next = new Set(prev); next.delete(index); return next })
+    ensure_loaded(index)
   }
 
   useEffect(() => {
@@ -305,6 +331,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
                     />
+                  ) : failed.has(idx) ? (
+                    <div
+                      className="pdf-page-placeholder pdf-page-placeholder-error" style={{ width: page_w, height: page_h }}
+                      onContextMenu={(e) => handle_page_context_menu(e, idx)}
+                    >
+                      <span>Failed to load page {idx + 1}</span>
+                      <button onClick={() => retry_page(idx)}>Retry</button>
+                    </div>
                   ) : (
                     <div
                       className="pdf-page-placeholder" style={{ width: page_w, height: page_h }}

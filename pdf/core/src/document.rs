@@ -190,11 +190,17 @@ impl Document {
     }
 
     fn page_at(&self, page_index: usize) -> Result<PdfPage<'_>, CoreError> {
+        // Deliberately not `.pages().iter().nth(page_index)`: PdfPagesIterator's
+        // `next()` turns any single failed FPDF_LoadPage into `None`, and the
+        // standard Iterator contract treats that `None` as permanent exhaustion
+        // — so if even one earlier page index ever fails to load, `.nth()`
+        // reports every later index as out of range too, even though `.get()`
+        // on that later index directly would have worked fine. `.get()` loads
+        // only the requested page, so one bad page can't cascade into others.
         self.inner
             .pages()
-            .iter()
-            .nth(page_index)
-            .ok_or(CoreError::PageOutOfRange(page_index))
+            .get(page_index as PdfPageIndex)
+            .map_err(|_| CoreError::PageOutOfRange(page_index))
     }
 
     pub fn page_size(&self, page_index: usize) -> Result<PageSize, CoreError> {
@@ -301,7 +307,12 @@ impl Document {
     // leaves any other annotation type (possibly created by another tool) alone.
     pub fn list_annotations(&self) -> Vec<AnnotationInfo> {
         let mut out = Vec::new();
-        for (page_index, page) in self.inner.pages().iter().enumerate() {
+        // Walk indices directly (via page_at/`.get()`) rather than
+        // `.pages().iter()` — that iterator stops at the first page that
+        // fails to load, which would silently drop every later page's
+        // annotations too (see the comment on page_at).
+        for page_index in 0..self.page_count() {
+            let Ok(page) = self.page_at(page_index) else { continue };
             for (annotation_index, annotation) in page.annotations().iter().enumerate() {
                 if annotation.annotation_type() != PdfPageAnnotationType::Text {
                     continue;

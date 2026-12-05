@@ -555,6 +555,16 @@ button { cursor: pointer; }
   color: var(--pdf-text-dim);
   font-size: 13px;
 }
+.pdf-page-placeholder-error { flex-direction: column; gap: 8px; color: var(--pdf-accent); }
+.pdf-page-placeholder-error button {
+  border: 1px solid var(--pdf-accent);
+  background: transparent;
+  color: var(--pdf-accent);
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.pdf-page-placeholder-error button:hover { background: #fde2e2; }
 
 .pdf-page-row {
   display: flex;
