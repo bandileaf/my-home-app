@@ -754,6 +754,11 @@ fn ask_ai(path: String, question: String, app: tauri::AppHandle, state: AS<'_>) 
         let command = state.ai_command.lock().unwrap().clone();
         let api_key = state.ai_api_key.lock().unwrap().clone();
         log_state.log(&format!("ask_ai: 요청 path={} question={:?}", path, question));
+        let started = Instant::now();
+        let path_for_done = path.clone();
+        let path_for_error = path.clone();
+        let log_done = Arc::clone(&log_state);
+        let log_error = Arc::clone(&log_state);
 
         ai::ask(
             &command,
@@ -761,8 +766,14 @@ fn ask_ai(path: String, question: String, app: tauri::AppHandle, state: AS<'_>) 
             &text,
             &question,
             move |delta| { let _ = app_chunk.emit("ai:chunk", serde_json::json!({ "delta": delta })); },
-            move || { let _ = app_done.emit("ai:done", serde_json::json!({})); },
-            move |msg| { let _ = app_error.emit("ai:error", serde_json::json!({ "message": msg })); },
+            move || {
+                log_done.log(&format!("ask_ai: 성공 path={} elapsed_ms={}", path_for_done, started.elapsed().as_millis()));
+                let _ = app_done.emit("ai:done", serde_json::json!({}));
+            },
+            move |msg| {
+                log_error.log(&format!("ask_ai: 실패 path={} err={}", path_for_error, msg));
+                let _ = app_error.emit("ai:error", serde_json::json!({ "message": msg }));
+            },
         )
         .await;
     });
