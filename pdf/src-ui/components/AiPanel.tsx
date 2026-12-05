@@ -48,6 +48,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   const [turns, set_turns] = useState<AiTurn[]>([])
   const [loading, set_loading] = useState(false)
   const [keep_dialog_open, set_keep_dialog_open] = useState(false)
+  const [keep_error, set_keep_error] = useState<string | null>(null)
   const messages_ref = useRef<HTMLDivElement>(null)
   // The id of the request `loading` is currently waiting on — used to make
   // sure a stale ai:done/ai:error from a request the user has navigated
@@ -61,6 +62,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   useEffect(() => {
     set_loading(false)
     set_keep_dialog_open(false)
+    set_keep_error(null)
     active_request_id_ref.current = null
     if (!path) {
       set_turns([])
@@ -137,15 +139,15 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   function keep() {
     if (!path) return
     void invoke('set_chat_history', { path, json: JSON.stringify(turns) })
-      .then(onChanged)
-      .finally(() => set_keep_dialog_open(false))
+      .then(() => { onChanged(); set_keep_dialog_open(false) })
+      .catch((e) => set_keep_error(String(e)))
   }
 
   function delete_kept() {
     if (!path) return
     void invoke('delete_chat_history', { path })
-      .then(onChanged)
-      .finally(() => set_keep_dialog_open(false))
+      .then(() => { onChanged(); set_keep_dialog_open(false) })
+      .catch((e) => set_keep_error(String(e)))
   }
 
   useTestAction('AI_KEEP_DIALOG_OPEN', () => set_keep_dialog_open(true))
@@ -163,7 +165,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
         <div className="pdf-ai-header-actions">
           <button
             className="pdf-ai-icon-btn"
-            onClick={() => set_keep_dialog_open(true)}
+            onClick={() => { set_keep_error(null); set_keep_dialog_open(true) }}
             disabled={!path}
             title="Keep this conversation in the PDF"
           >
@@ -180,12 +182,13 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
           <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pdf-modal-body">
               이 대화 내용을 PDF 파일 안에 보관합니다. 일부 PDF 뷰어는 이런 첨부 내용을 표시하지 못해 호환성 문제가 될 수 있습니다. 계속할까요?
+              {keep_error && <div className="pdf-ai-error">{keep_error}</div>}
             </div>
             <div className="pdf-modal-actions pdf-modal-actions-split">
               <button className="pdf-modal-btn" onClick={delete_kept}>Delete</button>
               <div className="pdf-modal-actions-group">
-                <button className="pdf-modal-btn" onClick={() => set_keep_dialog_open(false)}>No</button>
                 <button className="pdf-modal-btn pdf-modal-btn-primary" onClick={keep}>Yes</button>
+                <button className="pdf-modal-btn" onClick={() => set_keep_dialog_open(false)}>No</button>
               </div>
             </div>
           </div>
