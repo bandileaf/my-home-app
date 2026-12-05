@@ -826,6 +826,8 @@ export function App() {
               annotations={annotations}
               markDisplay={mark_display}
               highlightMode={highlight_mode}
+              highlightColor={highlight_color}
+              highlightTextOnly={highlight_text_only}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}

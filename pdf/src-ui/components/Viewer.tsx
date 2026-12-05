@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import { unrotate_fraction, type AnnotationInfo, type MarkDisplay, type PageSize } from '../types'
+import { HIGHLIGHT_COLOR_RGB, unrotate_fraction, type AnnotationInfo, type HighlightColor, type MarkDisplay, type PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -51,6 +51,8 @@ interface ViewerProps {
   annotations: AnnotationInfo[]
   markDisplay: MarkDisplay
   highlightMode: boolean
+  highlightColor: HighlightColor
+  highlightTextOnly: boolean
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
@@ -69,7 +71,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, highlightTextOnly, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -351,6 +353,51 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     }
   }
 
+  // While dragging with "텍스트만 강조 표시" on, the live preview should hug
+  // the actual text lines it's crossing (like a real highlighter pen
+  // following the words) instead of showing one plain rectangle — so this
+  // mirrors add_highlight's text_only narrowing using the page's cached line
+  // rects, clipped to the drag's current horizontal extent for a close
+  // approximation without a backend round trip on every mouse move. Falls
+  // back to a single rectangle (raw-rect mode, or text rects not cached yet).
+  function highlight_preview_boxes(
+    idx: number,
+    d: { u1: number; v1: number; u2: number; v2: number },
+  ): { left: number; top: number; width: number; height: number }[] {
+    const whole_box = {
+      left: Math.min(d.u1, d.u2) * page_w,
+      top: Math.min(d.v1, d.v2) * page_h,
+      width: Math.abs(d.u2 - d.u1) * page_w,
+      height: Math.abs(d.v2 - d.v1) * page_h,
+    }
+    const lines = text_rects[idx]
+    if (!highlightTextOnly || !pageSize || !lines || lines.length === 0) return [whole_box]
+
+    const a = unrotate_fraction(d.u1, d.v1, rotation)
+    const b = unrotate_fraction(d.u2, d.v2, rotation)
+    const drag_left = Math.min(a.u0, b.u0) * pageSize.width
+    const drag_right = Math.max(a.u0, b.u0) * pageSize.width
+    const drag_top = pageSize.height * (1 - Math.min(a.v0, b.v0))
+    const drag_bottom = pageSize.height * (1 - Math.max(a.v0, b.v0))
+
+    const boxes: { left: number; top: number; width: number; height: number }[] = []
+    for (const [l, bo, r, t] of lines) {
+      if (r < drag_left || l > drag_right || t < drag_bottom || bo > drag_top) continue
+      const cl = Math.max(l, drag_left)
+      const cr = Math.min(r, drag_right)
+      if (cr <= cl) continue
+      const c1 = rotate_fraction(cl / pageSize.width, 1 - bo / pageSize.height, rotation)
+      const c2 = rotate_fraction(cr / pageSize.width, 1 - t / pageSize.height, rotation)
+      boxes.push({
+        left: Math.min(c1.u, c2.u) * page_w,
+        top: Math.min(c1.v, c2.v) * page_h,
+        width: Math.abs(c2.u - c1.u) * page_w,
+        height: Math.abs(c2.v - c1.v) * page_h,
+      })
+    }
+    return boxes.length > 0 ? boxes : [whole_box]
+  }
+
   // pdfium's own icon for these annotations is hidden (see core's
   // add_text_annotation) — this draws our own in its place, centered on the
   // same square footprint, so it survives rotation/zoom like any other overlay.
@@ -447,17 +494,16 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                     </div>
                   )}
                   {render_marks(idx)}
-                  {drag_select && drag_select.pageIndex === idx && (
-                    <div
-                      className="pdf-highlight-drag"
-                      style={{
-                        left: Math.min(drag_select.u1, drag_select.u2) * page_w,
-                        top: Math.min(drag_select.v1, drag_select.v2) * page_h,
-                        width: Math.abs(drag_select.u2 - drag_select.u1) * page_w,
-                        height: Math.abs(drag_select.v2 - drag_select.v1) * page_h,
-                      }}
-                    />
-                  )}
+                  {drag_select && drag_select.pageIndex === idx && highlight_preview_boxes(idx, drag_select).map((box, i) => {
+                    const [r, g, b] = HIGHLIGHT_COLOR_RGB[highlightColor]
+                    return (
+                      <div
+                        key={i}
+                        className="pdf-highlight-drag"
+                        style={{ ...box, background: `rgba(${r}, ${g}, ${b}, 0.35)`, borderColor: `rgba(${r}, ${g}, ${b}, 0.8)` }}
+                      />
+                    )
+                  })}
                 </div>
               )
             })}

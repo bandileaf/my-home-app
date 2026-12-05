@@ -586,10 +586,13 @@ button { cursor: pointer; }
 .pdf-page-image-text-hover { cursor: text; }
 
 .pdf-highlight-drag {
+  /* background/border color come from the chosen highlight color inline
+     (Viewer.tsx) — one of these renders per touched text line in "텍스트만
+     강조 표시" mode, so it reads as the pen following the words as you drag,
+     not one plain box spanning the whole selection. */
   position: absolute;
   pointer-events: none;
-  background: rgba(253, 224, 71, 0.35);
-  border: 1px solid rgba(234, 179, 8, 0.8);
+  border: 1px solid transparent;
 }
 
 /* Same idea as scrollBeyondLastLine: lets you scroll about one more screen's worth past the end of the document */
