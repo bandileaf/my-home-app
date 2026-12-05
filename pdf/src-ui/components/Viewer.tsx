@@ -92,8 +92,15 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // fetched lazily the first time it's visible while editMode is on.
   // Indices are only valid against the fetch they came from, so any add/
   // delete (refreshToken) invalidates the whole cache rather than patching it.
-  const [highlights, set_highlights] = useState<Record<number, HighlightInfo[]>>({})
-  const highlights_pending_ref = useRef<Set<number>>(new Set())
+  // Keyed "pageIndex:refreshToken" rather than just pageIndex — an add/delete
+  // bumps refreshToken, and keying on it (same idea as fresh_key_ref's
+  // "index:dpi:rotation") guarantees a fresh fetch instead of racing the
+  // separate "clear the cache" effect: that reset and this fetch both fire
+  // from the same refreshToken change, so the fetch's closure could still
+  // see the pre-clear cache and skip re-fetching a page that had, say, a
+  // stale empty list cached from before the addition.
+  const [highlights, set_highlights] = useState<Record<string, HighlightInfo[]>>({})
+  const highlights_pending_ref = useRef<Set<string>>(new Set())
   const [selected_highlight, set_selected_highlight] = useState<{ pageIndex: number; highlightIndex: number } | null>(null)
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
@@ -145,9 +152,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // Re-checks overflow whenever zoom/rotation/page view changes a row's size.
   useEffect(() => { check_overflow() }, [page_w, page_h, pages_per_row])
 
-  // Dragging to pan is only available while overflowing with the hand cursor (pannable).
+  // Dragging to pan is only available while overflowing with the hand cursor
+  // (pannable) — and never while a highlight drag is starting on the same
+  // mousedown (handle_highlight_mouse_down below no longer stops propagation
+  // to get here, since that also blocked Toolbar's own window-level
+  // outside-click listener from closing its dropdown once a highlight drag
+  // started on the page).
   function handle_mouse_down(e: React.MouseEvent) {
-    if (!pannable || e.button !== 0) return
+    if (highlightMode || !pannable || e.button !== 0) return
     const el = container_ref.current
     if (!el) return
     e.preventDefault()
@@ -189,12 +201,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // invalidate the cache so we don't mistakenly think "dpi/rotation are the
   // same, no need to refetch" (the actual refetch happens because the
   // ensure_loaded effect below has refreshToken in its deps). Highlights'
-  // own cache is wiped outright rather than just invalidated — an add/delete
-  // shifts every later highlight_index on that page, so a stale entry would
-  // point at the wrong one.
+  // own cache doesn't need clearing here — it's keyed by refreshToken itself
+  // (see the comment on its declaration) — but the current selection does,
+  // since an add/delete shifts every later highlight_index on that page, so
+  // a stale selection could point at the wrong one (or the one just deleted).
   useEffect(() => {
     fresh_key_ref.current = {}
-    set_highlights({}); highlights_pending_ref.current.clear(); set_selected_highlight(null)
+    set_selected_highlight(null)
   }, [refreshToken])
 
   // Leaving edit mode drops the selection so it doesn't silently come back bold on re-entry.
@@ -269,12 +282,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   }
 
   function ensure_highlights(idx: number) {
-    if (highlights[idx] || highlights_pending_ref.current.has(idx)) return
-    highlights_pending_ref.current.add(idx)
+    const key = `${idx}:${refreshToken}`
+    if (highlights[key] || highlights_pending_ref.current.has(key)) return
+    highlights_pending_ref.current.add(key)
     invoke<HighlightInfo[]>('list_highlights', { path, pageIndex: idx })
-      .then((list) => set_highlights((prev) => ({ ...prev, [idx]: list })))
+      .then((list) => set_highlights((prev) => ({ ...prev, [key]: list })))
       .catch(() => {})
-      .finally(() => { highlights_pending_ref.current.delete(idx) })
+      .finally(() => { highlights_pending_ref.current.delete(key) })
   }
 
   useEffect(() => {
@@ -298,8 +312,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     // deselect. (Doesn't run at all if a highlight's own handler caught it first.)
     if (editMode) set_selected_highlight(null)
     if (!highlightMode || e.button !== 0) return
+    // No e.stopPropagation() here (React's synthetic stopPropagation calls
+    // the real native one too) — it used to stop this mousedown from ever
+    // reaching Toolbar's window-level outside-click listener, so its
+    // Highlight dropdown couldn't close once you started dragging on the
+    // page. handle_mouse_down's own pan-drag guard above covers the one
+    // thing stopping propagation was actually protecting against.
     e.preventDefault()
-    e.stopPropagation()
     const rect = e.currentTarget.getBoundingClientRect()
     const u1 = (e.clientX - rect.left) / rect.width
     const v1 = (e.clientY - rect.top) / rect.height
@@ -457,7 +476,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     idx: number,
   ): { highlightIndex: number; left: number; top: number; width: number; height: number }[] {
     if (!pageSize) return []
-    const list = highlights[idx]
+    const list = highlights[`${idx}:${refreshToken}`]
     if (!list) return []
     return list.map((h) => {
       const c1 = rotate_fraction(h.leftPt / pageSize.width, 1 - h.bottomPt / pageSize.height, rotation)
