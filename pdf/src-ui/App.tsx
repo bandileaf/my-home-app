@@ -5,6 +5,8 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
+import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
+import { SettingsDialog } from './components/SettingsDialog'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
 import { ThumbnailPanel } from './components/ThumbnailPanel'
@@ -20,13 +22,25 @@ import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
-import type { AnnotationInfo, DocumentSearchResult, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
+import type {
+  ActivityBarItem, AnnotationInfo, AnnotationSort, DefaultZoomMode, DocumentSearchResult, MarkDisplay,
+  Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope,
+} from './types'
 import './pdf.css'
 
 const DEFAULT_DPI = 150
 const DEFAULT_SIDEPANEL_WIDTH = 240
 const MIN_SIDEPANEL_WIDTH = 170
 const MAX_SIDEPANEL_WIDTH = 480
+
+const DEFAULT_ACTIVITY_ITEMS: ActivityBarItem[] = [
+  { kind: 'pages', visible: true },
+  { kind: 'thumbnails', visible: true },
+  { kind: 'search', visible: true },
+  { kind: 'notes', visible: true },
+  { kind: 'bookmarks', visible: true },
+  { kind: 'timeline', visible: true },
+]
 
 interface OpenDoc {
   path: string
@@ -89,6 +103,7 @@ export function App() {
   const [context_menu, set_context_menu] = useState<PageContextInfo | null>(null)
   const [note_editor, set_note_editor] = useState<NoteEditorState | null>(null)
   const [tab_menu, set_tab_menu] = useState<TabMenuState | null>(null)
+  const [activity_menu, set_activity_menu] = useState<ActivityBarMenuState | null>(null)
   // Popup for cases like print/save/search where "the document on screen is
   // fine, only this action failed" — different from Viewer's full-screen error
   // (used when the document itself can't be opened).
@@ -96,6 +111,12 @@ export function App() {
   const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
   const [mark_display, set_mark_display] = useState<MarkDisplay>('icon')
   const [unsaved_prompt, set_unsaved_prompt] = useState<UnsavedPrompt | null>(null)
+  const [default_zoom_mode, set_default_zoom_mode] = useState<DefaultZoomMode>('fitPage')
+  const [notes_sort, set_notes_sort] = useState<AnnotationSort>('page')
+  const [bookmarks_sort, set_bookmarks_sort] = useState<AnnotationSort>('page')
+  const [last_open_dir, set_last_open_dir] = useState<string | null>(null)
+  const [activity_items, set_activity_items] = useState<ActivityBarItem[]>(DEFAULT_ACTIVITY_ITEMS)
+  const [settings_open, set_settings_open] = useState(false)
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -120,8 +141,19 @@ export function App() {
   // (open_path makes each file active as it opens, so we need to override
   // that once more at the end).
   useEffect(() => {
-    invoke<{ openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay }>('take_startup_state').then(async ({ openFiles, activeFile, markDisplay }) => {
+    invoke<{
+      openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
+      defaultZoomMode: DefaultZoomMode; notesSort: AnnotationSort; bookmarksSort: AnnotationSort
+      lastOpenDir: string | null; activityBar: ActivityBarItem[]
+    }>('take_startup_state').then(async ({
+      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar,
+    }) => {
       set_mark_display(markDisplay)
+      set_default_zoom_mode(defaultZoomMode)
+      set_notes_sort(notesSort)
+      set_bookmarks_sort(bookmarksSort)
+      set_last_open_dir(lastOpenDir)
+      if (activityBar.length > 0) set_activity_items(activityBar)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -262,8 +294,15 @@ export function App() {
   }, [])
 
   async function handle_open() {
-    const picked = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
-    if (typeof picked === 'string') await open_path(picked)
+    const picked = await open({
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      defaultPath: last_open_dir ?? undefined,
+    }).catch(() => null)
+    if (typeof picked !== 'string') return
+    const dir = dirname(picked)
+    set_last_open_dir(dir)
+    void invoke('set_last_open_dir', { dir })
+    await open_path(picked)
   }
 
   function handle_close_doc(path: string) {
@@ -328,6 +367,31 @@ export function App() {
     })
   }
 
+  function persist_activity_items(items: ActivityBarItem[]) {
+    set_activity_items(items)
+    void invoke('set_activity_bar', { items })
+    // If that just hid the currently open panel, fall back to the first one
+    // still visible rather than leaving the sidebar on a panel with no icon.
+    const still_visible = items.some((it) => it.visible && it.kind === panel)
+    if (!still_visible) {
+      const fallback = items.find((it) => it.visible)
+      if (fallback) set_panel(fallback.kind as SidePanelKind)
+    }
+  }
+
+  function handle_activity_move(kind: SidePanelKind, dir: -1 | 1) {
+    const index = activity_items.findIndex((it) => it.kind === kind)
+    const swap_with = index + dir
+    if (index < 0 || swap_with < 0 || swap_with >= activity_items.length) return
+    const next = [...activity_items]
+    ;[next[index], next[swap_with]] = [next[swap_with], next[index]]
+    persist_activity_items(next)
+  }
+
+  function handle_activity_toggle_visible(kind: SidePanelKind) {
+    persist_activity_items(activity_items.map((it) => (it.kind === kind ? { ...it, visible: !it.visible } : it)))
+  }
+
   // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS
   // fullscreen and strips out the toolbar/sidebar/tab bar/status bar, showing
   // one page at a time filling the screen. Saves dpi/pageView before entering
@@ -352,16 +416,24 @@ export function App() {
     else void enter_presentation()
   }
 
-  // Default zoom (Fit Page) when a document is opened — applied exactly once,
-  // the moment both pageSize and viewport_size become known (whichever arrives
-  // first). See the comment in open_path for why we don't compute it right away.
+  // Default zoom when a document is opened (Settings: Fit Width/Fit Page/
+  // Original Size) — applied exactly once, the moment both pageSize and
+  // viewport_size become known (whichever arrives first). See the comment in
+  // open_path for why we don't compute it right away.
   useEffect(() => {
     if (!active || active.initialFitDone || !active.pageSize) return
     if (viewport_size.width === 0 || viewport_size.height === 0) return
-    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
-    patch_doc(active.path, { dpi, initialFitDone: true })
+    if (default_zoom_mode === 'original') {
+      patch_doc(active.path, { initialFitDone: true })
+    } else if (default_zoom_mode === 'fitWidth') {
+      const dpi = compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width)
+      patch_doc(active.path, { dpi, initialFitDone: true })
+    } else {
+      const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
+      patch_doc(active.path, { dpi, initialFitDone: true })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation])
+  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation, default_zoom_mode])
 
   // While in presentation mode, or while the Fit Page toggle is on, keep
   // re-fitting dpi to Fit Page whenever the viewport/document size changes
@@ -626,7 +698,16 @@ export function App() {
       />
       )}
       <div className="pdf-main-row">
-        {!presentation && <ActivityBar active={panel} onChange={(k) => { set_panel(k); set_sidebar_visible(true) }} onOpen={handle_open} />}
+        {!presentation && (
+          <ActivityBar
+            items={activity_items}
+            active={panel}
+            onChange={(k) => { set_panel(k); set_sidebar_visible(true) }}
+            onOpen={handle_open}
+            onSettings={() => set_settings_open(true)}
+            onContextMenu={(clientX, clientY, targetKind) => set_activity_menu({ clientX, clientY, targetKind })}
+          />
+        )}
 
         {!presentation && sidebar_visible && (
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
@@ -648,10 +729,14 @@ export function App() {
           )}
           {panel === 'notes' && (
             <AnnotationPanel title="Sticky Notes" kind="note" hasDoc={!!active} annotations={annotations}
+              sort={notes_sort}
+              onChangeSort={(s) => { set_notes_sort(s); void invoke('set_annotation_sort', { kind: 'note', sort: s }) }}
               onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
           )}
           {panel === 'bookmarks' && (
             <AnnotationPanel title="Bookmarks" kind="bookmark" hasDoc={!!active} annotations={annotations}
+              sort={bookmarks_sort}
+              onChangeSort={(s) => { set_bookmarks_sort(s); void invoke('set_annotation_sort', { kind: 'bookmark', sort: s }) }}
               onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
           )}
           {panel === 'timeline' && (
@@ -731,6 +816,22 @@ export function App() {
       <Toast message={toast} onDismiss={() => set_toast(null)} />
 
       <ConfirmUnsavedDialog prompt={unsaved_prompt} onCancel={() => set_unsaved_prompt(null)} />
+
+      <ActivityBarMenu
+        menu={activity_menu}
+        items={activity_items}
+        onMoveUp={(k) => handle_activity_move(k, -1)}
+        onMoveDown={(k) => handle_activity_move(k, 1)}
+        onToggleVisible={handle_activity_toggle_visible}
+        onClose={() => set_activity_menu(null)}
+      />
+
+      <SettingsDialog
+        open={settings_open}
+        defaultZoomMode={default_zoom_mode}
+        onChangeDefaultZoomMode={(mode) => { set_default_zoom_mode(mode); void invoke('set_default_zoom_mode', { mode }) }}
+        onClose={() => set_settings_open(false)}
+      />
 
       <TabContextMenu
         menu={tab_menu}

@@ -154,6 +154,7 @@ button { cursor: pointer; }
   box-shadow: inset 2px 0 0 0 var(--pdf-accent);
 }
 .pdf-activity-sep { width: 28px; height: 1px; background: var(--pdf-border); margin: 6px 0; }
+.pdf-activity-spacer { flex: 1; }
 
 .pdf-sidepanel {
   flex-shrink: 0;
@@ -670,7 +671,10 @@ button { cursor: pointer; }
   color: var(--pdf-text);
 }
 .pdf-context-menu button:hover { background: var(--pdf-bg); }
+.pdf-context-menu button:disabled { opacity: 0.4; cursor: default; }
+.pdf-context-menu button:disabled:hover { background: transparent; }
 .pdf-context-menu-sep { height: 1px; background: var(--pdf-border); margin: 4px 2px; }
+.pdf-context-menu-check { display: inline-block; width: 16px; vertical-align: middle; color: var(--pdf-accent); }
 
 .pdf-note-editor {
   position: fixed;
@@ -858,6 +862,34 @@ button { cursor: pointer; }
   color: var(--pdf-text);
   line-height: 1.5;
   margin-bottom: 14px;
+}
+.pdf-modal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pdf-text);
+  margin-bottom: 12px;
+}
+.pdf-settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--pdf-text-dim);
+  margin-bottom: 8px;
+}
+.pdf-settings-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.pdf-settings-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--pdf-text);
+  cursor: pointer;
 }
 .pdf-modal-actions {
   display: flex;

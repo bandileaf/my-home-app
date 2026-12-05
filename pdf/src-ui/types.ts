@@ -63,3 +63,14 @@ export interface AnnotationInfo {
 // its text right there, 'icon' draws just the icon (hover for the text), and
 // 'hidden' draws neither.
 export type MarkDisplay = 'expanded' | 'icon' | 'hidden'
+
+// The zoom a newly opened document starts at.
+export type DefaultZoomMode = 'fitWidth' | 'fitPage' | 'original'
+
+// The Sticky Notes/Bookmarks panels' own sort order.
+export type AnnotationSort = 'page' | 'time'
+
+export interface ActivityBarItem {
+  kind: string
+  visible: boolean
+}

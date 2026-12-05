@@ -1,23 +1,22 @@
-import { useState } from 'react'
 import { StickyNote, Bookmark, Trash2, Hash, Clock } from 'lucide-react'
-import type { AnnotationInfo } from '../types'
-
-type AnnotationSort = 'page' | 'time'
+import type { AnnotationInfo, AnnotationSort } from '../types'
 
 interface AnnotationPanelProps {
   title: string
   kind: 'bookmark' | 'note'
   hasDoc: boolean
   annotations: AnnotationInfo[]
+  sort: AnnotationSort
+  onChangeSort: (sort: AnnotationSort) => void
   onJump: (pageIndex: number) => void
   onDelete: (item: AnnotationInfo) => void
 }
 
 // Sticky-note/bookmark panel — both follow the same shape ("collect one kind
 // of annotation, click to jump to its page, trash icon to delete"), so they
-// share this one component.
-export function AnnotationPanel({ title, kind, hasDoc, annotations, onJump, onDelete }: AnnotationPanelProps) {
-  const [sort, set_sort] = useState<AnnotationSort>('page')
+// share this one component. Sort order is lifted to the caller so it can be
+// persisted to session.toml.
+export function AnnotationPanel({ title, kind, hasDoc, annotations, sort, onChangeSort, onJump, onDelete }: AnnotationPanelProps) {
   const items = annotations
     .filter((a) => a.kind === kind)
     .sort((a, b) => sort === 'page'
@@ -33,14 +32,14 @@ export function AnnotationPanel({ title, kind, hasDoc, annotations, onJump, onDe
           <button
             className={`pdf-searchpanel-toggle ${sort === 'page' ? 'active' : ''}`}
             title="Sort by page"
-            onClick={() => set_sort('page')}
+            onClick={() => onChangeSort('page')}
           >
             <Hash size={13} />
           </button>
           <button
             className={`pdf-searchpanel-toggle ${sort === 'time' ? 'active' : ''}`}
             title="Sort by time added"
-            onClick={() => set_sort('time')}
+            onClick={() => onChangeSort('time')}
           >
             <Clock size={13} />
           </button>
