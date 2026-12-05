@@ -1257,6 +1257,16 @@ button { cursor: pointer; }
   justify-content: flex-end;
   gap: 8px;
 }
+/* AI panel's Keep dialog: Delete (wipes any previously kept history)
+   stays physically apart from Yes/No (confirm/cancel keeping the current
+   conversation) so it doesn't read as a third option in that same choice. */
+.pdf-modal-actions-split {
+  justify-content: space-between;
+}
+.pdf-modal-actions-group {
+  display: flex;
+  gap: 8px;
+}
 .pdf-modal-btn {
   border: 1px solid var(--pdf-border);
   border-radius: 4px;

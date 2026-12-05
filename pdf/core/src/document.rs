@@ -46,6 +46,8 @@ pub enum CoreError {
     Annotation(String),
     #[error("Failed to save PDF file: {0}")]
     Save(String),
+    #[error("Failed to modify PDF attachments: {0}")]
+    Attachment(String),
 }
 
 // Page size in points (1/72 inch) — lets the continuous-scroll viewer compute the
@@ -783,11 +785,63 @@ impl Document {
             })
             .collect())
     }
+
+    // The AI chat history is stored as a standard PDF file attachment
+    // (/EmbeddedFiles) rather than anything custom — pdfium has no general
+    // write access to document-level structures like the Outline tree, but
+    // attachments are a first-class feature it fully supports creating,
+    // reading and deleting, and they survive save() (FPDF_SaveAsCopy) like
+    // any other document content. Looked up by name since pdfium only
+    // offers index-based attachment access, not a find-by-name call.
+    fn find_chat_history_attachment_index(&self) -> Option<PdfAttachmentIndex> {
+        self.inner
+            .attachments()
+            .iter()
+            .position(|a| a.name() == CHAT_HISTORY_ATTACHMENT_NAME)
+            .map(|i| i as PdfAttachmentIndex)
+    }
+
+    // None means "no chat history has ever been kept in this document" —
+    // distinct from an empty history, which the frontend represents as "[]".
+    pub fn get_chat_history(&self) -> Option<String> {
+        let index = self.find_chat_history_attachment_index()?;
+        let bytes = self.inner.attachments().get(index).ok()?.save_to_bytes().ok()?;
+        String::from_utf8(bytes).ok()
+    }
+
+    // Replaces whatever chat history was previously kept (if any) with
+    // `json`, verbatim — the frontend owns the shape of this data, we just
+    // store and retrieve bytes.
+    pub fn set_chat_history(&mut self, json: &str) -> Result<(), CoreError> {
+        if let Some(index) = self.find_chat_history_attachment_index() {
+            self.inner
+                .attachments_mut()
+                .delete_at_index(index)
+                .map_err(|e| CoreError::Attachment(e.to_string()))?;
+        }
+        self.inner
+            .attachments_mut()
+            .create_attachment_from_bytes(CHAT_HISTORY_ATTACHMENT_NAME, json.as_bytes())
+            .map(|_| ())
+            .map_err(|e| CoreError::Attachment(e.to_string()))
+    }
+
+    // No-op (Ok) if nothing was ever kept — "delete" always succeeds.
+    pub fn delete_chat_history(&mut self) -> Result<(), CoreError> {
+        if let Some(index) = self.find_chat_history_attachment_index() {
+            self.inner
+                .attachments_mut()
+                .delete_at_index(index)
+                .map_err(|e| CoreError::Attachment(e.to_string()))?;
+        }
+        Ok(())
+    }
 }
 
 const SNIPPET_CONTEXT_BYTES: usize = 40;
 const STICKY_NOTE_SIZE: f32 = 18.0;
 const BOOKMARK_PREFIX: &str = "[!mark]";
+const CHAT_HISTORY_ATTACHMENT_NAME: &str = "family_pdf_ai_chat.json";
 
 // Shared render-config computation for render_page_png/render_page_rgba.
 // rotation_degrees is only valid as 0/90/180/270; 90/270 swap width and height.

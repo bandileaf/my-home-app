@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { X, Loader2 } from 'lucide-react'
+import { X, Loader2, Archive } from 'lucide-react'
 import { useTestAction } from '../test_action'
 
 const DEFAULT_QUESTION = '이 내용을 요약해줘'
@@ -20,6 +20,11 @@ interface AiPanelProps {
   width: number
   resizing: boolean
   onResizeStart: () => void
+  // Lets the parent mark the tab's Save indicator dirty — Keep/Delete only
+  // ever touch the in-memory document (same buffer-until-Save pattern as
+  // every other annotation), so the usual modified-state plumbing still
+  // needs telling.
+  onChanged: () => void
 }
 
 // Right-side panel mirroring the left Sidebar's own look (see .pdf-ai-panel
@@ -30,7 +35,7 @@ interface AiPanelProps {
 // never sees) live in Settings, not here — this panel is just the chat UI.
 // Width/resizing live in App.tsx (same split as the left Sidebar's own
 // resize handle) so a drag survives this component unmounting/remounting.
-export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPanelProps) {
+export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged }: AiPanelProps) {
   const [question, set_question] = useState(DEFAULT_QUESTION)
   // A growing list, not a single answer — asking again appends a new turn
   // instead of overwriting the previous one, so the whole conversation for
@@ -42,18 +47,42 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPan
   // and silently dropped if they don't land on any turn still in the list.
   const [turns, set_turns] = useState<AiTurn[]>([])
   const [loading, set_loading] = useState(false)
+  const [keep_dialog_open, set_keep_dialog_open] = useState(false)
   const messages_ref = useRef<HTMLDivElement>(null)
   // The id of the request `loading` is currently waiting on — used to make
   // sure a stale ai:done/ai:error from a request the user has navigated
   // away from can't clear `loading` for a different, still-running one.
   const active_request_id_ref = useRef<string | null>(null)
 
-  // A different document is a different conversation — don't carry one
-  // file's chat history into another when the active tab changes.
+  // A different document is a different conversation — reload whatever was
+  // Kept into *this* file (if anything) instead of carrying over the
+  // previous tab's turns. get_chat_history reads a PDF attachment, so it's
+  // only ever non-null if this document's own file was Kept into before.
   useEffect(() => {
-    set_turns([])
     set_loading(false)
+    set_keep_dialog_open(false)
     active_request_id_ref.current = null
+    if (!path) {
+      set_turns([])
+      return
+    }
+    let cancelled = false
+    invoke<string | null>('get_chat_history', { path })
+      .then((json) => {
+        if (cancelled) return
+        if (!json) {
+          set_turns([])
+          return
+        }
+        try {
+          const restored = JSON.parse(json) as AiTurn[]
+          set_turns(Array.isArray(restored) ? restored.map((t) => ({ ...t, loading: false })) : [])
+        } catch {
+          set_turns([])
+        }
+      })
+      .catch(() => set_turns([]))
+    return () => { cancelled = true }
   }, [path])
 
   useEffect(() => {
@@ -105,6 +134,24 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPan
 
   useTestAction('AI_ASK_SUBMIT', ask)
 
+  function keep() {
+    if (!path) return
+    void invoke('set_chat_history', { path, json: JSON.stringify(turns) })
+      .then(onChanged)
+      .finally(() => set_keep_dialog_open(false))
+  }
+
+  function delete_kept() {
+    if (!path) return
+    void invoke('delete_chat_history', { path })
+      .then(onChanged)
+      .finally(() => set_keep_dialog_open(false))
+  }
+
+  useTestAction('AI_KEEP_DIALOG_OPEN', () => set_keep_dialog_open(true))
+  useTestAction('AI_KEEP_CONFIRM', keep)
+  useTestAction('AI_KEEP_DELETE', delete_kept)
+
   return (
     <div className="pdf-ai-panel" style={{ width }}>
       <div
@@ -114,11 +161,36 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPan
       <div className="pdf-panel-header">
         <span>Ask AI</span>
         <div className="pdf-ai-header-actions">
+          <button
+            className="pdf-ai-icon-btn"
+            onClick={() => set_keep_dialog_open(true)}
+            disabled={!path}
+            title="Keep this conversation in the PDF"
+          >
+            <Archive size={14} />
+          </button>
           <button className="pdf-ai-icon-btn" onClick={onClose} title="Close">
             <X size={14} />
           </button>
         </div>
       </div>
+
+      {keep_dialog_open && (
+        <div className="pdf-modal-overlay" onClick={() => set_keep_dialog_open(false)}>
+          <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-modal-body">
+              이 대화 내용을 PDF 파일 안에 보관합니다. 일부 PDF 뷰어는 이런 첨부 내용을 표시하지 못해 호환성 문제가 될 수 있습니다. 계속할까요?
+            </div>
+            <div className="pdf-modal-actions pdf-modal-actions-split">
+              <button className="pdf-modal-btn" onClick={delete_kept}>Delete</button>
+              <div className="pdf-modal-actions-group">
+                <button className="pdf-modal-btn" onClick={() => set_keep_dialog_open(false)}>No</button>
+                <button className="pdf-modal-btn pdf-modal-btn-primary" onClick={keep}>Yes</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Chat-style layout: every past question/answer stays visible and
           scrolls here, newest at the bottom; the question box + Ask button

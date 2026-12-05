@@ -963,6 +963,7 @@ export function App() {
             width={ai_panel_width}
             resizing={ai_resizing}
             onResizeStart={() => set_ai_resizing(true)}
+            onChanged={() => { if (active) patch_doc(active.path, { modified: true }) }}
           />
         )}
       </div>

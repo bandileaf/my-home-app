@@ -428,6 +428,72 @@ async fn add_highlight(
     result
 }
 
+// The AI panel's "Keep" button: embeds the current conversation (JSON,
+// shape owned entirely by the frontend) as a PDF attachment. Only changes
+// the in-memory document — same buffer-until-Save pattern as every other
+// annotation command. Needs get_mut (not add_highlight's get) because
+// writing an attachment goes through pdfium's attachments_mut(), unlike
+// page content objects which mutate through an owned PdfPage value.
+#[tauri::command]
+async fn set_chat_history(path: String, json: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = state.docs.lock().unwrap();
+        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+        doc.set_chat_history(&json).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("set_chat_history: 성공 path={}", path)),
+        Err(e) => log_state.log(&format!("set_chat_history: 실패 path={} err={}", path, e)),
+    }
+    result
+}
+
+// Called when a document opens, so the AI panel can restore whatever
+// conversation was previously kept instead of starting empty. None means
+// nothing was ever kept, as opposed to an empty conversation.
+#[tauri::command]
+async fn get_chat_history(path: String, state: AS<'_>) -> Result<Option<String>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        Ok(doc.get_chat_history())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// The AI panel's Keep-dialog "Delete" option — wipes any previously kept
+// chat history. A no-op success if nothing was ever kept. Only changes the
+// in-memory document.
+#[tauri::command]
+async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = state.docs.lock().unwrap();
+        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+        doc.delete_chat_history().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("delete_chat_history: 성공 path={}", path)),
+        Err(e) => log_state.log(&format!("delete_chat_history: 실패 path={} err={}", path, e)),
+    }
+    result
+}
+
 // points are already in that page's own PDF coordinates (same system as
 // add_highlight's rect) — the frontend samples and converts the drag's
 // mousemove points before sending them. Only changes the in-memory
@@ -996,6 +1062,7 @@ pub fn run() {
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
             list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai, set_edit_mode,
+            set_chat_history, get_chat_history, delete_chat_history,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
