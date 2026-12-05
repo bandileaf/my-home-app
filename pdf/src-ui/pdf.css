@@ -689,6 +689,66 @@ button { cursor: pointer; }
 .pdf-context-menu-sep { height: 1px; background: var(--pdf-border); margin: 4px 2px; }
 .pdf-context-menu-check { display: inline-block; width: 16px; vertical-align: middle; color: var(--pdf-accent); }
 
+/* ── Toolbar's Highlight color/options dropdown ── */
+
+.pdf-toolbar-dropdown { position: relative; display: inline-flex; align-items: center; }
+.pdf-highlight-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  background: #ffffff;
+  border: 1px solid var(--pdf-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  padding: 14px;
+  width: 240px;
+}
+.pdf-highlight-menu-title { font-size: 13px; font-weight: 600; color: var(--pdf-text); margin-bottom: 10px; }
+.pdf-highlight-colors { display: flex; gap: 12px; }
+.pdf-highlight-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.pdf-highlight-swatch.selected {
+  outline: 2px solid var(--pdf-accent);
+  outline-offset: 2px;
+}
+.pdf-highlight-menu-sep { height: 1px; background: var(--pdf-border); margin: 12px -14px; }
+.pdf-highlight-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--pdf-text);
+  cursor: pointer;
+}
+.pdf-switch {
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--pdf-border);
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.pdf-switch.on { background: var(--pdf-accent); justify-content: flex-end; }
+.pdf-switch-knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
 .pdf-note-editor {
   position: fixed;
   z-index: 1000;

@@ -1,10 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, Languages, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
 import type { MarkDisplay } from '../types'
+
+type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'red'
+
+const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
+  { value: 'yellow', hex: '#fde047' },
+  { value: 'green', hex: '#4ade80' },
+  { value: 'blue', hex: '#7dd3fc' },
+  { value: 'pink', hex: '#f9a8d4' },
+  { value: 'red', hex: '#ef4444' },
+]
 
 // Governs sticky notes ("post-it") only — bookmark icons always show and
 // aren't affected by this.
@@ -51,8 +61,28 @@ const MAX_DPI = 400
 // now and do nothing when clicked (planned for later).
 export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
+  // Highlight color/scope aren't wired to actual highlighting yet — this is
+  // just the menu UI (Highlight itself is still a no-op, see the comment above).
+  const [highlight_menu_open, set_highlight_menu_open] = useState(false)
+  const [highlight_color, set_highlight_color] = useState<HighlightColor>('yellow')
+  const [highlight_text_only, set_highlight_text_only] = useState(true)
+  const highlight_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
+
+  useEffect(() => {
+    if (!highlight_menu_open) return
+    function on_pointer_down(e: MouseEvent) {
+      if (highlight_ref.current && !highlight_ref.current.contains(e.target as Node)) set_highlight_menu_open(false)
+    }
+    function on_key(e: KeyboardEvent) { if (e.key === 'Escape') set_highlight_menu_open(false) }
+    window.addEventListener('mousedown', on_pointer_down)
+    window.addEventListener('keydown', on_key)
+    return () => {
+      window.removeEventListener('mousedown', on_pointer_down)
+      window.removeEventListener('keydown', on_key)
+    }
+  }, [highlight_menu_open])
 
   function commit_page_input() {
     const n = parseInt(page_input, 10)
@@ -70,10 +100,45 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
       <span className="pdf-toolbar-sep" />
 
       <div className="pdf-toolbar-group">
-        <button className="pdf-btn" title="Highlight">
-          <Highlighter size={16} />
-        </button>
-        <ChevronDown size={11} className="pdf-toolbar-caret" />
+        <div className="pdf-toolbar-dropdown" ref={highlight_ref}>
+          <button className="pdf-btn" title="Highlight">
+            <Highlighter size={16} />
+          </button>
+          <ChevronDown
+            size={11}
+            className="pdf-toolbar-caret"
+            style={{ cursor: 'pointer' }}
+            onClick={() => set_highlight_menu_open((v) => !v)}
+          />
+          {highlight_menu_open && (
+            <div className="pdf-highlight-menu">
+              <div className="pdf-highlight-menu-title">색</div>
+              <div className="pdf-highlight-colors">
+                {HIGHLIGHT_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    className={`pdf-highlight-swatch ${highlight_color === c.value ? 'selected' : ''}`}
+                    style={{ background: c.hex }}
+                    onClick={() => set_highlight_color(c.value)}
+                    title={c.value}
+                  />
+                ))}
+              </div>
+              <div className="pdf-highlight-menu-sep" />
+              <label className="pdf-highlight-menu-row">
+                <span>텍스트만 강조 표시</span>
+                <span
+                  className={`pdf-switch ${highlight_text_only ? 'on' : ''}`}
+                  role="switch"
+                  aria-checked={highlight_text_only}
+                  onClick={() => set_highlight_text_only((v) => !v)}
+                >
+                  <span className="pdf-switch-knob" />
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
         <button className="pdf-btn" title="Draw">
           <PenTool size={16} />
         </button>
