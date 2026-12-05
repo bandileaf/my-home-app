@@ -356,40 +356,33 @@ impl Document {
     }
 
     // rects are each (left, bottom, right, top) in that page's own PDF
-    // coordinates (same system as add_text_annotation) — one attachment
-    // point (quad) per rect, so a multi-line highlight is one annotation
-    // instead of several. Unlike sticky notes/bookmarks, pdfium renders this
-    // annotation's own appearance (translucent fill) automatically — nothing
-    // extra for the frontend to draw.
+    // coordinates (same system as add_text_annotation) — one filled rect per
+    // line for a multi-line highlight. This draws the highlight as a plain
+    // page content object (a translucent, Multiply-blended rectangle)
+    // instead of a real Highlight annotation: pdfium only auto-generates a
+    // visible appearance for a markup annotation created through
+    // FPDFAnnot_AppendAttachmentPoints if the page already had one to copy,
+    // which a fresh annotation never does — it was created successfully
+    // (list_annotations would even find it) but rendered as nothing at all.
+    // A page content object doesn't have that problem (adding one always
+    // triggers content regeneration), at the cost of it not showing up in
+    // the Sticky Notes/Bookmarks-style annotation list/delete flow yet.
     pub fn add_highlight(&self, page_index: usize, rects: &[(f32, f32, f32, f32)], color: (u8, u8, u8)) -> Result<(), CoreError> {
         if rects.is_empty() {
             return Err(CoreError::Annotation("No area to highlight".to_string()));
         }
         let mut page = self.page_at(page_index)?;
-        let mut annotation = page
-            .annotations_mut()
-            .create_highlight_annotation()
-            .map_err(|e| CoreError::Annotation(e.to_string()))?;
-        annotation
-            .set_stroke_color(PdfColor::new(color.0, color.1, color.2, 255))
-            .map_err(|e| CoreError::Annotation(e.to_string()))?;
-
-        let (mut min_left, mut min_bottom) = (f32::MAX, f32::MAX);
-        let (mut max_right, mut max_top) = (f32::MIN, f32::MIN);
+        let fill = PdfColor::new(color.0, color.1, color.2, 110);
         for &(left, bottom, right, top) in rects {
-            min_left = min_left.min(left);
-            min_bottom = min_bottom.min(bottom);
-            max_right = max_right.max(right);
-            max_top = max_top.max(top);
-            let quad = PdfQuadPoints::from_rect(&PdfRect::new_from_values(bottom, left, top, right));
-            annotation
-                .attachment_points_mut()
-                .create_attachment_point_at_end(quad)
+            let rect = PdfRect::new_from_values(bottom, left, top, right);
+            let mut obj = PdfPagePathObject::new_rect(&self.inner, rect, None, None, Some(fill))
+                .map_err(|e| CoreError::Annotation(e.to_string()))?;
+            obj.set_blend_mode(PdfPageObjectBlendMode::Multiply)
+                .map_err(|e| CoreError::Annotation(e.to_string()))?;
+            page.objects_mut()
+                .add_path_object(obj)
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
         }
-        annotation
-            .set_bounds(PdfRect::new_from_values(min_bottom, min_left, max_top, max_right))
-            .map_err(|e| CoreError::Annotation(e.to_string()))?;
         Ok(())
     }
 
