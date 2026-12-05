@@ -31,6 +31,10 @@ pub struct AppState {
     // close so it can be restored on the next launch.
     pub open_files: Mutex<Vec<String>>,
     pub active_file: Mutex<Option<String>>,
+    // Copy of the frontend's sticky-note display mode ("expanded" | "icon" |
+    // "hidden") — refreshed on every set_mark_display call, written to
+    // session.toml on close so it's restored on the next launch.
+    pub mark_display: Mutex<String>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -88,6 +92,8 @@ pub struct StartupState {
     pub open_files: Vec<String>,
     #[serde(rename = "activeFile")]
     pub active_file: Option<String>,
+    #[serde(rename = "markDisplay")]
+    pub mark_display: String,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -99,6 +105,7 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
     StartupState {
         open_files: state.open_files.lock().unwrap().clone(),
         active_file: state.active_file.lock().unwrap().clone(),
+        mark_display: state.mark_display.lock().unwrap().clone(),
     }
 }
 
@@ -109,6 +116,14 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
 fn set_session_tabs(open_files: Vec<String>, active_file: Option<String>, state: AS<'_>) -> Result<(), String> {
     *state.open_files.lock().unwrap() = open_files;
     *state.active_file.lock().unwrap() = active_file;
+    Ok(())
+}
+
+// Called whenever the sticky-note display toggle changes, for the same
+// restore-on-next-launch reason as set_session_tabs above.
+#[tauri::command]
+fn set_mark_display(display: String, state: AS<'_>) -> Result<(), String> {
+    *state.mark_display.lock().unwrap() = display;
     Ok(())
 }
 
@@ -553,10 +568,11 @@ pub fn run() {
             session_path: session_path.clone(),
             open_files: Mutex::new(loaded_session.open_files.clone()),
             active_file: Mutex::new(loaded_session.active_file.clone()),
+            mark_display: Mutex::new(loaded_session.mark_display.clone().unwrap_or_else(|| "icon".to_string())),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
-            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation,
+            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display,
         ])
         .setup(move |app| {
             // This app only has a File menu, imitating VS Code's menu bar —
@@ -628,8 +644,9 @@ pub fn run() {
                         .map(|(pos, size)| session::WindowGeometry { x: pos.x, y: pos.y, width: size.width, height: size.height });
                     let app_state = window_for_close.app_handle().try_state::<Arc<AppState>>();
                     let open_files = app_state.as_ref().map(|s| s.open_files.lock().unwrap().clone()).unwrap_or_default();
-                    let active_file = app_state.and_then(|s| s.active_file.lock().unwrap().clone());
-                    session::save(&session_path_for_close, &session::Session { open_files, active_file, window: window_geometry });
+                    let active_file = app_state.as_ref().and_then(|s| s.active_file.lock().unwrap().clone());
+                    let mark_display = app_state.as_ref().map(|s| s.mark_display.lock().unwrap().clone());
+                    session::save(&session_path_for_close, &session::Session { open_files, active_file, window: window_geometry, mark_display });
                 }
             });
 

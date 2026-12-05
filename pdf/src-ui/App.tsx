@@ -108,7 +108,8 @@ export function App() {
   // (open_path makes each file active as it opens, so we need to override
   // that once more at the end).
   useEffect(() => {
-    invoke<{ openFiles: string[]; activeFile: string | null }>('take_startup_state').then(async ({ openFiles, activeFile }) => {
+    invoke<{ openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay }>('take_startup_state').then(async ({ openFiles, activeFile, markDisplay }) => {
+      set_mark_display(markDisplay)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -282,7 +283,11 @@ export function App() {
 
   const MARK_DISPLAY_ORDER: MarkDisplay[] = ['expanded', 'icon', 'hidden']
   function handle_cycle_mark_display() {
-    set_mark_display((m) => MARK_DISPLAY_ORDER[(MARK_DISPLAY_ORDER.indexOf(m) + 1) % MARK_DISPLAY_ORDER.length])
+    set_mark_display((m) => {
+      const next = MARK_DISPLAY_ORDER[(MARK_DISPLAY_ORDER.indexOf(m) + 1) % MARK_DISPLAY_ORDER.length]
+      void invoke('set_mark_display', { display: next })
+      return next
+    })
   }
 
   // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS

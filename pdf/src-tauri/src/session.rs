@@ -12,6 +12,10 @@ pub struct Session {
     // missing (e.g. an older session.toml).
     pub active_file: Option<String>,
     pub window: Option<WindowGeometry>,
+    // "expanded" | "icon" | "hidden" — defaults to "icon" when missing (older
+    // session.toml, or first run).
+    #[serde(default)]
+    pub mark_display: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy)]
