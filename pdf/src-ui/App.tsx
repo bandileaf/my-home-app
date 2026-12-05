@@ -173,9 +173,10 @@ export function App() {
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
-      editMode: boolean
+      editMode: boolean; sidebarVisible: boolean; aiPanelOpen: boolean
     }>('take_startup_state').then(async ({
       openFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource, editMode,
+      sidebarVisible, aiPanelOpen,
     }) => {
       set_mark_display(markDisplay)
       set_notes_sort(notesSort)
@@ -185,6 +186,8 @@ export function App() {
       set_ai_executor(aiExecutor)
       set_ai_source(aiSource)
       set_edit_mode(editMode)
+      set_sidebar_visible(sidebarVisible)
+      set_ai_panel_open(aiPanelOpen)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -461,6 +464,20 @@ export function App() {
   function handle_toggle_presentation() {
     if (presentation) void exit_presentation()
     else void enter_presentation()
+  }
+
+  // Sidebar/AI panel open-closed state is restored on the next launch (see
+  // take_startup_state above) — every place that changes either one goes
+  // through these so the persisted copy never falls out of sync with what's
+  // actually on screen.
+  function update_sidebar_visible(next: boolean) {
+    set_sidebar_visible(next)
+    void invoke('set_sidebar_visible', { visible: next })
+  }
+
+  function update_ai_panel_open(next: boolean) {
+    set_ai_panel_open(next)
+    void invoke('set_ai_panel_open', { open: next })
   }
 
   // Default zoom when a document is opened — applied exactly once, the
@@ -812,8 +829,8 @@ export function App() {
         presentation={presentation}
         onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}
-        onToggleSidebar={() => set_sidebar_visible((v) => !v)}
-        onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
+        onToggleSidebar={() => update_sidebar_visible(!sidebar_visible)}
+        onToggleSearch={() => { set_panel('search'); update_sidebar_visible(true) }}
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
         highlightModeOn={highlight_mode}
@@ -835,7 +852,7 @@ export function App() {
         penWidth={pen_width}
         onChangePenWidth={set_pen_width}
         aiPanelOpen={ai_panel_open}
-        onToggleAiPanel={() => set_ai_panel_open((v) => !v)}
+        onToggleAiPanel={() => update_ai_panel_open(!ai_panel_open)}
         onOpenSettings={() => set_settings_open(true)}
       />
       )}
@@ -844,7 +861,7 @@ export function App() {
           <ActivityBar
             items={activity_items}
             active={panel}
-            onChange={(k) => { set_panel(k); set_sidebar_visible(true) }}
+            onChange={(k) => { set_panel(k); update_sidebar_visible(true) }}
             onOpen={handle_open}
             onContextMenu={(clientX, clientY, targetKind) => set_activity_menu({ clientX, clientY, targetKind })}
             onReorder={handle_activity_reorder}
@@ -952,7 +969,7 @@ export function App() {
         {!presentation && ai_panel_open && (
           <AiPanel
             path={active?.path ?? null}
-            onClose={() => set_ai_panel_open(false)}
+            onClose={() => update_ai_panel_open(false)}
             width={ai_panel_width}
             resizing={ai_resizing}
             onResizeStart={() => set_ai_resizing(true)}

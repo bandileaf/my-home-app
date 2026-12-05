@@ -39,10 +39,18 @@ pub struct Session {
     pub ai_executor: Option<String>,
     #[serde(default)]
     pub ai_source: Option<String>,
-    // The Highlight dropdown's "수정 모드" (edit mode) toggle switch — defaults
-    // to off (false) when missing (older session.toml, or first run).
+    // The Highlight dropdown's "Edit mode" toggle switch — defaults to off
+    // (false) when missing (older session.toml, or first run).
     #[serde(default)]
     pub edit_mode: Option<bool>,
+    // The Sidebar's and AI panel's open/closed state — restored on launch so
+    // the window looks the same as when it was last closed. Defaults to
+    // Sidebar visible / AI panel closed when missing, matching this app's
+    // own useState() defaults (older session.toml, or first run).
+    #[serde(default)]
+    pub sidebar_visible: Option<bool>,
+    #[serde(default)]
+    pub ai_panel_open: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

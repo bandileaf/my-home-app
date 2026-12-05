@@ -44,10 +44,14 @@ pub struct AppState {
     // close. No API key field — the connector owns its own credentials.
     pub ai_executor: Mutex<String>,
     pub ai_source: Mutex<String>,
-    // The Highlight dropdown's "수정 모드" (edit mode) toggle switch —
-    // refreshed on every set_edit_mode call, written to session.toml on
-    // close so it's restored on the next launch.
+    // The Highlight dropdown's "Edit mode" toggle switch — refreshed on
+    // every set_edit_mode call, written to session.toml on close so it's
+    // restored on the next launch.
     pub edit_mode: Mutex<bool>,
+    // The Sidebar's and AI panel's open/closed state — same
+    // refresh-on-toggle, write-on-close, restore-on-launch pattern.
+    pub sidebar_visible: Mutex<bool>,
+    pub ai_panel_open: Mutex<bool>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -121,6 +125,10 @@ pub struct StartupState {
     pub ai_source: String,
     #[serde(rename = "editMode")]
     pub edit_mode: bool,
+    #[serde(rename = "sidebarVisible")]
+    pub sidebar_visible: bool,
+    #[serde(rename = "aiPanelOpen")]
+    pub ai_panel_open: bool,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -140,6 +148,8 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
         ai_executor: state.ai_executor.lock().unwrap().clone(),
         ai_source: state.ai_source.lock().unwrap().clone(),
         edit_mode: *state.edit_mode.lock().unwrap(),
+        sidebar_visible: *state.sidebar_visible.lock().unwrap(),
+        ai_panel_open: *state.ai_panel_open.lock().unwrap(),
     }
 }
 
@@ -166,6 +176,20 @@ fn set_mark_display(display: String, state: AS<'_>) -> Result<(), String> {
 #[tauri::command]
 fn set_edit_mode(enabled: bool, state: AS<'_>) -> Result<(), String> {
     *state.edit_mode.lock().unwrap() = enabled;
+    Ok(())
+}
+
+// Called whenever the Sidebar or AI panel is opened/closed, for the same
+// restore-on-next-launch reason as set_edit_mode above.
+#[tauri::command]
+fn set_sidebar_visible(visible: bool, state: AS<'_>) -> Result<(), String> {
+    *state.sidebar_visible.lock().unwrap() = visible;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_ai_panel_open(open: bool, state: AS<'_>) -> Result<(), String> {
+    *state.ai_panel_open.lock().unwrap() = open;
     Ok(())
 }
 
@@ -1043,13 +1067,15 @@ pub fn run() {
             ai_executor: Mutex::new(loaded_session.ai_executor.clone().unwrap_or_else(|| "python".to_string())),
             ai_source: Mutex::new(loaded_session.ai_source.clone().unwrap_or(default_ai_source)),
             edit_mode: Mutex::new(loaded_session.edit_mode.unwrap_or(false)),
+            sidebar_visible: Mutex::new(loaded_session.sidebar_visible.unwrap_or(true)),
+            ai_panel_open: Mutex::new(loaded_session.ai_panel_open.unwrap_or(false)),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
             list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai, set_edit_mode,
-            set_chat_history, get_chat_history, delete_chat_history,
+            set_chat_history, get_chat_history, delete_chat_history, set_sidebar_visible, set_ai_panel_open,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
@@ -1097,10 +1123,12 @@ pub fn run() {
                     let ai_executor = app_state.as_ref().map(|s| s.ai_executor.lock().unwrap().clone());
                     let ai_source = app_state.as_ref().map(|s| s.ai_source.lock().unwrap().clone());
                     let edit_mode = app_state.as_ref().map(|s| *s.edit_mode.lock().unwrap());
+                    let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
+                    let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_executor, ai_source, edit_mode,
+                        ai_executor, ai_source, edit_mode, sidebar_visible, ai_panel_open,
                     });
                 }
             });
