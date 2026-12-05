@@ -18,6 +18,7 @@ import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLa
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
+import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import type { AnnotationInfo, DocumentSearchResult, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope } from './types'
 import './pdf.css'
@@ -94,6 +95,12 @@ export function App() {
   const [toast, set_toast] = useState<string | null>(null)
   const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
   const [mark_display, set_mark_display] = useState<MarkDisplay>('icon')
+  const [unsaved_prompt, set_unsaved_prompt] = useState<UnsavedPrompt | null>(null)
+  // The window's close-requested listener fires outside React's render cycle,
+  // so it needs a way to read the latest tab state rather than whatever was
+  // captured when the listener was first attached.
+  const docs_ref = useRef(docs)
+  docs_ref.current = docs
 
   const active = docs.find((d) => d.path === active_path) ?? null
 
@@ -227,6 +234,32 @@ export function App() {
       unsub_close.then((f) => f()); unsub_close_all.then((f) => f())
     }
   }, [active_path, open_path])
+
+  // The window's close button (and Alt+F4) is held off on the Rust side
+  // (prevent_close) until this fires back a decision — if nothing's unsaved,
+  // confirm immediately; otherwise ask, and only confirm once that's resolved.
+  useEffect(() => {
+    const unsub = listen('close-requested', () => {
+      const dirty = docs_ref.current.filter((d) => d.modified)
+      if (dirty.length === 0) {
+        void invoke('confirm_close')
+        return
+      }
+      set_unsaved_prompt({
+        message: `${dirty.length} document${dirty.length === 1 ? ' has' : 's have'} unsaved changes. Save before closing?`,
+        saveLabel: 'Save All & Close',
+        discardLabel: 'Discard & Close',
+        onSave: () => {
+          Promise.all(dirty.map((d) => invoke('save_pdf', { path: d.path, dest: null })))
+            .then(() => { for (const d of dirty) patch_doc(d.path, { modified: false }) })
+            .catch((e) => set_toast(String(e)))
+            .finally(() => void invoke('confirm_close'))
+        },
+        onDiscard: () => void invoke('confirm_close'),
+      })
+    })
+    return () => { unsub.then((f) => f()) }
+  }, [])
 
   async function handle_open() {
     const picked = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
@@ -398,6 +431,28 @@ export function App() {
     }
   }
 
+  // If the tab has unsaved changes, asks whether to save them to the
+  // original file first — otherwise Save As would silently leave the
+  // original untouched while the new copy gets everything.
+  function save_as_with_prompt(path: string) {
+    const doc = docs.find((d) => d.path === path)
+    if (!doc?.modified) {
+      void save_as_path(path)
+      return
+    }
+    set_unsaved_prompt({
+      message: 'This document has unsaved changes. Save them to the original file before Save As?',
+      saveLabel: 'Save, then Save As',
+      discardLabel: 'Save As without saving',
+      onSave: () => {
+        invoke('save_pdf', { path, dest: null })
+          .then(() => { patch_doc(path, { modified: false }); return save_as_path(path) })
+          .catch((e) => set_toast(String(e)))
+      },
+      onDiscard: () => void save_as_path(path),
+    })
+  }
+
   function handle_print() {
     if (active) print_path(active.path)
   }
@@ -410,7 +465,7 @@ export function App() {
   }
 
   function handle_save_as() {
-    if (active) void save_as_path(active.path)
+    if (active) save_as_with_prompt(active.path)
   }
 
   // Converts a fraction (u,v, under the currently applied rotation) within the
@@ -675,11 +730,13 @@ export function App() {
 
       <Toast message={toast} onDismiss={() => set_toast(null)} />
 
+      <ConfirmUnsavedDialog prompt={unsaved_prompt} onCancel={() => set_unsaved_prompt(null)} />
+
       <TabContextMenu
         menu={tab_menu}
         onClose={() => { if (tab_menu) handle_close_doc(tab_menu.path); set_tab_menu(null) }}
         onCloseAllTabs={() => { handle_close_all_tabs(); set_tab_menu(null) }}
-        onSaveAs={() => { if (tab_menu) void save_as_path(tab_menu.path); set_tab_menu(null) }}
+        onSaveAs={() => { if (tab_menu) save_as_with_prompt(tab_menu.path); set_tab_menu(null) }}
         onPrint={() => { if (tab_menu) print_path(tab_menu.path); set_tab_menu(null) }}
         onCopyPath={() => { if (tab_menu) void navigator.clipboard.writeText(dirname(tab_menu.path)); set_tab_menu(null) }}
         onCopyFullPath={() => { if (tab_menu) void navigator.clipboard.writeText(tab_menu.path); set_tab_menu(null) }}

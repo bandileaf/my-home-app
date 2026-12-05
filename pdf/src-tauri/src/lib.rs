@@ -35,6 +35,10 @@ pub struct AppState {
     // "hidden") — refreshed on every set_mark_display call, written to
     // session.toml on close so it's restored on the next launch.
     pub mark_display: Mutex<String>,
+    // Set by confirm_close once the frontend has either saved or explicitly
+    // discarded unsaved changes — only then does CloseRequested let the window
+    // actually close instead of asking the frontend to check first.
+    pub closing_confirmed: Mutex<bool>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -125,6 +129,18 @@ fn set_session_tabs(open_files: Vec<String>, active_file: Option<String>, state:
 fn set_mark_display(display: String, state: AS<'_>) -> Result<(), String> {
     *state.mark_display.lock().unwrap() = display;
     Ok(())
+}
+
+// Called once the frontend has resolved an unsaved-changes prompt (saved or
+// explicitly discarded) in response to the close-requested event — flips the
+// flag CloseRequested checks, then re-issues the close so it actually goes
+// through this time.
+#[tauri::command]
+fn confirm_close(state: AS<'_>, app: tauri::AppHandle) {
+    *state.closing_confirmed.lock().unwrap() = true;
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.close();
+    }
 }
 
 // So the continuous-scroll viewer can compute the scrollable area's total
@@ -569,10 +585,11 @@ pub fn run() {
             open_files: Mutex::new(loaded_session.open_files.clone()),
             active_file: Mutex::new(loaded_session.active_file.clone()),
             mark_display: Mutex::new(loaded_session.mark_display.clone().unwrap_or_else(|| "icon".to_string())),
+            closing_confirmed: Mutex::new(false),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
-            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display,
+            take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
         ])
         .setup(move |app| {
             // This app only has a File menu, imitating VS Code's menu bar —
@@ -636,7 +653,18 @@ pub fn run() {
             let session_path_for_close = session_path.clone();
             let window_for_close = main_window.clone();
             main_window.on_window_event(move |event| {
-                if let tauri::WindowEvent::CloseRequested { .. } = event {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    let app_state_check = window_for_close.app_handle().try_state::<Arc<AppState>>();
+                    let confirmed = app_state_check.as_ref().map(|s| *s.closing_confirmed.lock().unwrap()).unwrap_or(true);
+                    if !confirmed {
+                        // Let the frontend check for unsaved changes (and prompt if
+                        // there are any) before the window actually closes —
+                        // confirm_close flips closing_confirmed and re-requests the
+                        // close once that's resolved.
+                        api.prevent_close();
+                        let _ = window_for_close.emit("close-requested", ());
+                        return;
+                    }
                     let window_geometry = window_for_close
                         .outer_position()
                         .ok()

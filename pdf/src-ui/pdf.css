@@ -833,3 +833,49 @@ button { cursor: pointer; }
   color: #9b9b9b;
 }
 .pdf-annot-delete:hover { background: var(--pdf-bg); color: var(--pdf-accent); }
+
+/* ── "Unsaved changes" confirm dialog (window close / Save As) ── */
+
+.pdf-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pdf-modal {
+  width: 340px;
+  background: #ffffff;
+  border: 1px solid var(--pdf-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+  padding: 16px;
+}
+.pdf-modal-body {
+  font-size: 13px;
+  color: var(--pdf-text);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.pdf-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pdf-modal-btn {
+  border: 1px solid var(--pdf-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pdf-text);
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+.pdf-modal-btn:hover { background: var(--pdf-bg); }
+.pdf-modal-btn-primary {
+  border-color: var(--pdf-accent);
+  background: var(--pdf-accent);
+  color: #ffffff;
+}
+.pdf-modal-btn-primary:hover { opacity: 0.92; }
