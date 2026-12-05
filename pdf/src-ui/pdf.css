@@ -1132,4 +1132,11 @@ button { cursor: pointer; }
   background: var(--pdf-accent);
   color: #ffffff;
 }
-.pdf-modal-btn-primary:hover { opacity: 0.92; }
+.pdf-modal-btn-primary:hover {
+  /* .pdf-modal-btn:hover's background swap (near-white) still applies here
+     too — same specificity, later wins nothing since this rule doesn't
+     touch background — so the base rule's white text needs an explicit
+     override, or it reads as blank against that light hover background. */
+  opacity: 0.92;
+  color: var(--pdf-text);
+}
