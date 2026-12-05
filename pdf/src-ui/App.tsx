@@ -388,6 +388,16 @@ export function App() {
     persist_activity_items(next)
   }
 
+  function handle_activity_reorder(dragged_kind: SidePanelKind, target_kind: SidePanelKind) {
+    const dragged_index = activity_items.findIndex((it) => it.kind === dragged_kind)
+    const target_index = activity_items.findIndex((it) => it.kind === target_kind)
+    if (dragged_index < 0 || target_index < 0) return
+    const next = [...activity_items]
+    const [moved] = next.splice(dragged_index, 1)
+    next.splice(next.findIndex((it) => it.kind === target_kind), 0, moved)
+    persist_activity_items(next)
+  }
+
   function handle_activity_toggle_visible(kind: SidePanelKind) {
     persist_activity_items(activity_items.map((it) => (it.kind === kind ? { ...it, visible: !it.visible } : it)))
   }
@@ -706,6 +716,7 @@ export function App() {
             onOpen={handle_open}
             onSettings={() => set_settings_open(true)}
             onContextMenu={(clientX, clientY, targetKind) => set_activity_menu({ clientX, clientY, targetKind })}
+            onReorder={handle_activity_reorder}
           />
         )}
 

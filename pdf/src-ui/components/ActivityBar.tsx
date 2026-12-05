@@ -17,13 +17,19 @@ interface ActivityBarProps {
   onOpen: () => void
   onSettings: () => void
   onContextMenu: (clientX: number, clientY: number, targetKind: SidePanelKind | null) => void
+  // Dragged one icon onto another — the dragged one is moved to sit right
+  // before the drop target.
+  onReorder: (draggedKind: SidePanelKind, targetKind: SidePanelKind) => void
 }
+
+const DRAG_MIME = 'application/x-pdf-activity-kind'
 
 // Like VS Code's Activity Bar, these stay clickable regardless of whether a
 // document is open (the panel itself shows an empty state — icons are never
-// disabled). Order and visibility come from `items` (right-click to reorder
-// or show/hide) — Open File and Settings are fixed, not panel toggles.
-export function ActivityBar({ items, active, onChange, onOpen, onSettings, onContextMenu }: ActivityBarProps) {
+// disabled). Order and visibility come from `items` — drag an icon to
+// reorder it, or right-click for the same (plus show/hide) — Open File and
+// Settings are fixed, not panel toggles.
+export function ActivityBar({ items, active, onChange, onOpen, onSettings, onContextMenu, onReorder }: ActivityBarProps) {
   return (
     <div
       className="pdf-activitybar"
@@ -45,6 +51,14 @@ export function ActivityBar({ items, active, onChange, onOpen, onSettings, onCon
           <button
             key={kind}
             data-kind={kind}
+            draggable
+            onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, kind); e.dataTransfer.effectAllowed = 'move' }}
+            onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) e.preventDefault() }}
+            onDrop={(e) => {
+              e.preventDefault()
+              const dragged = e.dataTransfer.getData(DRAG_MIME) as SidePanelKind
+              if (dragged && dragged !== kind) onReorder(dragged, kind)
+            }}
             className={`pdf-activity-btn ${active === kind ? 'pdf-activity-active' : ''}`}
             onClick={() => onChange(kind)}
             title={PANEL_TITLES[kind]}
