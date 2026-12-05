@@ -634,18 +634,49 @@ async fn run_test_control(state: Arc<AppState>, app: tauri::AppHandle) {
         let app = app.clone();
         let state = state.clone();
         tokio::spawn(async move {
-            let mut buf = vec![0u8; 8192];
-            let n = stream.read(&mut buf).await.unwrap_or(0);
-            let raw = String::from_utf8_lossy(&buf[..n]);
-            let first_line = raw.lines().next().unwrap_or("");
+            // A single read() isn't guaranteed to land the whole request in
+            // one call (some HTTP clients, e.g. PowerShell's Invoke-RestMethod,
+            // send headers and body as separate TCP writes) — read until the
+            // header terminator shows up, then read exactly Content-Length
+            // more bytes for the body instead of assuming it already arrived.
+            let mut buf: Vec<u8> = Vec::with_capacity(4096);
+            let mut chunk = [0u8; 4096];
+            let header_end = loop {
+                if let Some(pos) = find_double_crlf(&buf) {
+                    break pos;
+                }
+                if buf.len() > 64 * 1024 {
+                    return; // guard against a runaway/garbage client
+                }
+                match stream.read(&mut chunk).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                }
+            };
+            let header_text = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+            let mut header_lines = header_text.lines();
+            let first_line = header_lines.next().unwrap_or("");
             let parts: Vec<&str> = first_line.splitn(3, ' ').collect();
             if parts.len() < 2 {
                 return;
             }
-            let (method, path) = (parts[0], parts[1]);
-            let body = raw.find("\r\n\r\n").map(|i| raw[i + 4..].trim_end_matches('\0').to_string());
+            let (method, path) = (parts[0].to_string(), parts[1].to_string());
+            let content_length: usize = header_lines
+                .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
 
-            let resp = match (method, path) {
+            let body_start = header_end + 4;
+            while buf.len() < body_start + content_length {
+                match stream.read(&mut chunk).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                }
+            }
+            let body = (content_length > 0 && buf.len() >= body_start + content_length)
+                .then(|| String::from_utf8_lossy(&buf[body_start..body_start + content_length]).into_owned());
+
+            let resp = match (method.as_str(), path.as_str()) {
                 ("GET", "/status") => test_control_json(200, "{\"ok\":true}"),
                 ("POST", "/test-action") => {
                     let id = body
@@ -666,6 +697,10 @@ async fn run_test_control(state: Arc<AppState>, app: tauri::AppHandle) {
             let _ = stream.write_all(&resp).await;
         });
     }
+}
+
+fn find_double_crlf(buf: &[u8]) -> Option<usize> {
+    buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
 fn test_control_json(status: u16, body: &str) -> Vec<u8> {
