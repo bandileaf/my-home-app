@@ -132,8 +132,7 @@ export function App() {
   // Edit mode (was "텍스트만 강조 표시" — that toggle was repurposed): off by
   // default; when on, existing highlights on the page get a dashed outline,
   // clicking one selects it (bold dashed outline), and Delete removes it.
-  // Seeded from session.toml on startup (see take_startup_state below) and
-  // persisted via set_edit_mode so it survives a restart.
+  // Not persisted — always starts off, unlike Sidebar/AI panel visibility.
   const [edit_mode, set_edit_mode] = useState(false)
   // Erase mode: off by default; shares edit mode's dashed-outline overlay
   // (so there's something to click), but clicking one deletes it directly —
@@ -173,9 +172,9 @@ export function App() {
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
-      editMode: boolean; sidebarVisible: boolean; aiPanelOpen: boolean
+      sidebarVisible: boolean; aiPanelOpen: boolean
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource, editMode,
+      openFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
       sidebarVisible, aiPanelOpen,
     }) => {
       set_mark_display(markDisplay)
@@ -185,7 +184,6 @@ export function App() {
       if (activityBar.length > 0) set_activity_items(activityBar)
       set_ai_executor(aiExecutor)
       set_ai_source(aiSource)
-      set_edit_mode(editMode)
       set_sidebar_visible(sidebarVisible)
       set_ai_panel_open(aiPanelOpen)
       for (const path of openFiles) await open_path(path)
@@ -838,11 +836,7 @@ export function App() {
         highlightColor={highlight_color}
         onChangeHighlightColor={set_highlight_color}
         editMode={edit_mode}
-        onToggleEditMode={() => set_edit_mode((v) => {
-          const next = !v
-          void invoke('set_edit_mode', { enabled: next })
-          return next
-        })}
+        onToggleEditMode={() => set_edit_mode((v) => !v)}
         eraseModeOn={erase_mode}
         onToggleEraseMode={() => set_erase_mode((v) => !v)}
         drawModeOn={draw_mode}

@@ -39,10 +39,6 @@ pub struct Session {
     pub ai_executor: Option<String>,
     #[serde(default)]
     pub ai_source: Option<String>,
-    // The Highlight dropdown's "Edit mode" toggle switch — defaults to off
-    // (false) when missing (older session.toml, or first run).
-    #[serde(default)]
-    pub edit_mode: Option<bool>,
     // The Sidebar's and AI panel's open/closed state — restored on launch so
     // the window looks the same as when it was last closed. Defaults to
     // Sidebar visible / AI panel closed when missing, matching this app's
