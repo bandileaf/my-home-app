@@ -20,7 +20,8 @@ interface ToolbarProps {
   dpi: number
   onGoToPage: (index: number) => void
   onZoom: (dpi: number) => void
-  onFitWidth: () => void
+  fitWidthOn: boolean
+  onToggleFitWidth: () => void
   fitPageOn: boolean
   onToggleFitPage: () => void
   onRotate: () => void
@@ -48,7 +49,7 @@ const MAX_DPI = 400
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
 // mode/Settings. Highlight/Draw/Erase/Add Text/Translate are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -116,7 +117,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
         <button className="pdf-btn" onClick={() => onZoom(Math.min(MAX_DPI, dpi + 20))} title="Zoom In">
           <Plus size={16} />
         </button>
-        <button className="pdf-btn" onClick={onFitWidth} title="Fit Width">
+        <button className={`pdf-btn ${fitWidthOn ? 'active' : ''}`} onClick={onToggleFitWidth} title="Fit Width">
           <UnfoldHorizontal size={16} />
         </button>
         <button className={`pdf-btn ${fitPageOn ? 'active' : ''}`} onClick={onToggleFitPage} title="Fit Page">

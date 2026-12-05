@@ -29,6 +29,7 @@ import type {
 import './pdf.css'
 
 const DEFAULT_DPI = 150
+const ORIGINAL_DPI = 72 // "Original Size" — 1 PDF point = 1 pixel
 const DEFAULT_SIDEPANEL_WIDTH = 240
 const MIN_SIDEPANEL_WIDTH = 170
 const MAX_SIDEPANEL_WIDTH = 480
@@ -51,8 +52,10 @@ interface OpenDoc {
   dpi: number
   rotation: number // 0 | 90 | 180 | 270
   pageView: 'single' | 'two'
-  fitPageOn: boolean // when on, keep re-fitting to Fit Page whenever viewport/document size changes
-  initialFitDone: boolean // whether the Fit Page default has been applied once for this document
+  // 'fitWidth'/'fitPage' keep re-fitting dpi whenever viewport/document size
+  // changes; 'original' leaves dpi alone (manual zoom only).
+  zoomMode: DefaultZoomMode
+  initialFitDone: boolean // whether the default zoom has been applied once for this document
   error: string | null
   outline: OutlineNode[] | null
   modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
@@ -201,7 +204,7 @@ export function App() {
       const m = await invoke<Metadata>('open_pdf', { path: target_path })
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', fitPageOn: false, initialFitDone: false,
+        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
         error: null, outline: null, modified: false,
       }
       set_docs((prev) => [...prev, new_doc])
@@ -419,28 +422,32 @@ export function App() {
     if (!active || active.initialFitDone || !active.pageSize) return
     if (viewport_size.width === 0 || viewport_size.height === 0) return
     if (default_zoom_mode === 'original') {
-      patch_doc(active.path, { initialFitDone: true })
+      patch_doc(active.path, { zoomMode: 'original', dpi: ORIGINAL_DPI, initialFitDone: true })
     } else if (default_zoom_mode === 'fitWidth') {
       const dpi = compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width)
-      patch_doc(active.path, { dpi, initialFitDone: true })
+      patch_doc(active.path, { zoomMode: 'fitWidth', dpi, initialFitDone: true })
     } else {
       const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
-      patch_doc(active.path, { dpi, initialFitDone: true })
+      patch_doc(active.path, { zoomMode: 'fitPage', dpi, initialFitDone: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation, default_zoom_mode])
 
-  // While in presentation mode, or while the Fit Page toggle is on, keep
-  // re-fitting dpi to Fit Page whenever the viewport/document size changes
-  // (sidebar toggle, window resize, rotation, etc. — stops touching it once
-  // both are off).
+  // While in presentation mode (always forces Fit Page), or while the
+  // document's own zoom mode is Fit Width/Fit Page, keep re-fitting dpi
+  // whenever the viewport/document size changes (sidebar toggle, window
+  // resize, rotation, etc.) — Original Size leaves dpi alone (manual zoom only).
   useEffect(() => {
-    if (!(presentation || active?.fitPageOn) || !active?.pageSize) return
+    if (!active?.pageSize) return
+    const mode = presentation ? 'fitPage' : active.zoomMode
+    if (mode === 'original') return
     if (viewport_size.width === 0 || viewport_size.height === 0) return
-    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
+    const dpi = mode === 'fitWidth'
+      ? compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width)
+      : compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
     if (dpi !== active.dpi) patch_doc(active.path, { dpi })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, active?.fitPageOn, viewport_size, active?.pageSize, active?.rotation])
+  }, [presentation, active?.zoomMode, viewport_size, active?.pageSize, active?.rotation])
 
   // In presentation mode: keyboard navigation to the next/previous page, Esc to exit.
   useEffect(() => {
@@ -463,22 +470,27 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentation, active?.path, active?.pageIndex, active?.meta.pageCount])
 
-  // Inverts the dpi so the page's width exactly fits the viewer's width.
-  function handle_fit_width() {
-    if (!active || !active.pageSize || viewport_size.width === 0) return
-    handle_zoom(compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width))
+  // Fit Width/Fit Page are mutually-exclusive toggles — turning one on fits
+  // immediately once (if the size is already known) and switches the other
+  // off, turning either off falls back to Original Size, and from then on
+  // the effect above keeps following viewport/document size changes.
+  function handle_toggle_fit_width() {
+    if (!active) return
+    const next_mode: DefaultZoomMode = active.zoomMode === 'fitWidth' ? 'original' : 'fitWidth'
+    if (next_mode === 'fitWidth' && active.pageSize && viewport_size.width > 0) {
+      patch_doc(active.path, { zoomMode: next_mode, dpi: compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width) })
+    } else {
+      patch_doc(active.path, { zoomMode: next_mode, ...(next_mode === 'original' ? { dpi: ORIGINAL_DPI } : {}) })
+    }
   }
 
-  // Fit Page is a toggle — turning it on fits immediately once (if the size is
-  // already known), and from then on the effect above keeps following
-  // viewport/document size changes.
   function handle_toggle_fit_page() {
     if (!active) return
-    const next_on = !active.fitPageOn
-    if (next_on && active.pageSize && viewport_size.width > 0 && viewport_size.height > 0) {
-      patch_doc(active.path, { fitPageOn: true, dpi: compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size) })
+    const next_mode: DefaultZoomMode = active.zoomMode === 'fitPage' ? 'original' : 'fitPage'
+    if (next_mode === 'fitPage' && active.pageSize && viewport_size.width > 0 && viewport_size.height > 0) {
+      patch_doc(active.path, { zoomMode: next_mode, dpi: compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size) })
     } else {
-      patch_doc(active.path, { fitPageOn: next_on })
+      patch_doc(active.path, { zoomMode: next_mode, ...(next_mode === 'original' ? { dpi: ORIGINAL_DPI } : {}) })
     }
   }
 
@@ -673,8 +685,9 @@ export function App() {
         dpi={active?.dpi ?? DEFAULT_DPI}
         onGoToPage={(index) => { if (active) handle_go_to_page(active.path, index) }}
         onZoom={handle_zoom}
-        onFitWidth={handle_fit_width}
-        fitPageOn={active?.fitPageOn ?? false}
+        fitWidthOn={active?.zoomMode === 'fitWidth'}
+        onToggleFitWidth={handle_toggle_fit_width}
+        fitPageOn={active?.zoomMode === 'fitPage'}
         onToggleFitPage={handle_toggle_fit_page}
         onRotate={handle_rotate}
         pageView={active?.pageView ?? 'single'}
