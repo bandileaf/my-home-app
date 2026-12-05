@@ -819,7 +819,7 @@ export function App() {
         )}
 
         {!presentation && sidebar_visible && (
-        <div className="pdf-sidepanel" style={{ width: sidepanel_width }}>
+        <div className="pdf-sidepanel" style={{ width: sidepanel_width }} onContextMenu={(e) => e.preventDefault()}>
           {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
