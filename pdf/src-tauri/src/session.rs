@@ -11,7 +11,6 @@ pub struct Session {
     // Which of open_files was the active tab — falls back to the first tab if
     // missing (e.g. an older session.toml).
     pub active_file: Option<String>,
-    pub window: Option<WindowGeometry>,
     // "expanded" | "icon" | "hidden" — defaults to "icon" when missing (older
     // session.toml, or first run).
     #[serde(default)]
@@ -38,27 +37,6 @@ pub struct Session {
 pub struct ActivityBarItem {
     pub kind: String,
     pub visible: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, Copy)]
-pub struct WindowGeometry {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
-
-impl WindowGeometry {
-    // A value saved back when there was a logical/physical pixel mixup bug
-    // could have kept growing by the monitor's scale factor on every relaunch,
-    // ending up absurdly large (or at a negative coordinate) — better to fall
-    // back to the default size than use a value like that.
-    pub fn is_sane(&self) -> bool {
-        (200..=10000).contains(&self.width)
-            && (200..=10000).contains(&self.height)
-            && self.x.abs() <= 10000
-            && self.y.abs() <= 10000
-    }
 }
 
 pub fn path(app_dir: &Path) -> PathBuf {

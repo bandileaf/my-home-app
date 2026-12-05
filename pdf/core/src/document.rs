@@ -45,10 +45,6 @@ pub enum CoreError {
     Annotation(String),
     #[error("Failed to save PDF file: {0}")]
     Save(String),
-    #[error(
-        "Save produced a file where page {0} of {1} no longer loads — the original file was left untouched"
-    )]
-    SaveValidationFailed(usize, usize),
 }
 
 // Page size in points (1/72 inch) — lets the continuous-scroll viewer compute the
@@ -285,36 +281,21 @@ impl Document {
         Ok(())
     }
 
-    // Writes to a sibling temp file, reopens it, and only replaces the real
-    // path once every page the original document had still loads from it.
-    // pdfium's save (FPDF_SaveAsCopy) fully re-encodes the whole PDF rather
-    // than appending an incremental update, and that re-encoding can silently
-    // mangle a page with unusual content (seen in practice with a
-    // PowerPoint-exported PDF where several pages stopped loading entirely
-    // after a save, with the page count left unchanged) — this makes sure a
-    // bad rewrite can't overwrite the only copy of the user's file.
     pub fn save(&self, path: &Path) -> Result<(), CoreError> {
-        let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
-        tmp_name.push(".savetmp");
-        let tmp_path = path.with_file_name(tmp_name);
+        self.inner.save_to_file(path).map_err(|e| CoreError::Save(e.to_string()))
+    }
 
-        self.inner
-            .save_to_file(&tmp_path)
-            .map_err(|e| CoreError::Save(e.to_string()))?;
-
-        let expected_pages = self.page_count();
-        let verified = Self::open(&tmp_path).ok().filter(|d| d.page_count() == expected_pages);
-        let bad_page = match &verified {
-            Some(d) => (0..expected_pages).find(|&i| d.page_at(i).is_err()),
-            None => Some(0),
-        };
-
-        if let Some(bad) = bad_page {
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(CoreError::SaveValidationFailed(bad, expected_pages));
-        }
-
-        std::fs::rename(&tmp_path, path).map_err(|e| CoreError::Save(e.to_string()))
+    // Diagnostic only — doesn't block or change the save itself. pdfium's
+    // save (FPDF_SaveAsCopy) fully re-encodes the whole PDF rather than
+    // appending an incremental update, and that re-encoding can silently
+    // mangle a page with unusual content while leaving the page count
+    // metadata unchanged (seen in practice with a PowerPoint-exported PDF
+    // where several pages stopped loading entirely after a save). Caller
+    // reopens the just-saved file and passes it here to log whether that
+    // happened, so there's evidence next time instead of guessing. Returns
+    // the first page index that no longer loads, if any.
+    pub fn find_unloadable_page(&self) -> Option<usize> {
+        (0..self.page_count()).find(|&i| self.page_at(i).is_err())
     }
 
     // Pulls the text of the "line" near the right-clicked point to use as the

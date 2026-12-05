@@ -9,7 +9,6 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager, State};
 #[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -19,11 +18,6 @@ use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 // Keyed by path so each tab can keep its own independent Document open.
 pub struct AppState {
     pub docs: Mutex<HashMap<String, Document>>,
-    // Copy of the frontend's (localStorage-backed) recent-files list — needed so
-    // a native File > Open Recent menu click can look up the real path by index.
-    pub recent: Mutex<Vec<String>>,
-    // Greys out File > Close Tab/Close All Tabs when there are no open tabs.
-    pub has_docs: Mutex<bool>,
     pub log_path: std::path::PathBuf,
     pub session_path: std::path::PathBuf,
     // Copy of the frontend's tab state (open files + which one is active) —
@@ -442,16 +436,28 @@ async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Result<(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())
+        doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())?;
+        // Diagnostic only, doesn't fail the save: pdfium's full-rewrite save
+        // can silently corrupt a page while leaving the page count correct
+        // (see the commit this line was added in) — reopen what was just
+        // written so a repeat of that leaves evidence in the log.
+        let unloadable = Document::open(std::path::Path::new(&dest_for_task))
+            .ok()
+            .and_then(|d| d.find_unloadable_page());
+        Ok(unloadable)
     })
     .await
     .map_err(|e| e.to_string())?;
 
     match &result {
-        Ok(()) => log_state.log(&format!("save_pdf: 성공 path={} dest={}", path, dest_path)),
+        Ok(None) => log_state.log(&format!("save_pdf: 성공 path={} dest={}", path, dest_path)),
+        Ok(Some(bad_page)) => log_state.log(&format!(
+            "save_pdf: 경고 path={} dest={} 저장은 성공했지만 page_index={} 부터 로드 실패 (파일 손상 의심)",
+            path, dest_path, bad_page
+        )),
         Err(e) => log_state.log(&format!("save_pdf: 실패 path={} dest={} err={}", path, dest_path, e)),
     }
-    result
+    result.map(|_| ())
 }
 
 // Writes a rendered page PNG to disk for "Save Image As..." (the item that
@@ -556,58 +562,6 @@ unsafe extern "system" fn external_open_subclass_proc(
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
-fn build_menu(app: &tauri::AppHandle, recent: &[String], has_docs: bool) -> tauri::Result<Menu<tauri::Wry>> {
-    let open_item = MenuItem::with_id(app, "file-open", "Open...", true, Some("Ctrl+O"))?;
-
-    let recent_submenu = if recent.is_empty() {
-        let none_item = MenuItem::with_id(app, "recent-none", "No Recent Files", false, None::<&str>)?;
-        Submenu::with_items(app, "Open Recent", true, &[&none_item])?
-    } else {
-        let mut items = Vec::new();
-        for (i, path) in recent.iter().enumerate() {
-            let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
-            items.push(MenuItem::with_id(app, format!("recent-{}", i), name, true, None::<&str>)?);
-        }
-        let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = items.iter().map(|i| i as _).collect();
-        Submenu::with_items(app, "Open Recent", true, &refs)?
-    };
-
-    let close_tab_item = MenuItem::with_id(app, "file-close-tab", "Close Tab", has_docs, Some("Ctrl+W"))?;
-    let close_all_tabs_item = MenuItem::with_id(app, "file-close-all-tabs", "Close All Tabs", has_docs, Some("Ctrl+Shift+W"))?;
-    let exit_item = MenuItem::with_id(app, "file-exit", "Exit", true, None::<&str>)?;
-    let file_menu = Submenu::with_items(
-        app, "File", true,
-        &[
-            &open_item, &recent_submenu, &PredefinedMenuItem::separator(app)?,
-            &close_tab_item, &close_all_tabs_item, &PredefinedMenuItem::separator(app)?,
-            &exit_item,
-        ],
-    )?;
-    Menu::with_items(app, &[&file_menu])
-}
-
-// Called whenever the frontend's (localStorage-backed) recent-files list
-// changes, to redraw the native File > Open Recent menu.
-#[tauri::command]
-fn set_recent_menu(paths: Vec<String>, app: tauri::AppHandle, state: AS<'_>) -> Result<(), String> {
-    *state.recent.lock().unwrap() = paths.clone();
-    let has_docs = *state.has_docs.lock().unwrap();
-    let menu = build_menu(&app, &paths, has_docs).map_err(|e| e.to_string())?;
-    app.set_menu(menu).map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-// Called whenever the frontend reports whether any tab is open at all —
-// syncs Close Tab/Close All Tabs' enabled state to match.
-#[tauri::command]
-fn set_has_docs(has_docs: bool, app: tauri::AppHandle, state: AS<'_>) -> Result<(), String> {
-    *state.has_docs.lock().unwrap() = has_docs;
-    let recent = state.recent.lock().unwrap().clone();
-    let menu = build_menu(&app, &recent, has_docs).map_err(|e| e.to_string())?;
-    app.set_menu(menu).map_err(|e| e.to_string())?;
-    Ok(())
-}
-
 pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
@@ -633,8 +587,6 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState {
             docs: Mutex::new(HashMap::new()),
-            recent: Mutex::new(Vec::new()),
-            has_docs: Mutex::new(false),
             log_path: log_path.clone(),
             session_path: session_path.clone(),
             open_files: Mutex::new(loaded_session.open_files.clone()),
@@ -648,55 +600,16 @@ pub fn run() {
             activity_bar: Mutex::new(loaded_session.activity_bar.clone()),
         }))
         .invoke_handler(tauri::generate_handler![
-            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, set_recent_menu, set_has_docs, print_pdf, add_sticky_note, save_pdf, save_page_image,
+            open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar,
         ])
         .setup(move |app| {
-            // This app only has a File menu, imitating VS Code's menu bar —
-            // Edit/Selection/View/Run are code-editor concepts with no
-            // equivalent in a PDF viewer. Open Recent starts out empty until
-            // the frontend fills it in via set_recent_menu.
-            let menu = build_menu(app.handle(), &[], false)?;
-            app.set_menu(menu)?;
-            app.on_menu_event(|app, event| {
-                let id = event.id().as_ref();
-                match id {
-                    "file-open" => { app.emit("menu-open", ()).ok(); }
-                    "file-close-tab" => { app.emit("menu-close-tab", ()).ok(); }
-                    "file-close-all-tabs" => { app.emit("menu-close-all-tabs", ()).ok(); }
-                    "file-exit" => app.exit(0),
-                    _ => {
-                        if let Some(idx) = id.strip_prefix("recent-").and_then(|s| s.parse::<usize>().ok()) {
-                            if let Some(state) = app.try_state::<Arc<AppState>>() {
-                                if let Some(path) = state.recent.lock().unwrap().get(idx).cloned() {
-                                    app.emit("menu-open-path", path).ok();
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            // WebviewWindowBuilder::inner_size/position take logical pixels
-            // (before DPI scaling), but the values we saved come from
-            // outer_size/outer_position, which are physical pixels — passing
-            // them straight through would be off by the monitor's scale factor
-            // (and skew width vs height differently). Instead we build at the
-            // default size, then feed Physical values straight into
-            // set_position/set_size, with no unit conversion needed.
-            let saved_window = loaded_session.window.filter(|w| w.is_sane());
-            let mut window_builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
-                .visible(true);
-            if saved_window.is_none() {
-                window_builder = window_builder.inner_size(1100.0, 760.0);
-            }
-            let main_window = window_builder.build()?;
-            if let Some(w) = saved_window {
-                let _ = main_window.set_position(tauri::PhysicalPosition { x: w.x, y: w.y });
-                let _ = main_window.set_size(tauri::PhysicalSize { width: w.width, height: w.height });
-            }
+                .inner_size(1100.0, 760.0)
+                .visible(true)
+                .build()?;
 
             #[cfg(windows)]
             {
@@ -708,9 +621,9 @@ pub fn run() {
                 }
             }
 
-            // Writes the window's position/size at close time, plus the open
-            // tabs (order and active tab), to session.toml so the next launch
-            // can restore it exactly.
+            // Writes the open tabs (order and active tab) and other session
+            // state to session.toml at close time so the next launch can
+            // restore them.
             let session_path_for_close = session_path.clone();
             let window_for_close = main_window.clone();
             main_window.on_window_event(move |event| {
@@ -726,11 +639,6 @@ pub fn run() {
                         let _ = window_for_close.emit("close-requested", ());
                         return;
                     }
-                    let window_geometry = window_for_close
-                        .outer_position()
-                        .ok()
-                        .zip(window_for_close.outer_size().ok())
-                        .map(|(pos, size)| session::WindowGeometry { x: pos.x, y: pos.y, width: size.width, height: size.height });
                     let app_state = window_for_close.app_handle().try_state::<Arc<AppState>>();
                     let open_files = app_state.as_ref().map(|s| s.open_files.lock().unwrap().clone()).unwrap_or_default();
                     let active_file = app_state.as_ref().and_then(|s| s.active_file.lock().unwrap().clone());
@@ -741,7 +649,7 @@ pub fn run() {
                     let last_open_dir = app_state.as_ref().and_then(|s| s.last_open_dir.lock().unwrap().clone());
                     let activity_bar = app_state.as_ref().map(|s| s.activity_bar.lock().unwrap().clone()).unwrap_or_default();
                     session::save(&session_path_for_close, &session::Session {
-                        open_files, active_file, window: window_geometry, mark_display,
+                        open_files, active_file, mark_display,
                         default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
                     });
                 }

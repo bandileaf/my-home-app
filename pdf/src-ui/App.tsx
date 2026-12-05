@@ -170,16 +170,6 @@ export function App() {
   // open for the previous tab meaningless.
   useEffect(() => { set_context_menu(null); set_note_editor(null) }, [active_path])
 
-  // Refills the native File > Open Recent menu whenever the recent-files list changes.
-  useEffect(() => {
-    void invoke('set_recent_menu', { paths: recent.map((f) => f.path) })
-  }, [recent])
-
-  // Greys out File > Close Tab/Close All Tabs when there are no open tabs.
-  useEffect(() => {
-    void invoke('set_has_docs', { hasDocs: docs.length > 0 })
-  }, [docs.length > 0])
-
   useEffect(() => {
     if (!resizing) return
     function on_move(e: MouseEvent) {
@@ -255,17 +245,12 @@ export function App() {
     return () => { unsub.then((f) => f()) }
   }, [open_path])
 
-  // Events sent from the native File menu (Open.../Open Recent/Close Tab/Close All Tabs)
+  // Sent when another process hands this one a PDF path to open (e.g. a
+  // second instance launched by double-clicking a file, or "Open with").
   useEffect(() => {
-    const unsub_open = listen('menu-open', () => { void handle_open() })
     const unsub_open_path = listen<string>('menu-open-path', (e) => { void open_path(e.payload) })
-    const unsub_close = listen('menu-close-tab', () => { if (active_path) handle_close_doc(active_path) })
-    const unsub_close_all = listen('menu-close-all-tabs', () => handle_close_all_tabs())
-    return () => {
-      unsub_open.then((f) => f()); unsub_open_path.then((f) => f())
-      unsub_close.then((f) => f()); unsub_close_all.then((f) => f())
-    }
-  }, [active_path, open_path])
+    return () => { unsub_open_path.then((f) => f()) }
+  }, [open_path])
 
   // The window's close button (and Alt+F4) is held off on the Rust side
   // (prevent_close) until this fires back a decision — if nothing's unsaved,
