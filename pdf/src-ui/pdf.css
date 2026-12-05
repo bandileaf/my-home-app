@@ -4,6 +4,11 @@
   --pdf-bg: #f3f3f3;
   --pdf-text: #3b3b3b;
   --pdf-text-dim: #6b6b6b;
+  /* Shared by pdf-page-image-erase-mode and pdf-highlight-outline.erase so
+     the eraser cursor stays the same shape whether you're over empty page
+     area or directly over the highlight you're about to delete — a var()
+     instead of duplicating this SVG data URI in both places. */
+  --pdf-erase-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><g fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g><g fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g></svg>") 4 20;
 }
 
 html, body, #root {
@@ -591,7 +596,7 @@ button { cursor: pointer; }
    eraser glyph keeps the cursor visible over both light and dark page
    content; the hotspot sits near the glyph's bottom-left tip. */
 .pdf-page-image-erase-mode {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><g fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g><g fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g></svg>") 4 20, auto;
+  cursor: var(--pdf-erase-cursor), auto;
 }
 
 .pdf-highlight-drag {
@@ -617,8 +622,16 @@ button { cursor: pointer; }
   border: 2.5px dashed rgba(0, 0, 0, 0.95);
 }
 /* Erase mode reuses this same overlay, but clicking deletes immediately
-   instead of selecting — the red hover is the only feedback it gets before
-   that happens, since there's no separate "selected" step to show first. */
+   instead of selecting — the red hover is the main feedback it gets before
+   that happens, since there's no separate "selected" step to show first.
+   Reuses pdf-page-image-erase-mode's eraser cursor (same --pdf-erase-cursor
+   variable) instead of falling back to the plain pointer above — right
+   over the thing about to be deleted is exactly where that cursor matters
+   most. A plain `cursor: inherit` wouldn't reach it: this div is a sibling
+   of the page's <img>, not a descendant, so it has nothing to inherit from. */
+.pdf-highlight-outline.erase {
+  cursor: var(--pdf-erase-cursor), auto;
+}
 .pdf-highlight-outline.erase:hover {
   border-color: rgba(220, 38, 38, 0.9);
   background: rgba(220, 38, 38, 0.12);
