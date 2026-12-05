@@ -21,6 +21,8 @@ To configure it, do ONE of:
   2. Create a file named "api_key.txt" next to this script (same folder)
      containing just the key. (Not committed to source control — see the
      project's .gitignore.)
+  3. Put it in D:\workspace\key.txt — a fixed path outside this repo
+     entirely, so it's never at risk of being committed.
 If no key is found, this script opens the browser straight to Anthropic's
 key-creation page — there's no API to mint a key automatically (it's a
 manual, human-only step on Anthropic's side), so that's the most "login"
@@ -53,14 +55,20 @@ API_URL = "https://api.anthropic.com/v1/messages"
 CONSOLE_KEYS_URL = "https://console.anthropic.com/settings/keys"
 
 
+KEY_FILE_CANDIDATES = [
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt"),
+    r"D:\workspace\key.txt",
+]
+
+
 def load_api_key():
     env_key = os.environ.get("ANTHROPIC_API_KEY", "")
     if env_key:
         return env_key
-    key_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt")
-    if os.path.exists(key_file):
-        with open(key_file, "r", encoding="utf-8") as f:
-            return f.read().strip()
+    for key_file in KEY_FILE_CANDIDATES:
+        if os.path.exists(key_file):
+            with open(key_file, "r", encoding="utf-8") as f:
+                return f.read().strip()
     return ""
 
 
