@@ -48,6 +48,11 @@ function doc_title(doc: OpenDoc): string {
   return doc.meta.title ?? file_name
 }
 
+function dirname(path: string): string {
+  const idx = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
+  return idx >= 0 ? path.slice(0, idx) : path
+}
+
 // Inverts the dpi so the page fits the usable area left after subtracting
 // .pdf-viewer's padding (24 top, 24 left/right, 0 bottom). Fit Width/Fit Page/
 // the default zoom on first opening a document all share these two functions.
@@ -669,6 +674,8 @@ export function App() {
         onCloseAllTabs={() => { handle_close_all_tabs(); set_tab_menu(null) }}
         onSaveAs={() => { if (tab_menu) void save_as_path(tab_menu.path); set_tab_menu(null) }}
         onPrint={() => { if (tab_menu) print_path(tab_menu.path); set_tab_menu(null) }}
+        onCopyPath={() => { if (tab_menu) void navigator.clipboard.writeText(dirname(tab_menu.path)); set_tab_menu(null) }}
+        onCopyFullPath={() => { if (tab_menu) void navigator.clipboard.writeText(tab_menu.path); set_tab_menu(null) }}
         onCloseMenu={() => set_tab_menu(null)}
       />
     </div>

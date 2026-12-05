@@ -23,3 +23,14 @@ export function push_recent(path: string): RecentFile[] {
   }
   return next
 }
+
+// Drops an entry from the recent-files list only — never touches the file itself.
+export function remove_recent(path: string): RecentFile[] {
+  const next = load_recent().filter((f) => f.path !== path)
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    /* a save failure doesn't affect in-session behavior */
+  }
+  return next
+}

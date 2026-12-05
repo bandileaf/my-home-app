@@ -12,6 +12,8 @@ interface TabContextMenuProps {
   onCloseAllTabs: () => void
   onSaveAs: () => void
   onPrint: () => void
+  onCopyPath: () => void
+  onCopyFullPath: () => void
   onCloseMenu: () => void
 }
 
@@ -21,7 +23,7 @@ interface TabContextMenuProps {
 // every tab. "Save As"/"Print" were swapped for our own features that target
 // the actual PDF instead of the web page itself. In their place we added
 // Close Tab/Close All Tabs, which operate on the tab itself.
-export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrint, onCloseMenu }: TabContextMenuProps) {
+export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrint, onCopyPath, onCopyFullPath, onCloseMenu }: TabContextMenuProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -47,6 +49,9 @@ export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrin
       <div className="pdf-context-menu-sep" />
       <button onClick={onSaveAs}>Save As...</button>
       <button onClick={onPrint}>Print</button>
+      <div className="pdf-context-menu-sep" />
+      <button onClick={onCopyPath}>Copy Path</button>
+      <button onClick={onCopyFullPath}>Copy Full Path</button>
     </div>
   )
 }

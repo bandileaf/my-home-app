@@ -1,3 +1,4 @@
+use chrono::Utc;
 use pdfium_render::prelude::*;
 use serde::Serialize;
 use std::path::Path;
@@ -103,6 +104,24 @@ pub struct AnnotationInfo {
     pub x_pt: f32,
     #[serde(rename = "yPt")]
     pub y_pt: f32,
+    // Unix seconds, from the annotation's own /CreationDate — None for an
+    // annotation some other tool created without one.
+    #[serde(rename = "createdAt")]
+    pub created_at: Option<i64>,
+}
+
+// Parses the "D:YYYYMMDDHHmmSS[offset]" PDF date string set_creation_date
+// writes (see pdfium-render's date_time_to_pdf_string) into Unix seconds.
+// Ignores the timezone offset suffix — we always write these ourselves in UTC,
+// so this is only ever used to sort our own annotations against each other.
+fn parse_pdf_date(raw: &str) -> Option<i64> {
+    let digits = raw.strip_prefix("D:")?;
+    if digits.len() < 14 {
+        return None;
+    }
+    chrono::NaiveDateTime::parse_from_str(&digits[..14], "%Y%m%d%H%M%S")
+        .ok()
+        .map(|d| d.and_utc().timestamp())
 }
 
 #[derive(Debug, Serialize)]
@@ -251,6 +270,8 @@ impl Document {
         annotation
             .set_is_hidden(true)
             .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        // Best-effort — sort-by-time just falls back to page order without it.
+        let _ = annotation.set_creation_date(Utc::now());
         Ok(())
     }
 
@@ -291,6 +312,7 @@ impl Document {
                     None => ("note".to_string(), contents),
                 };
                 let bounds = annotation.bounds().unwrap_or(PdfRect::ZERO);
+                let created_at = annotation.creation_date().and_then(|d| parse_pdf_date(&d));
                 out.push(AnnotationInfo {
                     page_index,
                     annotation_index,
@@ -298,6 +320,7 @@ impl Document {
                     text,
                     x_pt: bounds.left().value,
                     y_pt: bounds.bottom().value,
+                    created_at,
                 });
             }
         }

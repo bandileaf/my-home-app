@@ -1,5 +1,8 @@
-import { StickyNote, Bookmark, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { StickyNote, Bookmark, Trash2, Hash, Clock } from 'lucide-react'
 import type { AnnotationInfo } from '../types'
+
+type AnnotationSort = 'page' | 'time'
 
 interface AnnotationPanelProps {
   title: string
@@ -14,12 +17,35 @@ interface AnnotationPanelProps {
 // of annotation, click to jump to its page, trash icon to delete"), so they
 // share this one component.
 export function AnnotationPanel({ title, kind, hasDoc, annotations, onJump, onDelete }: AnnotationPanelProps) {
-  const items = annotations.filter((a) => a.kind === kind)
+  const [sort, set_sort] = useState<AnnotationSort>('page')
+  const items = annotations
+    .filter((a) => a.kind === kind)
+    .sort((a, b) => sort === 'page'
+      ? a.pageIndex - b.pageIndex || a.annotationIndex - b.annotationIndex
+      : (a.createdAt ?? 0) - (b.createdAt ?? 0))
   const Icon = kind === 'bookmark' ? Bookmark : StickyNote
 
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">{title}</div>
+      <div className="pdf-panel-header">
+        <span>{title}</span>
+        <div className="pdf-searchpanel-header-actions">
+          <button
+            className={`pdf-searchpanel-toggle ${sort === 'page' ? 'active' : ''}`}
+            title="Sort by page"
+            onClick={() => set_sort('page')}
+          >
+            <Hash size={13} />
+          </button>
+          <button
+            className={`pdf-searchpanel-toggle ${sort === 'time' ? 'active' : ''}`}
+            title="Sort by time added"
+            onClick={() => set_sort('time')}
+          >
+            <Clock size={13} />
+          </button>
+        </div>
+      </div>
       <div
         className="pdf-annot-list"
         onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}

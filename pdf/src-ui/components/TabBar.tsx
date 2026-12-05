@@ -21,6 +21,7 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu }: T
         <div
           key={tab.path}
           className={`pdf-tab ${tab.path === activePath ? 'pdf-tab-active' : ''}`}
+          title={tab.path}
           onClick={() => onSelect(tab.path)}
           onContextMenu={(e) => { e.preventDefault(); onContextMenu(tab.path, e.clientX, e.clientY) }}
         >

@@ -1159,6 +1159,7 @@ dependencies = [
 name = "family_pdf_core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "image",
  "pdfium-render",
  "regex",

@@ -54,6 +54,9 @@ export interface AnnotationInfo {
   // (rotation-independent) PDF point coordinates.
   xPt: number
   yPt: number
+  // Unix seconds the annotation was created at — null for one some other tool
+  // made without a /CreationDate.
+  createdAt: number | null
 }
 
 // How mark/note markers show up on the page: 'expanded' draws the icon plus
