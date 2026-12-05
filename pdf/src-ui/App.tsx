@@ -705,6 +705,7 @@ export function App() {
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
+        onOpenSettings={() => set_settings_open(true)}
       />
       )}
       <div className="pdf-main-row">

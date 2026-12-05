@@ -37,6 +37,7 @@ interface ToolbarProps {
   onToggleSearch: () => void
   markDisplay: MarkDisplay
   onCycleMarkDisplay: () => void
+  onOpenSettings: () => void
 }
 
 const MIN_DPI = 40
@@ -45,9 +46,9 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode. Highlight/Draw/Erase/Add Text/Translate/Settings are icon-only for
+// mode/Settings. Highlight/Draw/Erase/Add Text/Translate are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -166,7 +167,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, onFitWi
         <button className={`pdf-btn ${presentation ? 'active' : ''}`} onClick={onTogglePresentation} title="Presentation Mode">
           <Maximize size={16} />
         </button>
-        <button className="pdf-btn" title="Settings">
+        <button className="pdf-btn" onClick={onOpenSettings} title="Settings">
           <Settings size={16} />
         </button>
       </div>
