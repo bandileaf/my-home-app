@@ -607,6 +607,75 @@ unsafe extern "system" fn external_open_subclass_proc(
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
+// Test-automation control server, 127.0.0.1-only on its own port (61810 —
+// distinct from bulletin's subnet-wide 61799). The pdf-test agent's toolset
+// has no UI-automation (click/drag) capability, so it can't drive the app
+// the way a human would; this lets it instead trigger a named action
+// through POST /test-action, which goes through the *same* handler a real
+// click uses (see src-ui/test_action.ts's useTestAction — components
+// register for an id and call their own real onClick logic, nothing
+// separate is simulated), then take its own screenshot to verify the
+// result actually changed on screen.
+async fn run_test_control(state: Arc<AppState>, app: tauri::AppHandle) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    let listener = match TcpListener::bind("127.0.0.1:61810").await {
+        Ok(l) => l,
+        Err(e) => { state.log(&format!("test-control: bind error: {}", e)); return; }
+    };
+    state.log("test-control: listening on 127.0.0.1:61810");
+
+    loop {
+        let (mut stream, _) = match listener.accept().await {
+            Ok(pair) => pair,
+            Err(e) => { state.log(&format!("test-control: accept error: {}", e)); continue; }
+        };
+        let app = app.clone();
+        let state = state.clone();
+        tokio::spawn(async move {
+            let mut buf = vec![0u8; 8192];
+            let n = stream.read(&mut buf).await.unwrap_or(0);
+            let raw = String::from_utf8_lossy(&buf[..n]);
+            let first_line = raw.lines().next().unwrap_or("");
+            let parts: Vec<&str> = first_line.splitn(3, ' ').collect();
+            if parts.len() < 2 {
+                return;
+            }
+            let (method, path) = (parts[0], parts[1]);
+            let body = raw.find("\r\n\r\n").map(|i| raw[i + 4..].trim_end_matches('\0').to_string());
+
+            let resp = match (method, path) {
+                ("GET", "/status") => test_control_json(200, "{\"ok\":true}"),
+                ("POST", "/test-action") => {
+                    let id = body
+                        .as_deref()
+                        .and_then(|b| serde_json::from_str::<serde_json::Value>(b).ok())
+                        .and_then(|v| v.get("id").and_then(|s| s.as_str()).map(|s| s.to_string()));
+                    match id {
+                        Some(id) => {
+                            state.log(&format!("test-control: test-action id={}", id));
+                            let _ = app.emit("test-action", id);
+                            test_control_json(200, "{\"ok\":true}")
+                        }
+                        None => test_control_json(400, "{\"error\":\"missing id\"}"),
+                    }
+                }
+                _ => test_control_json(404, "{\"error\":\"not found\"}"),
+            };
+            let _ = stream.write_all(&resp).await;
+        });
+    }
+}
+
+fn test_control_json(status: u16, body: &str) -> Vec<u8> {
+    let reason = if status == 200 { "OK" } else { "Error" };
+    format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+        status, reason, body.len(), body
+    ).into_bytes()
+}
+
 pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
@@ -698,6 +767,12 @@ pub fn run() {
                         default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
                     });
                 }
+            });
+
+            let state_test_ctrl = app.state::<Arc<AppState>>().inner().clone();
+            let handle_test_ctrl = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                run_test_control(state_test_ctrl, handle_test_ctrl).await;
             });
 
             Ok(())

@@ -5,6 +5,7 @@ import {
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
 import type { HighlightColor, MarkDisplay } from '../types'
+import { useTestAction } from '../test_action'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
   { value: 'yellow', hex: '#fde047' },
@@ -87,6 +88,23 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
     }
   }, [highlight_menu_open])
 
+  function toggle_highlight_dropdown() {
+    if (highlight_menu_open) {
+      set_highlight_menu_open(false)
+      return
+    }
+    const rect = highlight_ref.current?.getBoundingClientRect()
+    if (rect) set_highlight_menu_pos({ left: rect.left, top: rect.bottom + 6 })
+    set_highlight_menu_open(true)
+  }
+
+  // Lets the pdf-test agent (no click/drag capability) exercise these same
+  // two buttons through the test-control server (POST /test-action) — it
+  // calls the exact functions the real buttons call below, nothing simulated
+  // separately.
+  useTestAction('HIGHLIGHT_DROPDOWN_TOGGLE', toggle_highlight_dropdown)
+  useTestAction('HIGHLIGHT_MODE_TOGGLE', onToggleHighlightMode)
+
   function commit_page_input() {
     const n = parseInt(page_input, 10)
     if (!Number.isNaN(n) && n >= 1 && n <= pageCount) onGoToPage(n - 1)
@@ -115,15 +133,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
             size={11}
             className="pdf-toolbar-caret"
             style={{ cursor: 'pointer' }}
-            onClick={() => {
-              if (highlight_menu_open) {
-                set_highlight_menu_open(false)
-                return
-              }
-              const rect = highlight_ref.current?.getBoundingClientRect()
-              if (rect) set_highlight_menu_pos({ left: rect.left, top: rect.bottom + 6 })
-              set_highlight_menu_open(true)
-            }}
+            onClick={toggle_highlight_dropdown}
           />
           {highlight_menu_open && highlight_menu_pos && (
             <div className="pdf-highlight-menu" style={{ left: highlight_menu_pos.left, top: highlight_menu_pos.top }}>
