@@ -214,18 +214,23 @@ async fn get_page_size(path: String, page_index: usize, state: AS<'_>) -> Result
 async fn render_page(path: String, page_index: usize, dpi: f32, rotation: u16, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let path_for_log = path.clone();
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path).ok_or("No document is open")?;
-        let png = doc.render_page_png(page_index, dpi, rotation).map_err(|e| e.to_string())?;
-        Ok(base64::engine::general_purpose::STANDARD.encode(png))
+        let doc = guard.get(&path).ok_or("No document is open".to_string())?;
+        doc.render_page_png(page_index, dpi, rotation)
+            .map(|png| base64::engine::general_purpose::STANDARD.encode(png))
+            // Include the document's own live page count so a logged failure
+            // says outright whether this was really out of range, or pdfium
+            // just failed to load a page that should have been in range.
+            .map_err(|e| format!("{e} (doc.page_count()={})", doc.page_count()))
     })
     .await
     .map_err(|e| e.to_string())?;
 
     if let Err(e) = &result {
-        log_state.log(&format!("render_page: 실패 page_index={} dpi={} err={}", page_index, dpi, e));
+        log_state.log(&format!("render_page: 실패 path={} page_index={} dpi={} err={}", path_for_log, page_index, dpi, e));
     }
     result
 }
