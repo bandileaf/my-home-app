@@ -165,29 +165,38 @@ fn collect_outline_siblings(first: PdfBookmark) -> Vec<OutlineNode> {
 // comment for why that's needed at all).
 const HIGHLIGHT_FILL_ALPHA: u8 = 110;
 
+// The exact stroke alpha add_drawing always uses — one shy of fully opaque
+// (255), so a pen stroke still reads as solid ink to the eye, but is a
+// distinctive-enough signature for ensure_highlights_loaded to recognize a
+// stroke that survived a save/reopen, the same way HIGHLIGHT_FILL_ALPHA
+// does for highlights. Note fill_color() is *not* part of this check, even
+// though add_drawing never sets a fill: an unfilled Path object's
+// fill_color() still returns Ok with some opaque default (255) rather than
+// Err, confirmed empirically (pdf/core/examples/drawing_reopen_test.rs,
+// since deleted) — there's no "has no fill" signal to combine this with,
+// so DRAWING_STROKE_ALPHA alone is what has to carry the whole signature.
+// An ordinary opaque line is common in unrelated PDF content at the default
+// 255, but one at exactly 254 is not — the same kind of improbable-by-
+// construction trade-off already accepted for HIGHLIGHT_FILL_ALPHA.
+const DRAWING_STROKE_ALPHA: u8 = 254;
+
 // One drag-to-highlight action's worth of page content objects: a single
 // highlight can cover several lines, each drawn as its own path object
 // (see add_highlight), so this tracks all of their indices into that page's
 // object list together as one selectable/deletable unit. Purely in-memory
 // — a new Document instance starts with an empty registry even though any
-// highlights saved in a previous session are still visible, baked into the
-// page content — but ensure_highlights_loaded rebuilds a best-effort
-// approximation of it (one record per surviving highlight object, each on
-// its own rather than regrouped by original drag) the first time this page
-// is touched. object_indices and rects are always the same length, in the
-// same order.
+// highlights or pen strokes saved in a previous session are still visible,
+// baked into the page content — but ensure_highlights_loaded rebuilds a
+// best-effort approximation of it (one record per surviving object, each on
+// its own rather than regrouped by original drag/stroke) the first time
+// this page is touched. object_indices and rects are always the same
+// length, in the same order.
 //
 // add_drawing also pushes one of these per pen stroke (always a single
 // object_index/rect, since a stroke is one path object) — Edit/Erase mode's
 // outline-and-delete logic only needs a bounding rect and an object index to
 // remove, which is exactly this shape, so a pen stroke doesn't need its own
-// parallel registry/type. Unlike a highlight, a stroke saved in a previous
-// session can't be recovered this way: ensure_highlights_loaded only
-// recognizes HIGHLIGHT_FILL_ALPHA's very distinctive fill, deliberately not
-// an opaque stroked path with no fill — that shape is extremely common in
-// ordinary PDF content (table borders, underlines, diagrams), so there's no
-// safe way to tell "a pen stroke this app drew" apart from unrelated
-// existing content once the file's been closed and reopened.
+// parallel registry/type.
 struct HighlightRecord {
     object_indices: Vec<usize>,
     rects: Vec<(f32, f32, f32, f32)>,
@@ -438,20 +447,23 @@ impl Document {
     // edit mode instead of the Sticky Notes/Bookmarks-style annotation list.
     // Edit/Erase mode's dashed-outline overlay depends entirely on the
     // in-memory `highlights` registry, which starts empty every time a
-    // Document is opened — so a highlight that was created and saved in a
-    // previous session is otherwise invisible to it: no outline, not
-    // selectable, not erasable, even though the colored box itself is
-    // still rendered (baked into the saved page content). Runs once per
-    // page, the first time any highlight-registry function touches it,
-    // and scans that page's existing content objects for ones matching
-    // add_highlight's own signature (a Path object filled with exactly
-    // HIGHLIGHT_FILL_ALPHA) to rebuild standalone single-rect records for
-    // them. This is a heuristic, not a guarantee — nothing in the PDF ever
-    // recorded which objects belonged together as one multi-line drag, so
-    // a reopened highlight that originally spanned several lines comes
-    // back as that many separate single-rect highlights instead of one —
-    // but it's enough to make every surviving highlight selectable and
-    // erasable again, which is the point.
+    // Document is opened — so a highlight or pen stroke that was created
+    // and saved in a previous session is otherwise invisible to it: no
+    // outline, not selectable, not erasable, even though it's still
+    // rendered (baked into the saved page content). Runs once per page,
+    // the first time any highlight-registry function touches it, and scans
+    // that page's existing content objects for ones matching either
+    // add_highlight's signature (a Path object filled with exactly
+    // HIGHLIGHT_FILL_ALPHA) or add_drawing's (a Path object stroked at
+    // exactly DRAWING_STROKE_ALPHA — see its own doc comment for why that's
+    // the only signal available), rebuilding standalone single-rect records
+    // for them. This is a heuristic, not a guarantee —
+    // nothing in the PDF ever recorded which objects belonged together as
+    // one multi-line highlight drag, so a reopened highlight that
+    // originally spanned several lines comes back as that many separate
+    // single-rect highlights instead of one — but it's enough to make
+    // every surviving highlight and pen stroke selectable and erasable
+    // again, which is the point.
     fn ensure_highlights_loaded(&self, page_index: usize, page: &PdfPage) {
         let mut guard = self.highlights.lock().unwrap();
         if guard.contains_key(&page_index) {
@@ -462,8 +474,9 @@ impl Document {
             if object.object_type() != PdfPageObjectType::Path {
                 continue;
             }
-            let Ok(fill) = object.fill_color() else { continue };
-            if fill.alpha() != HIGHLIGHT_FILL_ALPHA {
+            let is_highlight = object.fill_color().map(|c| c.alpha() == HIGHLIGHT_FILL_ALPHA).unwrap_or(false);
+            let is_drawing = object.stroke_color().map(|c| c.alpha() == DRAWING_STROKE_ALPHA).unwrap_or(false);
+            if !is_highlight && !is_drawing {
                 continue;
             }
             let Ok(bounds) = object.bounds() else { continue };
@@ -581,7 +594,7 @@ impl Document {
         }
         let mut page = self.page_at(page_index)?;
         self.ensure_highlights_loaded(page_index, &page);
-        let stroke = PdfColor::new(color.0, color.1, color.2, 255);
+        let stroke = PdfColor::new(color.0, color.1, color.2, DRAWING_STROKE_ALPHA);
         let (x0, y0) = points[0];
         let mut obj = PdfPagePathObject::new(
             &self.inner,
