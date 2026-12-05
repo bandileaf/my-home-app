@@ -583,6 +583,7 @@ button { cursor: pointer; }
   opacity: 0.55;
 }
 .pdf-page-image-highlight-mode { cursor: crosshair; }
+.pdf-page-image-text-hover { cursor: text; }
 
 .pdf-highlight-drag {
   position: absolute;
@@ -701,9 +702,13 @@ button { cursor: pointer; }
 
 .pdf-toolbar-dropdown { position: relative; display: inline-flex; align-items: center; }
 .pdf-highlight-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  /* Fixed (not absolute-under-the-button): .pdf-toolbar has overflow-x:
+     auto, which per the CSS spec forces its overflow-y to auto too, so an
+     absolutely-positioned child escaping the toolbar's own height would get
+     clipped and never actually be visible. Position is computed in JS from
+     the button's bounding rect instead, same as every other popup menu in
+     this app (pdf-context-menu). */
+  position: fixed;
   z-index: 1000;
   background: #ffffff;
   border: 1px solid var(--pdf-border);

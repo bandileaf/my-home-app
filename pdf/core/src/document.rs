@@ -355,6 +355,14 @@ impl Document {
         Ok(lines.into_iter().map(|ln| (ln.left, ln.bottom, ln.right, ln.top)).collect())
     }
 
+    // Every text line's rect on the whole page — used by the frontend to
+    // show an I-beam cursor over real text while in highlight mode, without
+    // round-tripping to the backend on every mouse move.
+    pub fn text_line_rects_on_page(&self, page_index: usize) -> Result<Vec<(f32, f32, f32, f32)>, CoreError> {
+        let size = self.page_size(page_index)?;
+        self.text_line_rects_in_rect(page_index, (0.0, 0.0, size.width, size.height))
+    }
+
     // rect is (left, bottom, right, top) in that page's own PDF coordinates
     // (same system as add_text_annotation) — the raw area a drag covered.
     // When text_only is true, that's narrowed down to just the lines of

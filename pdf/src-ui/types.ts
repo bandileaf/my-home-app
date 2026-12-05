@@ -80,3 +80,17 @@ export interface ActivityBarItem {
   kind: string
   visible: boolean
 }
+
+// Converts a screen fraction (u/v, 0..1, top-left origin, as rendered after
+// rotation) back to that same fraction in the page's own unrotated space —
+// shared by every place that turns a click/drag on the rendered page image
+// into real PDF coordinates (bookmarks, notes, highlight drag selection, and
+// the highlight-mode text-hover cursor).
+export function unrotate_fraction(u: number, v: number, rotation: number): { u0: number; v0: number } {
+  switch (rotation) {
+    case 90: return { u0: v, v0: 1 - u }
+    case 180: return { u0: 1 - u, v0: 1 - v }
+    case 270: return { u0: 1 - v, v0: u }
+    default: return { u0: u, v0: v }
+  }
+}

@@ -23,7 +23,7 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import {
-  HIGHLIGHT_COLOR_RGB,
+  HIGHLIGHT_COLOR_RGB, unrotate_fraction,
   type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
   type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type RecentFile,
   type SearchOptions, type SearchScope,
@@ -559,15 +559,6 @@ export function App() {
   // rendered page image back to that page's "own" (rotation-independent) PDF
   // coordinates — saving always happens in the original coordinate system, so
   // it has to point at the same spot regardless of the rotation you're viewing at.
-  function unrotate_fraction(u: number, v: number, rotation: number): { u0: number; v0: number } {
-    switch (rotation) {
-      case 90: return { u0: v, v0: 1 - u }
-      case 180: return { u0: 1 - u, v0: 1 - v }
-      case 270: return { u0: 1 - v, v0: u }
-      default: return { u0: u, v0: v }
-    }
-  }
-
   function open_note_editor() {
     if (!context_menu) return
     const { pageIndex, u, v, clientX, clientY } = context_menu

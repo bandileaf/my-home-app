@@ -389,6 +389,21 @@ async fn add_highlight(
     result
 }
 
+// Every text line's rect on that page, in its own PDF coordinates — the
+// frontend caches this per page while in highlight mode to show an I-beam
+// cursor over real text, without a round-trip on every mouse move.
+#[tauri::command]
+async fn get_text_rects(path: String, page_index: usize, state: AS<'_>) -> Result<Vec<(f32, f32, f32, f32)>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        doc.text_line_rects_on_page(page_index).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // Used by the sticky-note/bookmark list panels — both are Text annotations,
 // told apart by `kind` (see core's "[!mark]" prefix handling).
 #[tauri::command]
@@ -632,7 +647,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
-            set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight,
+            set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

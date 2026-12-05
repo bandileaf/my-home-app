@@ -68,6 +68,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
   // Only the dropdown's open/closed state is local — color/text-only/mode are
   // controlled from App (it needs them when a drag-selection comes back from the Viewer).
   const [highlight_menu_open, set_highlight_menu_open] = useState(false)
+  const [highlight_menu_pos, set_highlight_menu_pos] = useState<{ left: number; top: number } | null>(null)
   const highlight_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -114,10 +115,18 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
             size={11}
             className="pdf-toolbar-caret"
             style={{ cursor: 'pointer' }}
-            onClick={() => set_highlight_menu_open((v) => !v)}
+            onClick={() => {
+              if (highlight_menu_open) {
+                set_highlight_menu_open(false)
+                return
+              }
+              const rect = highlight_ref.current?.getBoundingClientRect()
+              if (rect) set_highlight_menu_pos({ left: rect.left, top: rect.bottom + 6 })
+              set_highlight_menu_open(true)
+            }}
           />
-          {highlight_menu_open && (
-            <div className="pdf-highlight-menu">
+          {highlight_menu_open && highlight_menu_pos && (
+            <div className="pdf-highlight-menu" style={{ left: highlight_menu_pos.left, top: highlight_menu_pos.top }}>
               <div className="pdf-highlight-menu-title">색</div>
               <div className="pdf-highlight-colors">
                 {HIGHLIGHT_COLORS.map((c) => (

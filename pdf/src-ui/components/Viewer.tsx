@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import type { AnnotationInfo, MarkDisplay, PageSize } from '../types'
+import { unrotate_fraction, type AnnotationInfo, type MarkDisplay, type PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -76,6 +76,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // the page image that was dragged on, same coordinate convention as
   // PageContextInfo/HighlightSelection.
   const [drag_select, set_drag_select] = useState<{ pageIndex: number; u1: number; v1: number; u2: number; v2: number } | null>(null)
+  // Each page's text line rects (left, bottom, right, top; PDF points),
+  // fetched lazily the first time highlight mode hovers that page — lets the
+  // cursor switch to an I-beam over real text without a round-trip per move.
+  const [text_rects, set_text_rects] = useState<Record<number, [number, number, number, number][]>>({})
+  const text_rects_pending_ref = useRef<Set<number>>(new Set())
+  const [hover_state, set_hover_state] = useState<{ pageIndex: number; overText: boolean } | null>(null)
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
@@ -162,6 +168,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   useEffect(() => {
     set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear(); set_pinned_marks(new Set())
     retry_ref.current = {}; set_failed(new Set())
+    set_text_rects({}); text_rects_pending_ref.current.clear(); set_hover_state(null)
   }, [path])
 
   // When the document's content changes (e.g. a sticky note was saved), just
@@ -283,6 +290,40 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     window.addEventListener('mouseup', on_up)
   }
 
+  function ensure_text_rects(idx: number) {
+    if (text_rects[idx] || text_rects_pending_ref.current.has(idx)) return
+    text_rects_pending_ref.current.add(idx)
+    invoke<[number, number, number, number][]>('get_text_rects', { path, pageIndex: idx })
+      .then((rects) => set_text_rects((prev) => ({ ...prev, [idx]: rects })))
+      .catch(() => {})
+      .finally(() => { text_rects_pending_ref.current.delete(idx) })
+  }
+
+  // While highlight mode is on (and not mid-drag), shows an I-beam over real
+  // text instead of the crosshair, so it's clear where a highlight would
+  // actually catch something — same u/v-to-page-point conversion as the
+  // completed drag selection uses (App's handle_highlight_selection).
+  function handle_highlight_mouse_move(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!highlightMode || drag_select) return
+    ensure_text_rects(idx)
+    const rect = e.currentTarget.getBoundingClientRect()
+    const u = (e.clientX - rect.left) / rect.width
+    const v = (e.clientY - rect.top) / rect.height
+    const { u0, v0 } = unrotate_fraction(u, v, rotation)
+    const rects = text_rects[idx]
+    let over_text = false
+    if (rects && pageSize) {
+      const x_pt = u0 * pageSize.width
+      const y_pt = pageSize.height * (1 - v0)
+      over_text = rects.some(([l, b, r, t]) => x_pt >= l && x_pt <= r && y_pt >= b && y_pt <= t)
+    }
+    set_hover_state({ pageIndex: idx, overText: over_text })
+  }
+
+  function handle_highlight_mouse_leave() {
+    set_hover_state(null)
+  }
+
   function handle_page_context_menu(e: React.MouseEvent<HTMLElement>, idx: number) {
     e.preventDefault()
     const rect = e.currentTarget.getBoundingClientRect()
@@ -382,10 +423,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
                       onMouseDown={(e) => handle_highlight_mouse_down(e, idx)}
+                      onMouseMove={(e) => handle_highlight_mouse_move(e, idx)}
+                      onMouseLeave={handle_highlight_mouse_leave}
                     />
                   ) : failed.has(idx) ? (
                     <div
