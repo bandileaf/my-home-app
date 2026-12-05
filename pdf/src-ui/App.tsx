@@ -790,7 +790,6 @@ export function App() {
         onToggleSearch={() => { set_panel('search'); set_sidebar_visible(true) }}
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
-        onOpenSettings={() => set_settings_open(true)}
         highlightModeOn={highlight_mode}
         onToggleHighlightMode={() => set_highlight_mode((v) => !v)}
         highlightColor={highlight_color}
@@ -814,7 +813,6 @@ export function App() {
             active={panel}
             onChange={(k) => { set_panel(k); set_sidebar_visible(true) }}
             onOpen={handle_open}
-            onSettings={() => set_settings_open(true)}
             onContextMenu={(clientX, clientY, targetKind) => set_activity_menu({ clientX, clientY, targetKind })}
             onReorder={handle_activity_reorder}
           />

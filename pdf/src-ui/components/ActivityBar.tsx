@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { FolderOpen, Layers, LayoutGrid, Search, StickyNote, Bookmark, History, Settings, type LucideIcon } from 'lucide-react'
+import { FolderOpen, Layers, LayoutGrid, Search, StickyNote, Bookmark, History, type LucideIcon } from 'lucide-react'
 import type { ActivityBarItem } from '../types'
 
 export type SidePanelKind = 'pages' | 'thumbnails' | 'search' | 'notes' | 'bookmarks' | 'timeline'
@@ -16,7 +16,6 @@ interface ActivityBarProps {
   active: SidePanelKind
   onChange: (v: SidePanelKind) => void
   onOpen: () => void
-  onSettings: () => void
   onContextMenu: (clientX: number, clientY: number, targetKind: SidePanelKind | null) => void
   // Dragged one icon onto another — the dragged one is moved to sit right
   // before the drop target.
@@ -28,7 +27,7 @@ interface ActivityBarProps {
 // OS drag session and starves the browser's dragover/drop events, which is
 // why that always showed a "not allowed" cursor. This tracks the drag with
 // plain mouse events instead, which Tauri never intercepts.
-export function ActivityBar({ items, active, onChange, onOpen, onSettings, onContextMenu, onReorder }: ActivityBarProps) {
+export function ActivityBar({ items, active, onChange, onOpen, onContextMenu, onReorder }: ActivityBarProps) {
   const [dragging, set_dragging] = useState<SidePanelKind | null>(null)
   const [drag_over, set_drag_over] = useState<SidePanelKind | null>(null)
   const dragging_ref = useRef<SidePanelKind | null>(null)
@@ -93,10 +92,6 @@ export function ActivityBar({ items, active, onChange, onOpen, onSettings, onCon
           </button>
         )
       })}
-      <div className="pdf-activity-spacer" />
-      <button className="pdf-activity-btn" onClick={onSettings} title="Settings">
-        <Settings size={20} />
-      </button>
     </div>
   )
 }

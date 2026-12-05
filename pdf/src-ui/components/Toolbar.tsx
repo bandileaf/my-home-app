@@ -47,7 +47,6 @@ interface ToolbarProps {
   onToggleSearch: () => void
   markDisplay: MarkDisplay
   onCycleMarkDisplay: () => void
-  onOpenSettings: () => void
   highlightModeOn: boolean
   onToggleHighlightMode: () => void
   highlightColor: HighlightColor
@@ -73,9 +72,11 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode/Settings/Highlight/Erase/Draw. Add Text/Translate are icon-only for
-// now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth }: ToolbarProps) {
+// mode/Highlight/Erase/Draw. Add Text/Translate/Settings are icon-only and
+// do nothing when clicked — Settings used to open a dialog from here (and,
+// briefly, from a second button in the ActivityBar too); both were removed
+// as duplicated/unwanted entry points, leaving the icon with no action.
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -358,7 +359,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
         <button className={`pdf-btn ${presentation ? 'active' : ''}`} onClick={onTogglePresentation} title="Presentation Mode">
           <Maximize size={16} />
         </button>
-        <button className="pdf-btn" onClick={onOpenSettings} title="Settings">
+        <button className="pdf-btn" title="Settings">
           <Settings size={16} />
         </button>
       </div>

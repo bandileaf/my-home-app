@@ -160,7 +160,6 @@ button { cursor: pointer; }
   box-shadow: inset 2px 0 0 0 var(--pdf-accent);
 }
 .pdf-activity-sep { width: 28px; height: 1px; background: var(--pdf-border); margin: 6px 0; }
-.pdf-activity-spacer { flex: 1; }
 .pdf-activity-dragging { opacity: 0.4; transform: scale(0.85); }
 .pdf-activity-drag-over { background: #fde2e2; transform: scale(1.12); }
 
