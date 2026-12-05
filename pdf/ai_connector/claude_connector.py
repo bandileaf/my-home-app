@@ -21,12 +21,20 @@ To configure it, do ONE of:
   2. Create a file named "api_key.txt" next to this script (same folder)
      containing just the key. (Not committed to source control — see the
      project's .gitignore.)
+If no key is found, this script opens the browser straight to Anthropic's
+key-creation page — there's no API to mint a key automatically (it's a
+manual, human-only step on Anthropic's side), so that's the most "login"
+that can be automated here. A company's own connector, if its backend
+supports an actual OAuth/device-code login, can fully automate that part
+instead — this app's contract doesn't care what happens before a connector
+writes to stdout, only that it eventually does (or exits non-zero).
 """
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
+import webbrowser
 
 # Piped stdout/stderr (as opposed to a real console) fall back to the
 # system's default codepage on Windows, which can't represent every
@@ -39,6 +47,10 @@ sys.stderr.reconfigure(encoding="utf-8")
 
 MODEL = "claude-sonnet-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
+# Anthropic has no self-service OAuth/device-login flow that mints an API
+# key automatically — a human has to create one by hand on this page. We
+# can't fully automate "login", but we can at least open the right page.
+CONSOLE_KEYS_URL = "https://console.anthropic.com/settings/keys"
 
 
 def load_api_key():
@@ -65,9 +77,16 @@ def main():
 
     api_key = load_api_key()
     if not api_key:
+        # Best we can automate for "login": jump the user straight to the
+        # page that creates a key, since there's no API for that step.
+        try:
+            webbrowser.open(CONSOLE_KEYS_URL)
+        except Exception:
+            pass
         print(
-            "No Claude API key configured — set ANTHROPIC_API_KEY as an OS "
-            "environment variable, or put it in api_key.txt next to this script.",
+            f"No Claude API key configured — opened {CONSOLE_KEYS_URL} so you can "
+            "create one. Set it as the ANTHROPIC_API_KEY environment variable, or "
+            "save it to api_key.txt next to this script, then ask again.",
             file=sys.stderr,
         )
         sys.exit(1)
