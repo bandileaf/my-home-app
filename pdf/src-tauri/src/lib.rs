@@ -457,6 +457,32 @@ async fn delete_highlight(path: String, page_index: usize, highlight_index: usiz
     result
 }
 
+// Erase mode's fallback for a click that didn't land on a tracked
+// highlight/drawing outline — x/y are that page's own PDF coordinates (same
+// system as add_highlight's rect). Returns false (not an error) when
+// nothing was under the point, so the frontend knows not to bother
+// refreshing anything. Only changes the in-memory document.
+#[tauri::command]
+async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, state: AS<'_>) -> Result<bool, String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.delete_object_at(page_index, x, y).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(hit) => log_state.log(&format!("delete_object_at: 성공 path={} page_index={} hit={}", path, page_index, hit)),
+        Err(e) => log_state.log(&format!("delete_object_at: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
 // Every text line's rect on that page, in its own PDF coordinates — the
 // frontend caches this per page while in highlight mode to show an I-beam
 // cursor over real text, without a round-trip on every mouse move.
@@ -820,7 +846,7 @@ pub fn run() {
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight, add_drawing,
+            list_highlights, delete_highlight, add_drawing, delete_object_at,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

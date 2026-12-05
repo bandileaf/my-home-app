@@ -663,6 +663,25 @@ export function App() {
     }
   }
 
+  // Erase mode's fallback for a click that missed every tracked outline —
+  // x/y are already that page's own PDF coordinates (Viewer's
+  // handle_erase_click did the fraction-to-point conversion). Only bumps
+  // anything if the backend's hit-test actually found something there;
+  // delete_object_at returning false just means the click landed on empty
+  // space, which isn't an error worth surfacing.
+  async function handle_erase_click_at(pageIndex: number, x: number, y: number) {
+    if (!active) return
+    try {
+      const hit = await invoke<boolean>('delete_object_at', { path: active.path, pageIndex, x, y })
+      if (hit) {
+        set_refresh_token((t) => t + 1)
+        patch_doc(active.path, { modified: true })
+      }
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   function handle_delete_annotation(item: AnnotationInfo) {
     if (!active) return
     invoke('delete_annotation', { path: active.path, pageIndex: item.pageIndex, annotationIndex: item.annotationIndex })
@@ -891,6 +910,7 @@ export function App() {
               onHighlight={(s) => void handle_highlight_selection(s)}
               onDraw={(s) => void handle_draw_selection(s)}
               onDeleteHighlight={(pageIndex, highlightIndex) => void handle_delete_highlight(pageIndex, highlightIndex)}
+              onEraseClick={(pageIndex, x, y) => void handle_erase_click_at(pageIndex, x, y)}
               error={active.error}
             />
           ) : (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
-  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction,
+  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
   type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize,
 } from '../types'
 
@@ -71,7 +71,10 @@ interface ViewerProps {
   editMode: boolean
   // Erase mode: shares edit mode's dashed-outline overlay (so there's
   // something to click), but clicking one deletes it immediately instead
-  // of selecting it.
+  // of selecting it. A click that misses every outline falls through to
+  // onEraseClick instead (handle_erase_click below) — the page itself may
+  // still have vector ink with no outline to show (see delete_object_at's
+  // doc comment in core), and a direct click there is still deliberate.
   eraseMode: boolean
   // Pencil tool: drag anywhere on the page to draw a freehand stroke.
   drawMode: boolean
@@ -84,6 +87,7 @@ interface ViewerProps {
   onHighlight: (selection: HighlightSelection) => void
   onDraw: (selection: DrawingSelection) => void
   onDeleteHighlight: (pageIndex: number, highlightIndex: number) => void
+  onEraseClick: (pageIndex: number, xPt: number, yPt: number) => void
   error: string | null
 }
 
@@ -97,7 +101,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -187,7 +191,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // Toolbar's own window-level outside-click listener from closing its
   // dropdown — so this is where that conflict gets guarded against instead).
   function handle_mouse_down(e: React.MouseEvent) {
-    if (highlightMode || drawMode || !pannable || e.button !== 0) return
+    if (highlightMode || drawMode || eraseMode || !pannable || e.button !== 0) return
     if ((e.target as HTMLElement).closest('.pdf-highlight-outline')) return
     const el = container_ref.current
     if (!el) return
@@ -377,6 +381,25 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     }
     window.addEventListener('mousemove', on_move)
     window.addEventListener('mouseup', on_up)
+  }
+
+  // Erase mode's fallback for a click that landed on the page image itself
+  // rather than one of highlight_outline_boxes' divs — meaning it missed
+  // every highlight/drawing this app can recognize by signature (see
+  // delete_object_at's doc comment in core for why that list can be
+  // incomplete: a pen stroke saved before DRAWING_STROKE_ALPHA existed, or
+  // any other pre-existing vector ink, has no outline to click). Still a
+  // deliberate, explicit click, so this converts the point to that page's
+  // own PDF coordinates and hands it to onEraseClick for a server-side
+  // hit-test against every Path object on the page, tracked or not.
+  function handle_erase_click(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!eraseMode || e.button !== 0 || !pageSize) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const u = (e.clientX - rect.left) / rect.width
+    const v = (e.clientY - rect.top) / rect.height
+    const { x, y } = fraction_to_page_point(u, v, rotation, pageSize)
+    onEraseClick(idx, x, y)
   }
 
   // Drag-to-draw — same plain-mouse-events approach as
@@ -628,7 +651,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                       className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                      onMouseDown={(e) => { if (drawMode) handle_draw_mouse_down(e, idx); else handle_highlight_mouse_down(e, idx) }}
+                      onMouseDown={(e) => { if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
                       onMouseMove={(e) => handle_highlight_mouse_move(e, idx)}
                       onMouseLeave={handle_highlight_mouse_leave}
                     />

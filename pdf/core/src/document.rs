@@ -557,15 +557,72 @@ impl Document {
             return Err(CoreError::Annotation("No highlight at that index".to_string()));
         }
         let record = list.remove(highlight_index);
+        Self::remove_objects_and_shift(&mut page, list, record.object_indices)
+    }
 
-        // Highest object index first: removing one shifts every later index
-        // in the page's object list down by one, so each remaining
-        // highlight's own recorded indices need the same correction applied
-        // immediately — in descending order, no two removals ever
-        // interfere with each other's correction.
-        let mut removed = record.object_indices;
-        removed.sort_unstable_by(|a, b| b.cmp(a));
-        for object_index in removed {
+    // Erase mode's direct click-to-delete fallback. The dashed-outline list
+    // (list_highlights/ensure_highlights_loaded) only ever shows highlights
+    // and pen strokes this app can actually recognize by signature — but
+    // any other opaque vector content already on the page (a pen stroke
+    // saved before DRAWING_STROKE_ALPHA existed, or ordinary pre-existing
+    // PDF ink: a border, an underline, a diagram line) has no such
+    // signature and never will, so it can never show an outline or appear
+    // in that list. Clicking directly on it while Erase mode is on is
+    // still an unambiguous, deliberate action, so this does a raw hit-test
+    // against every Path object on the page instead — topmost (highest
+    // index, drawn last) first, with a small tolerance around each one's
+    // bounds so a thin line is still easy to land on — and deletes
+    // whichever one the point falls inside, tracked or not. Returns false
+    // (not an error) if nothing was under the point, so the frontend can
+    // tell "clicked empty space" apart from a real failure.
+    pub fn delete_object_at(&self, page_index: usize, x: f32, y: f32) -> Result<bool, CoreError> {
+        let mut page = self.page_at(page_index)?;
+        self.ensure_highlights_loaded(page_index, &page);
+
+        const CLICK_TOLERANCE_PT: f32 = 3.0;
+        let mut hit = None;
+        {
+            let objects = page.objects();
+            for i in (0..objects.len()).rev() {
+                let object = objects.get(i).map_err(|e| CoreError::Annotation(e.to_string()))?;
+                if object.object_type() != PdfPageObjectType::Path {
+                    continue;
+                }
+                let Ok(bounds) = object.bounds() else { continue };
+                if x >= bounds.left().value - CLICK_TOLERANCE_PT
+                    && x <= bounds.right().value + CLICK_TOLERANCE_PT
+                    && y >= bounds.bottom().value - CLICK_TOLERANCE_PT
+                    && y <= bounds.top().value + CLICK_TOLERANCE_PT
+                {
+                    hit = Some(i);
+                    break;
+                }
+            }
+        }
+        let Some(object_index) = hit else { return Ok(false) };
+
+        let mut guard = self.highlights.lock().unwrap();
+        let list = guard.entry(page_index).or_default();
+        let indices = match list.iter().position(|r| r.object_indices.contains(&object_index)) {
+            Some(pos) => list.remove(pos).object_indices,
+            None => vec![object_index],
+        };
+        Self::remove_objects_and_shift(&mut page, list, indices)?;
+        Ok(true)
+    }
+
+    // Shared by delete_highlight and delete_object_at: removes the given
+    // object indices from the page — highest first, so each removal's
+    // "shift every later index down by one" correction can be applied
+    // immediately without two removals interfering with each other — and
+    // applies that same shift to every record still left in the registry.
+    fn remove_objects_and_shift(
+        page: &mut PdfPage,
+        list: &mut Vec<HighlightRecord>,
+        mut indices: Vec<usize>,
+    ) -> Result<(), CoreError> {
+        indices.sort_unstable_by(|a, b| b.cmp(a));
+        for object_index in indices {
             page.objects_mut()
                 .remove_object_at_index(object_index)
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
