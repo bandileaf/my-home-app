@@ -216,24 +216,6 @@ button { cursor: pointer; }
 }
 .pdf-ai-icon-btn:hover { background: var(--pdf-bg); }
 
-.pdf-ai-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0 12px 12px;
-  border-bottom: 1px solid var(--pdf-border);
-}
-.pdf-ai-settings-label { font-size: 11px; color: var(--pdf-text-dim); }
-.pdf-ai-settings-input {
-  border: 1px solid var(--pdf-border);
-  border-radius: 4px;
-  padding: 5px 7px;
-  font-size: 12px;
-  outline: none;
-  margin-bottom: 6px;
-}
-.pdf-ai-settings-input:focus { border-color: var(--pdf-accent); }
-
 .pdf-ai-body {
   flex: 1;
   display: flex;
@@ -1209,6 +1191,29 @@ button { cursor: pointer; }
   color: var(--pdf-text);
   cursor: pointer;
 }
+
+.pdf-settings-ai-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.pdf-settings-field-label { font-size: 11px; color: var(--pdf-text-dim); }
+.pdf-settings-text-input {
+  flex: 1;
+  border: 1px solid var(--pdf-border);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  outline: none;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+.pdf-settings-text-input:focus { border-color: var(--pdf-accent); }
+.pdf-settings-file-row { display: flex; gap: 6px; align-items: flex-start; }
+.pdf-settings-file-row .pdf-settings-text-input { margin-bottom: 0; }
+.pdf-settings-ai-save { align-self: flex-end; margin-top: 2px; }
+
 .pdf-modal-actions {
   display: flex;
   justify-content: flex-end;

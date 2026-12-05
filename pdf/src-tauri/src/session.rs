@@ -31,16 +31,18 @@ pub struct Session {
     // built-in default order, all visible" (older session.toml, or first run).
     #[serde(default)]
     pub activity_bar: Vec<ActivityBarItem>,
-    // Full command line (interpreter + script path) the AI panel spawns to
-    // answer a question — None means "use the bundled Claude connector next
-    // to the exe" (computed at startup, see lib.rs). User-editable so a
-    // company's own connector script can be pointed to instead.
+    // The two parts of the external AI connector the AI panel spawns to
+    // answer a question — kept separate (not one combined command string)
+    // so Settings can edit "the interpreter" and "the script" independently,
+    // the latter filled in via a native file picker. None means "use the
+    // bundled Claude connector next to the exe" (computed at startup, see
+    // lib.rs). There is deliberately no API-key field here: the connector
+    // script owns its own login/key storage entirely — this app only ever
+    // talks to it over stdin/stdout JSON, never touches its credentials.
     #[serde(default)]
-    pub ai_command: Option<String>,
-    // Passed to that process as the ANTHROPIC_API_KEY env var — never sent
-    // anywhere by this app itself, only to the configured local process.
+    pub ai_executor: Option<String>,
     #[serde(default)]
-    pub ai_api_key: Option<String>,
+    pub ai_source: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

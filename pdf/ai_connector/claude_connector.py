@@ -11,8 +11,16 @@ talking to its own internal AI proxy) can be swapped in instead:
     chunk: {"delta": "..."}. (A connector that can't stream may instead
     print its whole answer as a single such line.)
   - On any failure, print one line to stderr and exit with a non-zero code.
-  - ANTHROPIC_API_KEY is set in the environment by the app, from the key
-    entered in the AI panel's settings.
+
+The app never sees or stores an API key — this script owns its own
+credential entirely, deliberately outside the app's settings/session.toml.
+To configure it, do ONE of:
+  1. Set ANTHROPIC_API_KEY as a normal OS environment variable (e.g.
+     `setx ANTHROPIC_API_KEY sk-ant-...` in a terminal, then restart the
+     app so it inherits the new value), or
+  2. Create a file named "api_key.txt" next to this script (same folder)
+     containing just the key. (Not committed to source control — see the
+     project's .gitignore.)
 """
 import json
 import os
@@ -22,6 +30,17 @@ import urllib.request
 
 MODEL = "claude-sonnet-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
+
+
+def load_api_key():
+    env_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    if env_key:
+        return env_key
+    key_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt")
+    if os.path.exists(key_file):
+        with open(key_file, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    return ""
 
 
 def main():
@@ -35,10 +54,11 @@ def main():
     text = payload.get("text", "")
     question = payload.get("question", "")
 
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    api_key = load_api_key()
     if not api_key:
         print(
-            "ANTHROPIC_API_KEY is not set — enter your Claude API key in the AI panel's settings.",
+            "No Claude API key configured — set ANTHROPIC_API_KEY as an OS "
+            "environment variable, or put it in api_key.txt next to this script.",
             file=sys.stderr,
         )
         sys.exit(1)

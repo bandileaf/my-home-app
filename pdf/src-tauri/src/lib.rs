@@ -42,11 +42,11 @@ pub struct AppState {
     pub bookmarks_sort: Mutex<String>,
     pub last_open_dir: Mutex<Option<String>>,
     pub activity_bar: Mutex<Vec<session::ActivityBarItem>>,
-    // Full command line the AI panel spawns per question, and the API key
-    // passed to it as an env var — both user-configurable from the AI panel,
-    // persisted to session.toml on close.
-    pub ai_command: Mutex<String>,
-    pub ai_api_key: Mutex<String>,
+    // The two parts of the external AI connector command (interpreter +
+    // script), user-configurable from Settings, persisted to session.toml on
+    // close. No API key field — the connector owns its own credentials.
+    pub ai_executor: Mutex<String>,
+    pub ai_source: Mutex<String>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -116,10 +116,10 @@ pub struct StartupState {
     pub last_open_dir: Option<String>,
     #[serde(rename = "activityBar")]
     pub activity_bar: Vec<session::ActivityBarItem>,
-    #[serde(rename = "aiCommand")]
-    pub ai_command: String,
-    #[serde(rename = "aiApiKey")]
-    pub ai_api_key: String,
+    #[serde(rename = "aiExecutor")]
+    pub ai_executor: String,
+    #[serde(rename = "aiSource")]
+    pub ai_source: String,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -137,8 +137,8 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
         bookmarks_sort: state.bookmarks_sort.lock().unwrap().clone(),
         last_open_dir: state.last_open_dir.lock().unwrap().clone(),
         activity_bar: state.activity_bar.lock().unwrap().clone(),
-        ai_command: state.ai_command.lock().unwrap().clone(),
-        ai_api_key: state.ai_api_key.lock().unwrap().clone(),
+        ai_executor: state.ai_executor.lock().unwrap().clone(),
+        ai_source: state.ai_source.lock().unwrap().clone(),
     }
 }
 
@@ -188,14 +188,14 @@ fn set_activity_bar(items: Vec<session::ActivityBarItem>, state: AS<'_>) -> Resu
 }
 
 #[tauri::command]
-fn set_ai_command(command: String, state: AS<'_>) -> Result<(), String> {
-    *state.ai_command.lock().unwrap() = command;
+fn set_ai_executor(executor: String, state: AS<'_>) -> Result<(), String> {
+    *state.ai_executor.lock().unwrap() = executor;
     Ok(())
 }
 
 #[tauri::command]
-fn set_ai_api_key(key: String, state: AS<'_>) -> Result<(), String> {
-    *state.ai_api_key.lock().unwrap() = key;
+fn set_ai_source(source: String, state: AS<'_>) -> Result<(), String> {
+    *state.ai_source.lock().unwrap() = source;
     Ok(())
 }
 
@@ -751,8 +751,8 @@ fn ask_ai(path: String, question: String, app: tauri::AppHandle, state: AS<'_>) 
             }
         };
 
-        let command = state.ai_command.lock().unwrap().clone();
-        let api_key = state.ai_api_key.lock().unwrap().clone();
+        let executor = state.ai_executor.lock().unwrap().clone();
+        let source = state.ai_source.lock().unwrap().clone();
         log_state.log(&format!("ask_ai: 요청 path={} question={:?}", path, question));
         let started = Instant::now();
         let path_for_done = path.clone();
@@ -761,8 +761,8 @@ fn ask_ai(path: String, question: String, app: tauri::AppHandle, state: AS<'_>) 
         let log_error = Arc::clone(&log_state);
 
         ai::ask(
-            &command,
-            &api_key,
+            &executor,
+            &source,
             &text,
             &question,
             move |delta| { let _ = app_chunk.emit("ai:chunk", serde_json::json!({ "delta": delta })); },
@@ -924,13 +924,13 @@ pub fn run() {
     let session_path = session::path(&app_dir);
     let loaded_session = session::load_or_init(&session_path);
 
-    // First run (no ai_command saved yet) points at the bundled Claude
-    // connector script next to the exe — still fully user-editable from the
-    // AI panel's settings afterward, e.g. to point at a company's own script.
-    let default_ai_command = std::env::current_exe()
+    // First run (no ai_source saved yet) points at the bundled Claude
+    // connector script next to the exe — still fully user-editable from
+    // Settings afterward, e.g. to point at a company's own script.
+    let default_ai_source = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .map(|dir| format!("python \"{}\"", dir.join("ai_connector").join("claude_connector.py").display()))
+        .map(|dir| dir.join("ai_connector").join("claude_connector.py").display().to_string())
         .unwrap_or_default();
 
     system::log(&log_path, "*************** family_pdf starting ***************");
@@ -963,14 +963,14 @@ pub fn run() {
             bookmarks_sort: Mutex::new(loaded_session.bookmarks_sort.clone().unwrap_or_else(|| "page".to_string())),
             last_open_dir: Mutex::new(loaded_session.last_open_dir.clone()),
             activity_bar: Mutex::new(loaded_session.activity_bar.clone()),
-            ai_command: Mutex::new(loaded_session.ai_command.clone().unwrap_or(default_ai_command)),
-            ai_api_key: Mutex::new(loaded_session.ai_api_key.clone().unwrap_or_default()),
+            ai_executor: Mutex::new(loaded_session.ai_executor.clone().unwrap_or_else(|| "python".to_string())),
+            ai_source: Mutex::new(loaded_session.ai_source.clone().unwrap_or(default_ai_source)),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_command, set_ai_api_key, ask_ai,
+            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
@@ -1016,12 +1016,12 @@ pub fn run() {
                     let bookmarks_sort = app_state.as_ref().map(|s| s.bookmarks_sort.lock().unwrap().clone());
                     let last_open_dir = app_state.as_ref().and_then(|s| s.last_open_dir.lock().unwrap().clone());
                     let activity_bar = app_state.as_ref().map(|s| s.activity_bar.lock().unwrap().clone()).unwrap_or_default();
-                    let ai_command = app_state.as_ref().map(|s| s.ai_command.lock().unwrap().clone());
-                    let ai_api_key = app_state.as_ref().map(|s| s.ai_api_key.lock().unwrap().clone());
+                    let ai_executor = app_state.as_ref().map(|s| s.ai_executor.lock().unwrap().clone());
+                    let ai_source = app_state.as_ref().map(|s| s.ai_source.lock().unwrap().clone());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_command, ai_api_key,
+                        ai_executor, ai_source,
                     });
                 }
             });

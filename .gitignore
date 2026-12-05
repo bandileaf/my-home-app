@@ -13,6 +13,7 @@ downloaded-release/
 MyMusic/
 build/ffmpeg.exe
 familyhub/settings.json
+pdf/ai_connector/api_key.txt
 bin/yt-dlp.exe
 bin/ffmpeg.exe
 bin/ffprobe.exe

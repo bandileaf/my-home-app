@@ -137,8 +137,8 @@ export function App() {
   const [pen_color, set_pen_color] = useState('#000000')
   const [pen_width, set_pen_width] = useState<number>(PEN_WIDTHS[0])
   const [ai_panel_open, set_ai_panel_open] = useState(false)
-  const [ai_command, set_ai_command] = useState('')
-  const [ai_api_key, set_ai_api_key] = useState('')
+  const [ai_executor, set_ai_executor] = useState('')
+  const [ai_source, set_ai_source] = useState('')
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -166,9 +166,9 @@ export function App() {
     invoke<{
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       defaultZoomMode: DefaultZoomMode; notesSort: AnnotationSort; bookmarksSort: AnnotationSort
-      lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiCommand: string; aiApiKey: string
+      lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiCommand, aiApiKey,
+      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
     }) => {
       set_mark_display(markDisplay)
       set_default_zoom_mode(defaultZoomMode)
@@ -176,8 +176,8 @@ export function App() {
       set_bookmarks_sort(bookmarksSort)
       set_last_open_dir(lastOpenDir)
       if (activityBar.length > 0) set_activity_items(activityBar)
-      set_ai_command(aiCommand)
-      set_ai_api_key(aiApiKey)
+      set_ai_executor(aiExecutor)
+      set_ai_source(aiSource)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -812,6 +812,7 @@ export function App() {
         onChangePenWidth={set_pen_width}
         aiPanelOpen={ai_panel_open}
         onToggleAiPanel={() => set_ai_panel_open((v) => !v)}
+        onOpenSettings={() => set_settings_open(true)}
       />
       )}
       <div className="pdf-main-row">
@@ -927,10 +928,6 @@ export function App() {
         {!presentation && ai_panel_open && (
           <AiPanel
             path={active?.path ?? null}
-            command={ai_command}
-            apiKey={ai_api_key}
-            onChangeCommand={(v) => { set_ai_command(v); void invoke('set_ai_command', { command: v }) }}
-            onChangeApiKey={(v) => { set_ai_api_key(v); void invoke('set_ai_api_key', { key: v }) }}
             onClose={() => set_ai_panel_open(false)}
           />
         )}
@@ -969,6 +966,14 @@ export function App() {
         open={settings_open}
         defaultZoomMode={default_zoom_mode}
         onChangeDefaultZoomMode={(mode) => { set_default_zoom_mode(mode); void invoke('set_default_zoom_mode', { mode }) }}
+        aiExecutor={ai_executor}
+        aiSource={ai_source}
+        onSaveAi={(executor, source) => {
+          set_ai_executor(executor)
+          set_ai_source(source)
+          void invoke('set_ai_executor', { executor })
+          void invoke('set_ai_source', { source })
+        }}
         onClose={() => set_settings_open(false)}
       />
 

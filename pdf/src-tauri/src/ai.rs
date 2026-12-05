@@ -1,11 +1,13 @@
-// Runs whatever external AI connector program the user configured (Settings
-// inside the AI panel) and streams its answer back. The connector can be
-// anything — a bundled Python script calling Claude, or a company's own
-// program handling its own internal proxy/login — as long as it follows this
-// tiny contract: read one JSON line of {"text", "question"} from stdin, then
-// write its answer to stdout either as plain text lines or {"delta": "..."}
-// JSON lines (either works, since a simple script may not bother with JSON
-// output). This keeps the app itself provider-agnostic.
+// Runs whatever external AI connector program the user configured in
+// Settings and streams its answer back. The connector can be anything — a
+// bundled Python script calling Claude, or a company's own program handling
+// its own internal proxy/login — as long as it follows this tiny contract:
+// read one JSON line of {"text", "question"} from stdin, then write its
+// answer to stdout either as plain text lines or {"delta": "..."} JSON lines
+// (either works, since a simple script may not bother with JSON output).
+// Deliberately no API key/credential of any kind is passed in here — the
+// connector owns its own login/key storage entirely, so this app stays
+// provider-agnostic and never touches anyone's credentials.
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -17,37 +19,46 @@ fn apply_no_window(cmd: &mut Command) {
 #[cfg(not(windows))]
 fn apply_no_window(_cmd: &mut Command) {}
 
+// executor is the interpreter (e.g. "python", possibly with its own leading
+// args like "py -3") and source is the connector script's own path, kept as
+// two separate Settings fields rather than one combined string — passing
+// source as a single arg (not shell_words-split) also means a path with
+// spaces just works, no quoting needed.
 pub async fn ask(
-    command: &str,
-    api_key: &str,
+    executor: &str,
+    source: &str,
     text: &str,
     question: &str,
     on_chunk: impl Fn(String) + Send + 'static,
     on_done: impl Fn() + Send + 'static,
     on_error: impl Fn(String) + Send + 'static,
 ) {
-    let parts = match shell_words::split(command) {
+    let exec_parts = match shell_words::split(executor) {
         Ok(p) if !p.is_empty() => p,
         Ok(_) => {
-            on_error("No AI command is configured yet — set one in the AI panel's settings".to_string());
+            on_error("No AI executor is configured yet — set one in Settings".to_string());
             return;
         }
         Err(e) => {
-            on_error(format!("Could not parse the configured AI command: {e}"));
+            on_error(format!("Could not parse the configured AI executor: {e}"));
             return;
         }
     };
+    if source.trim().is_empty() {
+        on_error("No AI source script is configured yet — set one in Settings".to_string());
+        return;
+    }
 
-    let mut cmd = Command::new(&parts[0]);
-    cmd.args(&parts[1..]);
+    let mut cmd = Command::new(&exec_parts[0]);
+    cmd.args(&exec_parts[1..]);
+    cmd.arg(source);
     apply_no_window(&mut cmd);
-    cmd.env("ANTHROPIC_API_KEY", api_key);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            on_error(format!("Failed to start AI connector ({command}): {e}"));
+            on_error(format!("Failed to start AI connector ({executor} {source}): {e}"));
             return;
         }
     };
