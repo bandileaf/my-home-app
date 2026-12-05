@@ -4,7 +4,7 @@ import {
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
-import type { HighlightColor, MarkDisplay, PenWidth } from '../types'
+import { PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
 import { useTestAction } from '../test_action'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
@@ -63,8 +63,8 @@ interface ToolbarProps {
   // plus any custom one, so there's no separate preset list to maintain.
   penColor: string
   onChangePenColor: (hex: string) => void
-  penWidth: PenWidth
-  onChangePenWidth: (w: PenWidth) => void
+  penWidth: number
+  onChangePenWidth: (w: number) => void
 }
 
 const MIN_DPI = 40
@@ -224,34 +224,42 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
           {draw_menu_open && draw_menu_pos && (
             <div className="pdf-highlight-menu" style={{ left: draw_menu_pos.left, top: draw_menu_pos.top }}>
               <div className="pdf-highlight-menu-title">색</div>
-              {/* The native <input type="color"> on WebView2/Chromium opens
-                  Windows' own system color picker dialog (basic-colors grid
-                  + "Define Custom Colors" RGB/HSL sliders) — not a custom
-                  swatch row we'd have to build and maintain ourselves. */}
-              <input
-                type="color"
-                className="pdf-pen-color-input"
-                value={penColor}
-                onChange={(e) => onChangePenColor(e.target.value)}
-                title="색 선택"
-              />
+              <div className="pdf-pen-colors">
+                {PEN_PRESET_COLORS.map((hex) => (
+                  <button
+                    key={hex}
+                    className={`pdf-pen-color-swatch ${penColor === hex ? 'selected' : ''}`}
+                    style={{ background: hex }}
+                    onClick={() => onChangePenColor(hex)}
+                    title={hex}
+                  />
+                ))}
+                {/* After the 5 presets, a real <input type="color"> — on
+                    WebView2/Chromium this opens Windows' own system color
+                    picker dialog (basic-colors grid + "Define Custom
+                    Colors" RGB/HSL sliders) for anything not in the list
+                    above, rather than a custom picker built from scratch. */}
+                <input
+                  type="color"
+                  className={`pdf-pen-color-input ${PEN_PRESET_COLORS.includes(penColor) ? '' : 'selected'}`}
+                  value={penColor}
+                  onChange={(e) => onChangePenColor(e.target.value)}
+                  title="사용자 지정 색"
+                />
+              </div>
               <div className="pdf-highlight-menu-sep" />
               <div className="pdf-highlight-menu-title">굵기</div>
               <div className="pdf-pen-widths">
-                <button
-                  className={`pdf-pen-width-btn ${penWidth === 'thin' ? 'selected' : ''}`}
-                  onClick={() => onChangePenWidth('thin')}
-                  title="Thin"
-                >
-                  <span className="pdf-pen-width-dot pdf-pen-width-thin" />
-                </button>
-                <button
-                  className={`pdf-pen-width-btn ${penWidth === 'thick' ? 'selected' : ''}`}
-                  onClick={() => onChangePenWidth('thick')}
-                  title="Thick"
-                >
-                  <span className="pdf-pen-width-dot pdf-pen-width-thick" />
-                </button>
+                {PEN_WIDTHS.map((w) => (
+                  <button
+                    key={w}
+                    className={`pdf-pen-width-btn ${penWidth === w ? 'selected' : ''}`}
+                    onClick={() => onChangePenWidth(w)}
+                    title={`${w}pt`}
+                  >
+                    <span className="pdf-pen-width-dot" style={{ width: Math.min(26, 4 + w * 2), height: Math.min(26, 4 + w * 2) }} />
+                  </button>
+                ))}
               </div>
             </div>
           )}

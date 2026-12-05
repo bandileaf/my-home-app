@@ -86,18 +86,22 @@ export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, [number, number, number
   yellow: [253, 224, 71], green: [74, 222, 128], blue: [125, 211, 252], pink: [249, 168, 212], red: [239, 68, 68],
 }
 
-// Draw's color comes straight from <input type="color"> as a "#rrggbb"
-// string (Windows' own system color picker, not a fixed preset list) —
-// this just parses that string for the backend, which wants plain RGB.
+// Draw's color is a plain "#rrggbb" string throughout (what both a preset
+// button and <input type="color"> produce) — this just parses it for the
+// backend, which wants plain RGB.
 export function hex_to_rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-export type PenWidth = 'thin' | 'thick'
+// Five basic preset colors shown up front, with a native <input
+// type="color"> (Windows' own system color picker) right after them for
+// anything else.
+export const PEN_PRESET_COLORS: string[] = ['#1a1a1a', '#ef4444', '#2563eb', '#16a34a', '#f59e0b']
 
-// PDF points — same unit add_drawing's width_pt expects.
-export const PEN_WIDTH_PT: Record<PenWidth, number> = { thin: 1.5, thick: 4 }
+// PDF points — same unit add_drawing's width_pt expects. Six choices, thin
+// to thick, previewed as proportionally-sized dots rather than a label.
+export const PEN_WIDTHS: number[] = [1, 2, 3, 5, 8, 12]
 
 // The Sticky Notes/Bookmarks panels' own sort order.
 export type AnnotationSort = 'page' | 'time'

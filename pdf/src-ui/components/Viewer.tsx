@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
-  HIGHLIGHT_COLOR_RGB, PEN_WIDTH_PT, drag_to_page_bounds, unrotate_fraction,
+  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction,
   type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize,
-  type PenWidth,
 } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
@@ -77,7 +76,7 @@ interface ViewerProps {
   // Pencil tool: drag anywhere on the page to draw a freehand stroke.
   drawMode: boolean
   penColor: string
-  penWidth: PenWidth
+  penWidth: number
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
@@ -666,7 +665,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                         points={draw_path.points.map((p) => `${p.u * page_w},${p.v * page_h}`).join(' ')}
                         fill="none"
                         stroke={penColor}
-                        strokeWidth={(PEN_WIDTH_PT[penWidth] * dpi) / 72}
+                        strokeWidth={(penWidth * dpi) / 72}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />

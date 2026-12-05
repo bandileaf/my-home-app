@@ -790,33 +790,56 @@ button { cursor: pointer; }
   outline-offset: 2px;
 }
 .pdf-highlight-menu-sep { height: 1px; background: var(--pdf-border); margin: 12px -14px; }
-/* Draw's color choice — a real <input type="color">, not a swatch row like
-   Highlight's: clicking it opens Windows' own system color picker dialog.
-   These rules just strip Chromium's default swatch chrome (border/padding)
-   so it reads as a plain colored square button matching this dropdown's
-   other controls, rather than a visibly different form control. */
+/* Draw's color row: 5 basic presets (plain buttons, same shape as Highlight's
+   own swatches) followed by a real <input type="color"> for anything else —
+   on WebView2/Chromium that opens Windows' own system color picker dialog.
+   Six items total, so these are sized a bit smaller than Highlight's 5-item
+   row to still fit the dropdown's fixed 240px width. */
+.pdf-pen-colors { display: flex; gap: 8px; }
+.pdf-pen-color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.pdf-pen-color-swatch.selected {
+  outline: 2px solid var(--pdf-accent);
+  outline-offset: 2px;
+}
+/* Strips Chromium's default color-input chrome (border/padding) so it reads
+   as a plain circular button matching the preset swatches beside it, rather
+   than a visibly different form control. */
 .pdf-pen-color-input {
   -webkit-appearance: none;
   appearance: none;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: none;
-  border-radius: 6px;
+  border-radius: 50%;
   padding: 0;
   cursor: pointer;
   background: none;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
-.pdf-pen-color-input::-webkit-color-swatch-wrapper { padding: 0; }
-.pdf-pen-color-input::-webkit-color-swatch { border: none; border-radius: 6px; }
-/* Draw's two-way thickness choice — same dropdown, reuses pdf-highlight-menu
-   itself (only the color swatches above and the switch row below are
-   specific to Highlight's own menu contents). A filled circle sized to each
-   choice's actual stroke width previews it directly, rather than a label. */
-.pdf-pen-widths { display: flex; gap: 12px; }
+.pdf-pen-color-input::-webkit-color-swatch-wrapper { padding: 0; border-radius: 50%; }
+.pdf-pen-color-input::-webkit-color-swatch { border: none; border-radius: 50%; }
+.pdf-pen-color-input.selected {
+  outline: 2px solid var(--pdf-accent);
+  outline-offset: 2px;
+}
+/* Draw's thickness choice — same dropdown, reuses pdf-highlight-menu itself
+   (only the color row above and the switch row below are specific to
+   Highlight's own menu contents). Six choices, previewed as a filled circle
+   sized to each one's actual stroke width rather than a label; the dot's
+   own size is set inline in Toolbar.tsx since it scales continuously with
+   the width value, not from a fixed set of named sizes. */
+.pdf-pen-widths { display: flex; gap: 8px; }
 .pdf-pen-width-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: none;
   padding: 0;
@@ -832,8 +855,6 @@ button { cursor: pointer; }
   outline-offset: 2px;
 }
 .pdf-pen-width-dot { border-radius: 50%; background: var(--pdf-text); }
-.pdf-pen-width-thin { width: 4px; height: 4px; }
-.pdf-pen-width-thick { width: 11px; height: 11px; }
 .pdf-highlight-menu-row {
   display: flex;
   align-items: center;
