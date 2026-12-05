@@ -242,6 +242,19 @@ button { cursor: pointer; }
   overflow-y: auto;
 }
 
+.pdf-ai-turn + .pdf-ai-turn {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pdf-border);
+}
+.pdf-ai-turn-question {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pdf-text);
+  white-space: pre-wrap;
+}
+.pdf-ai-turn-divider { border-top: 1px dashed var(--pdf-border); margin: 6px 0; }
+
 .pdf-ai-input-row {
   flex-shrink: 0;
   display: flex;
