@@ -159,14 +159,23 @@ fn collect_outline_siblings(first: PdfBookmark) -> Vec<OutlineNode> {
     nodes
 }
 
+// The exact fill alpha add_highlight always uses below — also doubles as
+// the signature ensure_highlights_loaded scans existing page content for,
+// to recognize a highlight that survived a save/reopen (see its own doc
+// comment for why that's needed at all).
+const HIGHLIGHT_FILL_ALPHA: u8 = 110;
+
 // One drag-to-highlight action's worth of page content objects: a single
 // highlight can cover several lines, each drawn as its own path object
-// (see draw_highlight_rects), so this tracks all of their indices into that
-// page's object list together as one selectable/deletable unit. Purely
-// in-memory — lost if the file is closed and reopened fresh (a new Document
-// instance starts with an empty registry even though the highlights are
-// still visible, baked into the saved page content). object_indices and
-// rects are always the same length, in the same order.
+// (see add_highlight), so this tracks all of their indices into that page's
+// object list together as one selectable/deletable unit. Purely in-memory
+// — a new Document instance starts with an empty registry even though any
+// highlights saved in a previous session are still visible, baked into the
+// page content — but ensure_highlights_loaded rebuilds a best-effort
+// approximation of it (one record per surviving highlight object, each on
+// its own rather than regrouped by original drag) the first time this page
+// is touched. object_indices and rects are always the same length, in the
+// same order.
 struct HighlightRecord {
     object_indices: Vec<usize>,
     rects: Vec<(f32, f32, f32, f32)>,
@@ -415,6 +424,43 @@ impl Document {
     // that problem (adding one always triggers content regeneration), at the
     // cost of needing our own in-memory registry (see HighlightRecord) for
     // edit mode instead of the Sticky Notes/Bookmarks-style annotation list.
+    // Edit/Erase mode's dashed-outline overlay depends entirely on the
+    // in-memory `highlights` registry, which starts empty every time a
+    // Document is opened — so a highlight that was created and saved in a
+    // previous session is otherwise invisible to it: no outline, not
+    // selectable, not erasable, even though the colored box itself is
+    // still rendered (baked into the saved page content). Runs once per
+    // page, the first time any highlight-registry function touches it,
+    // and scans that page's existing content objects for ones matching
+    // add_highlight's own signature (a Path object filled with exactly
+    // HIGHLIGHT_FILL_ALPHA) to rebuild standalone single-rect records for
+    // them. This is a heuristic, not a guarantee — nothing in the PDF ever
+    // recorded which objects belonged together as one multi-line drag, so
+    // a reopened highlight that originally spanned several lines comes
+    // back as that many separate single-rect highlights instead of one —
+    // but it's enough to make every surviving highlight selectable and
+    // erasable again, which is the point.
+    fn ensure_highlights_loaded(&self, page_index: usize, page: &PdfPage) {
+        let mut guard = self.highlights.lock().unwrap();
+        if guard.contains_key(&page_index) {
+            return;
+        }
+        let mut found = Vec::new();
+        for (object_index, object) in page.objects().iter().enumerate() {
+            if object.object_type() != PdfPageObjectType::Path {
+                continue;
+            }
+            let Ok(fill) = object.fill_color() else { continue };
+            if fill.alpha() != HIGHLIGHT_FILL_ALPHA {
+                continue;
+            }
+            let Ok(bounds) = object.bounds() else { continue };
+            let rect = (bounds.left().value, bounds.bottom().value, bounds.right().value, bounds.top().value);
+            found.push(HighlightRecord { object_indices: vec![object_index], rects: vec![rect] });
+        }
+        guard.insert(page_index, found);
+    }
+
     pub fn add_highlight(&self, page_index: usize, rect: (f32, f32, f32, f32), color: (u8, u8, u8)) -> Result<(), CoreError> {
         let found = self.text_line_rects_in_rect(page_index, rect)?;
         let rects = if found.is_empty() { vec![rect] } else { found };
@@ -423,7 +469,8 @@ impl Document {
         }
 
         let mut page = self.page_at(page_index)?;
-        let fill = PdfColor::new(color.0, color.1, color.2, 110);
+        self.ensure_highlights_loaded(page_index, &page);
+        let fill = PdfColor::new(color.0, color.1, color.2, HIGHLIGHT_FILL_ALPHA);
         let mut object_indices = Vec::with_capacity(rects.len());
         for &(left, bottom, right, top) in &rects {
             let pdf_rect = PdfRect::new_from_values(bottom, left, top, right);
@@ -447,11 +494,12 @@ impl Document {
         Ok(())
     }
 
-    // Edit mode's dashed-outline overlay reads this per visible page — just
-    // the in-memory registry recorded by add_highlight, nothing re-derived
-    // from pdfium (we can't tell our own page objects apart from the page's
-    // real content once they're both just entries in page.objects()).
+    // Edit mode's dashed-outline overlay reads this per visible page — the
+    // in-memory registry recorded by add_highlight, topped up by
+    // ensure_highlights_loaded for anything that survived a save/reopen.
     pub fn list_highlights(&self, page_index: usize) -> Vec<HighlightInfo> {
+        let Ok(page) = self.page_at(page_index) else { return Vec::new() };
+        self.ensure_highlights_loaded(page_index, &page);
         let guard = self.highlights.lock().unwrap();
         let Some(list) = guard.get(&page_index) else { return Vec::new() };
         list.iter()
@@ -475,6 +523,7 @@ impl Document {
     // that page shifts down by one.
     pub fn delete_highlight(&self, page_index: usize, highlight_index: usize) -> Result<(), CoreError> {
         let mut page = self.page_at(page_index)?;
+        self.ensure_highlights_loaded(page_index, &page);
         let mut guard = self.highlights.lock().unwrap();
         let list = guard.entry(page_index).or_default();
         if highlight_index >= list.len() {
