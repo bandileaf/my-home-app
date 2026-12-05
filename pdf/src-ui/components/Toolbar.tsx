@@ -66,8 +66,8 @@ const MAX_DPI = 400
 // now and do nothing when clicked (planned for later).
 export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
-  // Only the dropdown's open/closed state is local — color/text-only/mode are
-  // controlled from App (it needs them when a drag-selection comes back from the Viewer).
+  // Only the dropdown's open/closed state is local — color/edit mode/highlight
+  // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
   const [highlight_menu_open, set_highlight_menu_open] = useState(false)
   const [highlight_menu_pos, set_highlight_menu_pos] = useState<{ left: number; top: number } | null>(null)
   const highlight_ref = useRef<HTMLDivElement>(null)
