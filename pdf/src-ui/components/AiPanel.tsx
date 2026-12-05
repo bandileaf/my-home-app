@@ -35,33 +35,50 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPan
   // A growing list, not a single answer — asking again appends a new turn
   // instead of overwriting the previous one, so the whole conversation for
   // this document stays visible and scrolls, newest at the bottom next to
-  // the input row. Only one request is ever in flight at a time (ask()
-  // below refuses to start a second one), so ai:chunk/done/error always
-  // apply to the last turn in the list.
+  // the input row. Each turn's id doubles as its request id (sent to
+  // ask_ai and echoed back in every ai:chunk/ai:done/ai:error payload):
+  // switching tabs resets this list without cancelling the still-running
+  // backend task, so a stale request's trailing events are matched by id
+  // and silently dropped if they don't land on any turn still in the list.
   const [turns, set_turns] = useState<AiTurn[]>([])
   const [loading, set_loading] = useState(false)
   const messages_ref = useRef<HTMLDivElement>(null)
+  // The id of the request `loading` is currently waiting on — used to make
+  // sure a stale ai:done/ai:error from a request the user has navigated
+  // away from can't clear `loading` for a different, still-running one.
+  const active_request_id_ref = useRef<string | null>(null)
 
   // A different document is a different conversation — don't carry one
   // file's chat history into another when the active tab changes.
   useEffect(() => {
     set_turns([])
     set_loading(false)
+    active_request_id_ref.current = null
   }, [path])
 
   useEffect(() => {
-    const unsub_chunk = listen<{ delta: string }>('ai:chunk', (e) => set_turns((prev) => {
-      if (prev.length === 0) return prev
-      const last = prev[prev.length - 1]
-      return [...prev.slice(0, -1), { ...last, answer: last.answer + e.payload.delta }]
-    }))
-    const unsub_done = listen('ai:done', () => {
-      set_loading(false)
-      set_turns((prev) => prev.length === 0 ? prev : [...prev.slice(0, -1), { ...prev[prev.length - 1], loading: false }])
+    // Applies an update only to the turn whose id matches this event's
+    // requestId — a no-op (returns prev unchanged) if that turn isn't in
+    // the list, which is exactly what happens for a stale event from a
+    // request the user has since navigated away from.
+    function apply_to_turn(prev: AiTurn[], requestId: string, patch: (t: AiTurn) => AiTurn) {
+      const index = prev.findIndex((t) => String(t.id) === requestId)
+      if (index === -1) return prev
+      const next = [...prev]
+      next[index] = patch(next[index])
+      return next
+    }
+
+    const unsub_chunk = listen<{ delta: string; requestId: string }>('ai:chunk', (e) =>
+      set_turns((prev) => apply_to_turn(prev, e.payload.requestId, (t) => ({ ...t, answer: t.answer + e.payload.delta })))
+    )
+    const unsub_done = listen<{ requestId: string }>('ai:done', (e) => {
+      if (e.payload.requestId === active_request_id_ref.current) set_loading(false)
+      set_turns((prev) => apply_to_turn(prev, e.payload.requestId, (t) => ({ ...t, loading: false })))
     })
-    const unsub_error = listen<{ message: string }>('ai:error', (e) => {
-      set_loading(false)
-      set_turns((prev) => prev.length === 0 ? prev : [...prev.slice(0, -1), { ...prev[prev.length - 1], error: e.payload.message, loading: false }])
+    const unsub_error = listen<{ message: string; requestId: string }>('ai:error', (e) => {
+      if (e.payload.requestId === active_request_id_ref.current) set_loading(false)
+      set_turns((prev) => apply_to_turn(prev, e.payload.requestId, (t) => ({ ...t, error: e.payload.message, loading: false })))
     })
     return () => {
       unsub_chunk.then((f) => f())
@@ -78,10 +95,12 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPan
   function ask() {
     if (!path || loading || !question.trim()) return
     const asked = question
-    set_turns((prev) => [...prev, { id: Date.now(), question: asked, answer: '', error: null, loading: true }])
+    const id = Date.now()
+    active_request_id_ref.current = String(id)
+    set_turns((prev) => [...prev, { id, question: asked, answer: '', error: null, loading: true }])
     set_question('')
     set_loading(true)
-    void invoke('ask_ai', { path, question: asked })
+    void invoke('ask_ai', { path, question: asked, requestId: String(id) })
   }
 
   useTestAction('AI_ASK_SUBMIT', ask)
