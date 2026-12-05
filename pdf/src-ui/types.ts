@@ -86,10 +86,12 @@ export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, [number, number, number
   yellow: [253, 224, 71], green: [74, 222, 128], blue: [125, 211, 252], pink: [249, 168, 212], red: [239, 68, 68],
 }
 
-export type PenColor = 'black' | 'red' | 'blue' | 'green'
-
-export const PEN_COLOR_RGB: Record<PenColor, [number, number, number]> = {
-  black: [0, 0, 0], red: [239, 68, 68], blue: [37, 99, 235], green: [22, 163, 74],
+// Draw's color comes straight from <input type="color"> as a "#rrggbb"
+// string (Windows' own system color picker, not a fixed preset list) —
+// this just parses that string for the backend, which wants plain RGB.
+export function hex_to_rgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
 export type PenWidth = 'thin' | 'thick'

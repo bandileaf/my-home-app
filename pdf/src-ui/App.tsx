@@ -23,9 +23,9 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import {
-  HIGHLIGHT_COLOR_RGB, PEN_COLOR_RGB, PEN_WIDTH_PT, drag_to_page_bounds, fraction_to_page_point, unrotate_fraction,
+  HIGHLIGHT_COLOR_RGB, PEN_WIDTH_PT, drag_to_page_bounds, fraction_to_page_point, hex_to_rgb, unrotate_fraction,
   type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
-  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type PenColor, type PenWidth,
+  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type PenWidth,
   type RecentFile, type SearchOptions, type SearchScope,
 } from './types'
 import './pdf.css'
@@ -133,7 +133,7 @@ export function App() {
   // no select-then-Delete-key step.
   const [erase_mode, set_erase_mode] = useState(false)
   const [draw_mode, set_draw_mode] = useState(false)
-  const [pen_color, set_pen_color] = useState<PenColor>('black')
+  const [pen_color, set_pen_color] = useState('#000000')
   const [pen_width, set_pen_width] = useState<PenWidth>('thin')
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
@@ -640,7 +640,7 @@ export function App() {
     try {
       await invoke('add_drawing', {
         path: active.path, pageIndex, points,
-        color: PEN_COLOR_RGB[pen_color], widthPt: PEN_WIDTH_PT[pen_width],
+        color: hex_to_rgb(pen_color), widthPt: PEN_WIDTH_PT[pen_width],
       })
       set_refresh_token((t) => t + 1)
       patch_doc(active.path, { modified: true })

@@ -790,6 +790,25 @@ button { cursor: pointer; }
   outline-offset: 2px;
 }
 .pdf-highlight-menu-sep { height: 1px; background: var(--pdf-border); margin: 12px -14px; }
+/* Draw's color choice — a real <input type="color">, not a swatch row like
+   Highlight's: clicking it opens Windows' own system color picker dialog.
+   These rules just strip Chromium's default swatch chrome (border/padding)
+   so it reads as a plain colored square button matching this dropdown's
+   other controls, rather than a visibly different form control. */
+.pdf-pen-color-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.pdf-pen-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.pdf-pen-color-input::-webkit-color-swatch { border: none; border-radius: 6px; }
 /* Draw's two-way thickness choice — same dropdown, reuses pdf-highlight-menu
    itself (only the color swatches above and the switch row below are
    specific to Highlight's own menu contents). A filled circle sized to each

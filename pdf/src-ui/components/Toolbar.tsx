@@ -4,7 +4,7 @@ import {
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
-import type { HighlightColor, MarkDisplay, PenColor, PenWidth } from '../types'
+import type { HighlightColor, MarkDisplay, PenWidth } from '../types'
 import { useTestAction } from '../test_action'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
@@ -13,13 +13,6 @@ const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
   { value: 'blue', hex: '#7dd3fc' },
   { value: 'pink', hex: '#f9a8d4' },
   { value: 'red', hex: '#ef4444' },
-]
-
-const PEN_COLORS: { value: PenColor; hex: string }[] = [
-  { value: 'black', hex: '#1a1a1a' },
-  { value: 'red', hex: '#ef4444' },
-  { value: 'blue', hex: '#2563eb' },
-  { value: 'green', hex: '#16a34a' },
 ]
 
 // Governs sticky notes ("post-it") only — bookmark icons always show and
@@ -65,8 +58,11 @@ interface ToolbarProps {
   onToggleEraseMode: () => void
   drawModeOn: boolean
   onToggleDrawMode: () => void
-  penColor: PenColor
-  onChangePenColor: (c: PenColor) => void
+  // A "#rrggbb" string straight from <input type="color">, not a fixed
+  // enum — Windows' own color dialog already covers "a few basic colors"
+  // plus any custom one, so there's no separate preset list to maintain.
+  penColor: string
+  onChangePenColor: (hex: string) => void
   penWidth: PenWidth
   onChangePenWidth: (w: PenWidth) => void
 }
@@ -228,17 +224,17 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
           {draw_menu_open && draw_menu_pos && (
             <div className="pdf-highlight-menu" style={{ left: draw_menu_pos.left, top: draw_menu_pos.top }}>
               <div className="pdf-highlight-menu-title">색</div>
-              <div className="pdf-highlight-colors">
-                {PEN_COLORS.map((c) => (
-                  <button
-                    key={c.value}
-                    className={`pdf-highlight-swatch ${penColor === c.value ? 'selected' : ''}`}
-                    style={{ background: c.hex }}
-                    onClick={() => onChangePenColor(c.value)}
-                    title={c.value}
-                  />
-                ))}
-              </div>
+              {/* The native <input type="color"> on WebView2/Chromium opens
+                  Windows' own system color picker dialog (basic-colors grid
+                  + "Define Custom Colors" RGB/HSL sliders) — not a custom
+                  swatch row we'd have to build and maintain ourselves. */}
+              <input
+                type="color"
+                className="pdf-pen-color-input"
+                value={penColor}
+                onChange={(e) => onChangePenColor(e.target.value)}
+                title="색 선택"
+              />
               <div className="pdf-highlight-menu-sep" />
               <div className="pdf-highlight-menu-title">굵기</div>
               <div className="pdf-pen-widths">
