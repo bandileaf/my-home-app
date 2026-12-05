@@ -36,6 +36,9 @@ const ORIGINAL_DPI = 72 // "Original Size" — 1 PDF point = 1 pixel
 const DEFAULT_SIDEPANEL_WIDTH = 240
 const MIN_SIDEPANEL_WIDTH = 170
 const MAX_SIDEPANEL_WIDTH = 480
+const DEFAULT_AI_PANEL_WIDTH = 320
+const MIN_AI_PANEL_WIDTH = 260
+const MAX_AI_PANEL_WIDTH = 560
 
 const DEFAULT_ACTIVITY_ITEMS: ActivityBarItem[] = [
   { kind: 'pages', visible: true },
@@ -101,6 +104,8 @@ export function App() {
   const [search_results, set_search_results] = useState<DocumentSearchResult[] | null>(null)
   const [sidepanel_width, set_sidepanel_width] = useState(DEFAULT_SIDEPANEL_WIDTH)
   const [resizing, set_resizing] = useState(false)
+  const [ai_panel_width, set_ai_panel_width] = useState(DEFAULT_AI_PANEL_WIDTH)
+  const [ai_resizing, set_ai_resizing] = useState(false)
   const [viewport_size, set_viewport_size] = useState({ width: 0, height: 0 })
   const [sidebar_visible, set_sidebar_visible] = useState(true)
   const [presentation, set_presentation] = useState(false)
@@ -128,6 +133,8 @@ export function App() {
   // Edit mode (was "텍스트만 강조 표시" — that toggle was repurposed): off by
   // default; when on, existing highlights on the page get a dashed outline,
   // clicking one selects it (bold dashed outline), and Delete removes it.
+  // Seeded from session.toml on startup (see take_startup_state below) and
+  // persisted via set_edit_mode so it survives a restart.
   const [edit_mode, set_edit_mode] = useState(false)
   // Erase mode: off by default; shares edit mode's dashed-outline overlay
   // (so there's something to click), but clicking one deletes it directly —
@@ -167,8 +174,9 @@ export function App() {
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       defaultZoomMode: DefaultZoomMode; notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
+      editMode: boolean
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
+      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource, editMode,
     }) => {
       set_mark_display(markDisplay)
       set_default_zoom_mode(defaultZoomMode)
@@ -178,6 +186,7 @@ export function App() {
       if (activityBar.length > 0) set_activity_items(activityBar)
       set_ai_executor(aiExecutor)
       set_ai_source(aiSource)
+      set_edit_mode(editMode)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -208,6 +217,24 @@ export function App() {
       document.removeEventListener('mouseup', on_up)
     }
   }, [resizing])
+
+  // Mirrors the sidepanel resize effect above, but the AI panel sits on the
+  // right edge of the window, so width grows as the mouse moves left instead
+  // of right.
+  useEffect(() => {
+    if (!ai_resizing) return
+    function on_move(e: MouseEvent) {
+      const next = window.innerWidth - e.clientX
+      set_ai_panel_width(Math.min(MAX_AI_PANEL_WIDTH, Math.max(MIN_AI_PANEL_WIDTH, next)))
+    }
+    function on_up() { set_ai_resizing(false) }
+    document.addEventListener('mousemove', on_move)
+    document.addEventListener('mouseup', on_up)
+    return () => {
+      document.removeEventListener('mousemove', on_move)
+      document.removeEventListener('mouseup', on_up)
+    }
+  }, [ai_resizing])
 
   function patch_doc(path: string, patch: Partial<OpenDoc>) {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
@@ -801,7 +828,11 @@ export function App() {
         highlightColor={highlight_color}
         onChangeHighlightColor={set_highlight_color}
         editMode={edit_mode}
-        onToggleEditMode={() => set_edit_mode((v) => !v)}
+        onToggleEditMode={() => set_edit_mode((v) => {
+          const next = !v
+          void invoke('set_edit_mode', { enabled: next })
+          return next
+        })}
         eraseModeOn={erase_mode}
         onToggleEraseMode={() => set_erase_mode((v) => !v)}
         drawModeOn={draw_mode}
@@ -929,6 +960,9 @@ export function App() {
           <AiPanel
             path={active?.path ?? null}
             onClose={() => set_ai_panel_open(false)}
+            width={ai_panel_width}
+            resizing={ai_resizing}
+            onResizeStart={() => set_ai_resizing(true)}
           />
         )}
       </div>

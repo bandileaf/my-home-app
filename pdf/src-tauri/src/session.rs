@@ -43,6 +43,10 @@ pub struct Session {
     pub ai_executor: Option<String>,
     #[serde(default)]
     pub ai_source: Option<String>,
+    // The Highlight dropdown's "수정 모드" (edit mode) toggle switch — defaults
+    // to off (false) when missing (older session.toml, or first run).
+    #[serde(default)]
+    pub edit_mode: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

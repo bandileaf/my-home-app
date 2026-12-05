@@ -198,6 +198,22 @@ button { cursor: pointer; }
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.pdf-ai-panel-resize {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 10;
+}
+.pdf-ai-panel-resize:hover,
+.pdf-ai-panel-resize-active {
+  background: var(--pdf-accent);
+  opacity: 0.5;
 }
 
 .pdf-ai-header-actions { display: flex; align-items: center; gap: 2px; }
@@ -216,7 +232,7 @@ button { cursor: pointer; }
 }
 .pdf-ai-icon-btn:hover { background: var(--pdf-bg); }
 
-.pdf-ai-body {
+.pdf-ai-messages {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -224,6 +240,15 @@ button { cursor: pointer; }
   padding: 12px;
   min-height: 0;
   overflow-y: auto;
+}
+
+.pdf-ai-input-row {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--pdf-border);
 }
 
 .pdf-ai-question {

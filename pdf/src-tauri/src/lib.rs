@@ -47,6 +47,10 @@ pub struct AppState {
     // close. No API key field — the connector owns its own credentials.
     pub ai_executor: Mutex<String>,
     pub ai_source: Mutex<String>,
+    // The Highlight dropdown's "수정 모드" (edit mode) toggle switch —
+    // refreshed on every set_edit_mode call, written to session.toml on
+    // close so it's restored on the next launch.
+    pub edit_mode: Mutex<bool>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -120,6 +124,8 @@ pub struct StartupState {
     pub ai_executor: String,
     #[serde(rename = "aiSource")]
     pub ai_source: String,
+    #[serde(rename = "editMode")]
+    pub edit_mode: bool,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -139,6 +145,7 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
         activity_bar: state.activity_bar.lock().unwrap().clone(),
         ai_executor: state.ai_executor.lock().unwrap().clone(),
         ai_source: state.ai_source.lock().unwrap().clone(),
+        edit_mode: *state.edit_mode.lock().unwrap(),
     }
 }
 
@@ -163,6 +170,14 @@ fn set_mark_display(display: String, state: AS<'_>) -> Result<(), String> {
 #[tauri::command]
 fn set_default_zoom_mode(mode: String, state: AS<'_>) -> Result<(), String> {
     *state.default_zoom_mode.lock().unwrap() = mode;
+    Ok(())
+}
+
+// Called whenever the Highlight dropdown's edit-mode switch is flipped, for
+// the same restore-on-next-launch reason as set_mark_display above.
+#[tauri::command]
+fn set_edit_mode(enabled: bool, state: AS<'_>) -> Result<(), String> {
+    *state.edit_mode.lock().unwrap() = enabled;
     Ok(())
 }
 
@@ -965,12 +980,13 @@ pub fn run() {
             activity_bar: Mutex::new(loaded_session.activity_bar.clone()),
             ai_executor: Mutex::new(loaded_session.ai_executor.clone().unwrap_or_else(|| "python".to_string())),
             ai_source: Mutex::new(loaded_session.ai_source.clone().unwrap_or(default_ai_source)),
+            edit_mode: Mutex::new(loaded_session.edit_mode.unwrap_or(false)),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai,
+            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai, set_edit_mode,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
@@ -1018,10 +1034,11 @@ pub fn run() {
                     let activity_bar = app_state.as_ref().map(|s| s.activity_bar.lock().unwrap().clone()).unwrap_or_default();
                     let ai_executor = app_state.as_ref().map(|s| s.ai_executor.lock().unwrap().clone());
                     let ai_source = app_state.as_ref().map(|s| s.ai_source.lock().unwrap().clone());
+                    let edit_mode = app_state.as_ref().map(|s| *s.edit_mode.lock().unwrap());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_executor, ai_source,
+                        ai_executor, ai_source, edit_mode,
                     });
                 }
             });

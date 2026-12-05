@@ -9,6 +9,9 @@ const DEFAULT_QUESTION = '이 내용을 요약해줘'
 interface AiPanelProps {
   path: string | null
   onClose: () => void
+  width: number
+  resizing: boolean
+  onResizeStart: () => void
 }
 
 // Right-side panel mirroring the left Sidebar's own look (see .pdf-ai-panel
@@ -17,7 +20,9 @@ interface AiPanelProps {
 // and streams its answer back via the ai:chunk/ai:done/ai:error events. The
 // connector's executor/script path (and its own API key, which this app
 // never sees) live in Settings, not here — this panel is just the chat UI.
-export function AiPanel({ path, onClose }: AiPanelProps) {
+// Width/resizing live in App.tsx (same split as the left Sidebar's own
+// resize handle) so a drag survives this component unmounting/remounting.
+export function AiPanel({ path, onClose, width, resizing, onResizeStart }: AiPanelProps) {
   const [question, set_question] = useState(DEFAULT_QUESTION)
   const [answer, set_answer] = useState('')
   const [loading, set_loading] = useState(false)
@@ -45,7 +50,11 @@ export function AiPanel({ path, onClose }: AiPanelProps) {
   useTestAction('AI_ASK_SUBMIT', ask)
 
   return (
-    <div className="pdf-ai-panel">
+    <div className="pdf-ai-panel" style={{ width }}>
+      <div
+        className={`pdf-ai-panel-resize ${resizing ? 'pdf-ai-panel-resize-active' : ''}`}
+        onMouseDown={onResizeStart}
+      />
       <div className="pdf-panel-header">
         <span>Ask AI</span>
         <div className="pdf-ai-header-actions">
@@ -55,7 +64,16 @@ export function AiPanel({ path, onClose }: AiPanelProps) {
         </div>
       </div>
 
-      <div className="pdf-ai-body">
+      {/* Chat-style layout: answer/error grows and scrolls above, the
+          question box + Ask button stay pinned at the bottom below it —
+          so once there's an answer, the question sits right under it. */}
+      <div className="pdf-ai-messages">
+        {error && <div className="pdf-ai-error">{error}</div>}
+        {!error && answer && <div className="pdf-ai-answer">{answer}</div>}
+        {!error && !answer && loading && <div className="pdf-ai-answer pdf-ai-answer-pending">답변 생성 중...</div>}
+      </div>
+
+      <div className="pdf-ai-input-row">
         <textarea
           className="pdf-ai-question"
           value={question}
@@ -65,10 +83,6 @@ export function AiPanel({ path, onClose }: AiPanelProps) {
         <button className="pdf-ai-ask-btn" onClick={ask} disabled={!path || loading}>
           {loading ? <Loader2 size={14} className="pdf-ai-spin" /> : 'Ask'}
         </button>
-
-        {error && <div className="pdf-ai-error">{error}</div>}
-        {!error && answer && <div className="pdf-ai-answer">{answer}</div>}
-        {!error && !answer && loading && <div className="pdf-ai-answer pdf-ai-answer-pending">답변 생성 중...</div>}
       </div>
     </div>
   )
