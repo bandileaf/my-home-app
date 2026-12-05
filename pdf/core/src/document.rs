@@ -553,6 +553,46 @@ impl Document {
         Ok(())
     }
 
+    // Freehand stroke from the Pencil tool — points are already in that
+    // page's own PDF coordinates (same system as add_highlight's rect),
+    // sampled from the drag as it happened. Built as a single open polyline
+    // (move to the first point, line to every point after), stroked only
+    // (no fill) in the given color/width. Unlike add_highlight there's no
+    // narrowing to text and no in-memory registry: nothing yet needs to
+    // find a pen stroke again by index (no edit/erase support for these),
+    // so it's just drawn and left as plain page content.
+    pub fn add_drawing(&self, page_index: usize, points: &[(f32, f32)], color: (u8, u8, u8), width_pt: f32) -> Result<(), CoreError> {
+        if points.len() < 2 {
+            return Err(CoreError::Annotation("Not enough points to draw".to_string()));
+        }
+        let mut page = self.page_at(page_index)?;
+        let stroke = PdfColor::new(color.0, color.1, color.2, 255);
+        let (x0, y0) = points[0];
+        let mut obj = PdfPagePathObject::new(
+            &self.inner,
+            PdfPoints::new(x0),
+            PdfPoints::new(y0),
+            Some(stroke),
+            Some(PdfPoints::new(width_pt)),
+            None,
+        )
+        .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        // Round, not the default miter/butt — a mitered corner on a dense
+        // freehand path full of sharp mouse-move angles looks spiky, and a
+        // butt cap would leave a visible gap at the very start/end of the
+        // stroke. Best-effort: a stroke still draws fine without these.
+        let _ = obj.set_line_join(PdfPageObjectLineJoin::Round);
+        let _ = obj.set_line_cap(PdfPageObjectLineCap::Round);
+        for &(x, y) in &points[1..] {
+            obj.line_to(PdfPoints::new(x), PdfPoints::new(y))
+                .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        }
+        page.objects_mut()
+            .add_path_object(obj)
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        Ok(())
+    }
+
     // Collects every Text annotation we've added as a sticky note or bookmark —
     // leaves any other annotation type (possibly created by another tool) alone.
     pub fn list_annotations(&self) -> Vec<AnnotationInfo> {

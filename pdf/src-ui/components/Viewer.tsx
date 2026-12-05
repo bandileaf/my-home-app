@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import { HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize } from '../types'
+import {
+  HIGHLIGHT_COLOR_RGB, PEN_COLOR_RGB, PEN_WIDTH_PT, drag_to_page_bounds, unrotate_fraction,
+  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize,
+  type PenColor, type PenWidth,
+} from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -38,6 +42,16 @@ export interface HighlightSelection {
   v2: number
 }
 
+// A completed Pencil-tool drag — points are u/v fractions (0..1, top-left
+// origin) within the page's rendered image, same convention as
+// HighlightSelection/PageContextInfo. Unlike a highlight's two corners this
+// is every point sampled along the stroke, in drag order, since it draws a
+// freehand line rather than a rectangle.
+export interface DrawingSelection {
+  pageIndex: number
+  points: { u: number; v: number }[]
+}
+
 interface ViewerProps {
   path: string
   pageCount: number
@@ -60,11 +74,16 @@ interface ViewerProps {
   // something to click), but clicking one deletes it immediately instead
   // of selecting it.
   eraseMode: boolean
+  // Pencil tool: drag anywhere on the page to draw a freehand stroke.
+  drawMode: boolean
+  penColor: PenColor
+  penWidth: PenWidth
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   onHighlight: (selection: HighlightSelection) => void
+  onDraw: (selection: DrawingSelection) => void
   onDeleteHighlight: (pageIndex: number, highlightIndex: number) => void
   error: string | null
 }
@@ -79,13 +98,18 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDeleteHighlight, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
   // the page image that was dragged on, same coordinate convention as
   // PageContextInfo/HighlightSelection.
   const [drag_select, set_drag_select] = useState<{ pageIndex: number; u1: number; v1: number; u2: number; v2: number } | null>(null)
+  // In-progress Pencil drag (drawMode only) — every point sampled so far,
+  // same u/v convention as drag_select. Grows on every mousemove rather
+  // than just tracking two corners, since the live preview needs the whole
+  // freehand shape, not a rectangle.
+  const [draw_path, set_draw_path] = useState<{ pageIndex: number; points: { u: number; v: number }[] } | null>(null)
   // Each page's text line rects (left, bottom, right, top; PDF points),
   // fetched lazily the first time highlight mode hovers that page — lets the
   // cursor switch to an I-beam over real text without a round-trip per move.
@@ -164,7 +188,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // Toolbar's own window-level outside-click listener from closing its
   // dropdown — so this is where that conflict gets guarded against instead).
   function handle_mouse_down(e: React.MouseEvent) {
-    if (highlightMode || !pannable || e.button !== 0) return
+    if (highlightMode || drawMode || !pannable || e.button !== 0) return
     if ((e.target as HTMLElement).closest('.pdf-highlight-outline')) return
     const el = container_ref.current
     if (!el) return
@@ -351,6 +375,37 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
           u2: Math.max(u1, u2), v2: Math.max(v1, v2),
         })
       }
+    }
+    window.addEventListener('mousemove', on_move)
+    window.addEventListener('mouseup', on_up)
+  }
+
+  // Drag-to-draw — same plain-mouse-events approach as
+  // handle_highlight_mouse_down (and the same reason), but collects every
+  // point sampled along the drag instead of just two corners, since a
+  // freehand stroke isn't a rectangle. points is mutated directly in this
+  // closure (the single source of truth while dragging) and copied into
+  // state on every move purely to trigger the live-preview re-render.
+  function handle_draw_mouse_down(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!drawMode || e.button !== 0) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const u1 = (e.clientX - rect.left) / rect.width
+    const v1 = (e.clientY - rect.top) / rect.height
+    const points = [{ u: u1, v: v1 }]
+    set_draw_path({ pageIndex: idx, points })
+
+    function on_move(me: MouseEvent) {
+      const u = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
+      const v = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
+      points.push({ u, v })
+      set_draw_path({ pageIndex: idx, points: [...points] })
+    }
+    function on_up() {
+      window.removeEventListener('mousemove', on_move)
+      window.removeEventListener('mouseup', on_up)
+      set_draw_path(null)
+      if (points.length >= 2) onDraw({ pageIndex: idx, points })
     }
     window.addEventListener('mousemove', on_move)
     window.addEventListener('mouseup', on_up)
@@ -571,10 +626,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                      onMouseDown={(e) => handle_highlight_mouse_down(e, idx)}
+                      onMouseDown={(e) => { if (drawMode) handle_draw_mouse_down(e, idx); else handle_highlight_mouse_down(e, idx) }}
                       onMouseMove={(e) => handle_highlight_mouse_move(e, idx)}
                       onMouseLeave={handle_highlight_mouse_leave}
                     />
@@ -605,6 +660,18 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                       />
                     )
                   })}
+                  {draw_path && draw_path.pageIndex === idx && draw_path.points.length >= 2 && (
+                    <svg className="pdf-draw-preview" width={page_w} height={page_h}>
+                      <polyline
+                        points={draw_path.points.map((p) => `${p.u * page_w},${p.v * page_h}`).join(' ')}
+                        fill="none"
+                        stroke={`rgb(${PEN_COLOR_RGB[penColor].join(',')})`}
+                        strokeWidth={(PEN_WIDTH_PT[penWidth] * dpi) / 72}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
                   {(editMode || eraseMode) && highlight_outline_boxes(idx).map((box) => {
                     const is_selected = selected_highlight !== null && selected_highlight.pageIndex === idx && selected_highlight.highlightIndex === box.highlightIndex
                     return (

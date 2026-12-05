@@ -15,7 +15,7 @@ import { TimelinePanel } from './components/TimelinePanel'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
-import { Viewer, type HighlightSelection, type PageContextInfo } from './components/Viewer'
+import { Viewer, type DrawingSelection, type HighlightSelection, type PageContextInfo } from './components/Viewer'
 import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
@@ -23,10 +23,10 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import {
-  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction,
+  HIGHLIGHT_COLOR_RGB, PEN_COLOR_RGB, PEN_WIDTH_PT, drag_to_page_bounds, fraction_to_page_point, unrotate_fraction,
   type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
-  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type RecentFile,
-  type SearchOptions, type SearchScope,
+  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type PenColor, type PenWidth,
+  type RecentFile, type SearchOptions, type SearchScope,
 } from './types'
 import './pdf.css'
 
@@ -132,6 +132,9 @@ export function App() {
   // (so there's something to click), but clicking one deletes it directly —
   // no select-then-Delete-key step.
   const [erase_mode, set_erase_mode] = useState(false)
+  const [draw_mode, set_draw_mode] = useState(false)
+  const [pen_color, set_pen_color] = useState<PenColor>('black')
+  const [pen_width, set_pen_width] = useState<PenWidth>('thin')
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -621,6 +624,31 @@ export function App() {
     }
   }
 
+  // A completed Pencil-tool drag from the Viewer — every sampled point along
+  // the stroke gets the same screen-fraction-to-PDF-point conversion a
+  // highlight's two corners get (fraction_to_page_point instead of
+  // drag_to_page_bounds, since this is an open polyline, not a rectangle).
+  async function handle_draw_selection(selection: DrawingSelection) {
+    if (!active || !active.pageSize) return
+    const { pageIndex, points: uv_points } = selection
+    if (uv_points.length < 2) return
+    const page_size = active.pageSize
+    const points = uv_points.map((p) => {
+      const { x, y } = fraction_to_page_point(p.u, p.v, active.rotation, page_size)
+      return [x, y] as [number, number]
+    })
+    try {
+      await invoke('add_drawing', {
+        path: active.path, pageIndex, points,
+        color: PEN_COLOR_RGB[pen_color], widthPt: PEN_WIDTH_PT[pen_width],
+      })
+      set_refresh_token((t) => t + 1)
+      patch_doc(active.path, { modified: true })
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   // Edit mode's Delete key, fired from the Viewer with whatever highlight is
   // currently selected on that page. Only changes the in-memory document —
   // same buffer-until-Save pattern as every other annotation command.
@@ -752,6 +780,12 @@ export function App() {
         onToggleEditMode={() => set_edit_mode((v) => !v)}
         eraseModeOn={erase_mode}
         onToggleEraseMode={() => set_erase_mode((v) => !v)}
+        drawModeOn={draw_mode}
+        onToggleDrawMode={() => set_draw_mode((v) => !v)}
+        penColor={pen_color}
+        onChangePenColor={set_pen_color}
+        penWidth={pen_width}
+        onChangePenWidth={set_pen_width}
       />
       )}
       <div className="pdf-main-row">
@@ -847,11 +881,15 @@ export function App() {
               highlightColor={highlight_color}
               editMode={edit_mode}
               eraseMode={erase_mode}
+              drawMode={draw_mode}
+              penColor={pen_color}
+              penWidth={pen_width}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}
               onMarkDoubleClick={handle_mark_double_click}
               onHighlight={(s) => void handle_highlight_selection(s)}
+              onDraw={(s) => void handle_draw_selection(s)}
               onDeleteHighlight={(pageIndex, highlightIndex) => void handle_delete_highlight(pageIndex, highlightIndex)}
               error={active.error}
             />

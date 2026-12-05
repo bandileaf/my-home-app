@@ -4,7 +4,7 @@ import {
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
-import type { HighlightColor, MarkDisplay } from '../types'
+import type { HighlightColor, MarkDisplay, PenColor, PenWidth } from '../types'
 import { useTestAction } from '../test_action'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
@@ -13,6 +13,13 @@ const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
   { value: 'blue', hex: '#7dd3fc' },
   { value: 'pink', hex: '#f9a8d4' },
   { value: 'red', hex: '#ef4444' },
+]
+
+const PEN_COLORS: { value: PenColor; hex: string }[] = [
+  { value: 'black', hex: '#1a1a1a' },
+  { value: 'red', hex: '#ef4444' },
+  { value: 'blue', hex: '#2563eb' },
+  { value: 'green', hex: '#16a34a' },
 ]
 
 // Governs sticky notes ("post-it") only — bookmark icons always show and
@@ -56,6 +63,12 @@ interface ToolbarProps {
   onToggleEditMode: () => void
   eraseModeOn: boolean
   onToggleEraseMode: () => void
+  drawModeOn: boolean
+  onToggleDrawMode: () => void
+  penColor: PenColor
+  onChangePenColor: (c: PenColor) => void
+  penWidth: PenWidth
+  onChangePenWidth: (w: PenWidth) => void
 }
 
 const MIN_DPI = 40
@@ -64,15 +77,19 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode/Settings/Highlight/Erase. Draw/Add Text/Translate are icon-only for
+// mode/Settings/Highlight/Erase/Draw. Add Text/Translate are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
   const [highlight_menu_open, set_highlight_menu_open] = useState(false)
   const [highlight_menu_pos, set_highlight_menu_pos] = useState<{ left: number; top: number } | null>(null)
   const highlight_ref = useRef<HTMLDivElement>(null)
+  // Same pattern as the Highlight dropdown above, for Draw's color/width menu.
+  const [draw_menu_open, set_draw_menu_open] = useState(false)
+  const [draw_menu_pos, set_draw_menu_pos] = useState<{ left: number; top: number } | null>(null)
+  const draw_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
 
@@ -100,6 +117,30 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
     set_highlight_menu_open(true)
   }
 
+  useEffect(() => {
+    if (!draw_menu_open) return
+    function on_pointer_down(e: MouseEvent) {
+      if (draw_ref.current && !draw_ref.current.contains(e.target as Node)) set_draw_menu_open(false)
+    }
+    function on_key(e: KeyboardEvent) { if (e.key === 'Escape') set_draw_menu_open(false) }
+    window.addEventListener('mousedown', on_pointer_down)
+    window.addEventListener('keydown', on_key)
+    return () => {
+      window.removeEventListener('mousedown', on_pointer_down)
+      window.removeEventListener('keydown', on_key)
+    }
+  }, [draw_menu_open])
+
+  function toggle_draw_dropdown() {
+    if (draw_menu_open) {
+      set_draw_menu_open(false)
+      return
+    }
+    const rect = draw_ref.current?.getBoundingClientRect()
+    if (rect) set_draw_menu_pos({ left: rect.left, top: rect.bottom + 6 })
+    set_draw_menu_open(true)
+  }
+
   // Lets the pdf-test agent (no click/drag capability) exercise these same
   // two buttons through the test-control server (POST /test-action) — it
   // calls the exact functions the real buttons call below, nothing simulated
@@ -108,6 +149,8 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
   useTestAction('HIGHLIGHT_MODE_TOGGLE', onToggleHighlightMode)
   useTestAction('HIGHLIGHT_EDIT_MODE_TOGGLE', onToggleEditMode)
   useTestAction('ERASE_MODE_TOGGLE', onToggleEraseMode)
+  useTestAction('DRAW_DROPDOWN_TOGGLE', toggle_draw_dropdown)
+  useTestAction('DRAW_MODE_TOGGLE', onToggleDrawMode)
 
   function commit_page_input() {
     const n = parseInt(page_input, 10)
@@ -168,10 +211,55 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
             </div>
           )}
         </div>
-        <button className="pdf-btn" title="Draw">
-          <PenTool size={16} />
-        </button>
-        <ChevronDown size={11} className="pdf-toolbar-caret" />
+        <div className="pdf-toolbar-dropdown" ref={draw_ref}>
+          <button
+            className={`pdf-btn ${drawModeOn ? 'active' : ''}`}
+            onClick={onToggleDrawMode}
+            title="Draw (drag to draw freehand on the page)"
+          >
+            <PenTool size={16} />
+          </button>
+          <ChevronDown
+            size={11}
+            className="pdf-toolbar-caret"
+            style={{ cursor: 'pointer' }}
+            onClick={toggle_draw_dropdown}
+          />
+          {draw_menu_open && draw_menu_pos && (
+            <div className="pdf-highlight-menu" style={{ left: draw_menu_pos.left, top: draw_menu_pos.top }}>
+              <div className="pdf-highlight-menu-title">색</div>
+              <div className="pdf-highlight-colors">
+                {PEN_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    className={`pdf-highlight-swatch ${penColor === c.value ? 'selected' : ''}`}
+                    style={{ background: c.hex }}
+                    onClick={() => onChangePenColor(c.value)}
+                    title={c.value}
+                  />
+                ))}
+              </div>
+              <div className="pdf-highlight-menu-sep" />
+              <div className="pdf-highlight-menu-title">굵기</div>
+              <div className="pdf-pen-widths">
+                <button
+                  className={`pdf-pen-width-btn ${penWidth === 'thin' ? 'selected' : ''}`}
+                  onClick={() => onChangePenWidth('thin')}
+                  title="Thin"
+                >
+                  <span className="pdf-pen-width-dot pdf-pen-width-thin" />
+                </button>
+                <button
+                  className={`pdf-pen-width-btn ${penWidth === 'thick' ? 'selected' : ''}`}
+                  onClick={() => onChangePenWidth('thick')}
+                  title="Thick"
+                >
+                  <span className="pdf-pen-width-dot pdf-pen-width-thick" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       <span className="pdf-toolbar-sep" />
 

@@ -598,6 +598,7 @@ button { cursor: pointer; }
 .pdf-page-image-erase-mode {
   cursor: var(--pdf-erase-cursor), auto;
 }
+.pdf-page-image-draw-mode { cursor: crosshair; }
 
 .pdf-highlight-drag {
   /* background/border color come from the chosen highlight color inline
@@ -607,6 +608,17 @@ button { cursor: pointer; }
   position: absolute;
   pointer-events: none;
   border: 1px solid transparent;
+}
+
+/* Pencil tool's live in-progress stroke (Viewer.tsx's draw_path) — the
+   actual saved drawing is a page content object, same as a highlight, so
+   this overlay only exists while dragging; it unmounts the instant the
+   drag ends and the real one gets rendered into the page image instead. */
+.pdf-draw-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 /* Edit mode's per-highlight outline (Viewer.tsx's highlight_outline_boxes) —
@@ -778,6 +790,31 @@ button { cursor: pointer; }
   outline-offset: 2px;
 }
 .pdf-highlight-menu-sep { height: 1px; background: var(--pdf-border); margin: 12px -14px; }
+/* Draw's two-way thickness choice — same dropdown, reuses pdf-highlight-menu
+   itself (only the color swatches above and the switch row below are
+   specific to Highlight's own menu contents). A filled circle sized to each
+   choice's actual stroke width previews it directly, rather than a label. */
+.pdf-pen-widths { display: flex; gap: 12px; }
+.pdf-pen-width-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.pdf-pen-width-btn.selected {
+  outline: 2px solid var(--pdf-accent);
+  outline-offset: 2px;
+}
+.pdf-pen-width-dot { border-radius: 50%; background: var(--pdf-text); }
+.pdf-pen-width-thin { width: 4px; height: 4px; }
+.pdf-pen-width-thick { width: 11px; height: 11px; }
 .pdf-highlight-menu-row {
   display: flex;
   align-items: center;

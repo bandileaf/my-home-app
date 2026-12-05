@@ -389,6 +389,35 @@ async fn add_highlight(
     result
 }
 
+// points are already in that page's own PDF coordinates (same system as
+// add_highlight's rect) — the frontend samples and converts the drag's
+// mousemove points before sending them. Only changes the in-memory
+// document — same buffer-until-Save pattern as every other annotation
+// command.
+#[tauri::command]
+async fn add_drawing(
+    path: String, page_index: usize, points: Vec<(f32, f32)>,
+    color: (u8, u8, u8), width_pt: f32, state: AS<'_>,
+) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.add_drawing(page_index, &points, color, width_pt).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("add_drawing: 성공 path={} page_index={}", path, page_index)),
+        Err(e) => log_state.log(&format!("add_drawing: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
 // Edit mode's dashed-outline overlay fetches this per visible page — purely
 // reads the in-memory registry core's add_highlight built up, no pdfium work.
 #[tauri::command]
@@ -791,7 +820,7 @@ pub fn run() {
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight,
+            list_highlights, delete_highlight, add_drawing,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

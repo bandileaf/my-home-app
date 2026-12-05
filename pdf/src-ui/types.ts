@@ -86,6 +86,17 @@ export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, [number, number, number
   yellow: [253, 224, 71], green: [74, 222, 128], blue: [125, 211, 252], pink: [249, 168, 212], red: [239, 68, 68],
 }
 
+export type PenColor = 'black' | 'red' | 'blue' | 'green'
+
+export const PEN_COLOR_RGB: Record<PenColor, [number, number, number]> = {
+  black: [0, 0, 0], red: [239, 68, 68], blue: [37, 99, 235], green: [22, 163, 74],
+}
+
+export type PenWidth = 'thin' | 'thick'
+
+// PDF points — same unit add_drawing's width_pt expects.
+export const PEN_WIDTH_PT: Record<PenWidth, number> = { thin: 1.5, thick: 4 }
+
 // The Sticky Notes/Bookmarks panels' own sort order.
 export type AnnotationSort = 'page' | 'time'
 
@@ -124,4 +135,14 @@ export function drag_to_page_bounds(
     top: pageSize.height * (1 - Math.min(a.v0, b.v0)),
     bottom: pageSize.height * (1 - Math.max(a.v0, b.v0)),
   }
+}
+
+// Same per-point conversion drag_to_page_bounds does for a drag's two
+// corners, but for one point — the Pencil tool needs every sampled point
+// along a freehand stroke converted this way, not just two corners.
+export function fraction_to_page_point(
+  u: number, v: number, rotation: number, pageSize: PageSize,
+): { x: number; y: number } {
+  const { u0, v0 } = unrotate_fraction(u, v, rotation)
+  return { x: u0 * pageSize.width, y: pageSize.height * (1 - v0) }
 }
