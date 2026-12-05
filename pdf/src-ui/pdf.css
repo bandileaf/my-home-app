@@ -188,6 +188,103 @@ button { cursor: pointer; }
   opacity: 0.5;
 }
 
+/* ── AI panel (right side, mirrors .pdf-sidepanel's own look) ── */
+
+.pdf-ai-panel {
+  width: 320px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--pdf-border);
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-ai-header-actions { display: flex; align-items: center; gap: 2px; }
+
+.pdf-ai-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  padding: 0;
+  color: var(--pdf-text-dim);
+}
+.pdf-ai-icon-btn:hover { background: var(--pdf-bg); }
+
+.pdf-ai-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px 12px;
+  border-bottom: 1px solid var(--pdf-border);
+}
+.pdf-ai-settings-label { font-size: 11px; color: var(--pdf-text-dim); }
+.pdf-ai-settings-input {
+  border: 1px solid var(--pdf-border);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  outline: none;
+  margin-bottom: 6px;
+}
+.pdf-ai-settings-input:focus { border-color: var(--pdf-accent); }
+
+.pdf-ai-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pdf-ai-question {
+  resize: vertical;
+  min-height: 60px;
+  border: 1px solid var(--pdf-border);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+.pdf-ai-question:focus { border-color: var(--pdf-accent); }
+
+.pdf-ai-ask-btn {
+  align-self: flex-end;
+  border: none;
+  border-radius: 6px;
+  background: var(--pdf-accent);
+  color: #ffffff;
+  padding: 6px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pdf-ai-ask-btn:disabled { opacity: 0.45; cursor: default; }
+
+.pdf-ai-spin { animation: pdf-ai-spin-rotate 0.8s linear infinite; }
+@keyframes pdf-ai-spin-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.pdf-ai-answer {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pdf-text);
+}
+.pdf-ai-answer-pending { color: var(--pdf-text-dim); }
+
+.pdf-ai-error {
+  font-size: 13px;
+  color: var(--pdf-accent);
+  white-space: pre-wrap;
+}
+
 .pdf-panel {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, Languages, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
-  Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
+  Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff, Sparkles,
 } from 'lucide-react'
 import { PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
 import { useTestAction } from '../test_action'
@@ -64,6 +64,8 @@ interface ToolbarProps {
   onChangePenColor: (hex: string) => void
   penWidth: number
   onChangePenWidth: (w: number) => void
+  aiPanelOpen: boolean
+  onToggleAiPanel: () => void
 }
 
 const MIN_DPI = 40
@@ -76,7 +78,7 @@ const MAX_DPI = 400
 // do nothing when clicked — Settings used to open a dialog from here (and,
 // briefly, from a second button in the ActivityBar too); both were removed
 // as duplicated/unwanted entry points, leaving the icon with no action.
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -148,6 +150,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
   useTestAction('ERASE_MODE_TOGGLE', onToggleEraseMode)
   useTestAction('DRAW_DROPDOWN_TOGGLE', toggle_draw_dropdown)
   useTestAction('DRAW_MODE_TOGGLE', onToggleDrawMode)
+  useTestAction('AI_PANEL_TOGGLE', onToggleAiPanel)
 
   function commit_page_input() {
     const n = parseInt(page_input, 10)
@@ -351,6 +354,9 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
         </button>
         <button className="pdf-btn" onClick={onSaveAs} title="Save As">
           <SaveAll size={16} />
+        </button>
+        <button className={`pdf-btn ${aiPanelOpen ? 'active' : ''}`} onClick={onToggleAiPanel} title="Ask AI">
+          <Sparkles size={16} />
         </button>
       </div>
       <span className="pdf-toolbar-sep" />

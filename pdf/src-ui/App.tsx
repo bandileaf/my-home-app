@@ -7,6 +7,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { SettingsDialog } from './components/SettingsDialog'
+import { AiPanel } from './components/AiPanel'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
 import { ThumbnailPanel } from './components/ThumbnailPanel'
@@ -135,6 +136,9 @@ export function App() {
   const [draw_mode, set_draw_mode] = useState(false)
   const [pen_color, set_pen_color] = useState('#000000')
   const [pen_width, set_pen_width] = useState<number>(PEN_WIDTHS[0])
+  const [ai_panel_open, set_ai_panel_open] = useState(false)
+  const [ai_command, set_ai_command] = useState('')
+  const [ai_api_key, set_ai_api_key] = useState('')
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -162,9 +166,9 @@ export function App() {
     invoke<{
       openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       defaultZoomMode: DefaultZoomMode; notesSort: AnnotationSort; bookmarksSort: AnnotationSort
-      lastOpenDir: string | null; activityBar: ActivityBarItem[]
+      lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiCommand: string; aiApiKey: string
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar,
+      openFiles, activeFile, markDisplay, defaultZoomMode, notesSort, bookmarksSort, lastOpenDir, activityBar, aiCommand, aiApiKey,
     }) => {
       set_mark_display(markDisplay)
       set_default_zoom_mode(defaultZoomMode)
@@ -172,6 +176,8 @@ export function App() {
       set_bookmarks_sort(bookmarksSort)
       set_last_open_dir(lastOpenDir)
       if (activityBar.length > 0) set_activity_items(activityBar)
+      set_ai_command(aiCommand)
+      set_ai_api_key(aiApiKey)
       for (const path of openFiles) await open_path(path)
       if (activeFile) set_active_path(activeFile)
     })
@@ -804,6 +810,8 @@ export function App() {
         onChangePenColor={set_pen_color}
         penWidth={pen_width}
         onChangePenWidth={set_pen_width}
+        aiPanelOpen={ai_panel_open}
+        onToggleAiPanel={() => set_ai_panel_open((v) => !v)}
       />
       )}
       <div className="pdf-main-row">
@@ -915,6 +923,17 @@ export function App() {
             <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
           )}
         </div>
+
+        {!presentation && ai_panel_open && (
+          <AiPanel
+            path={active?.path ?? null}
+            command={ai_command}
+            apiKey={ai_api_key}
+            onChangeCommand={(v) => { set_ai_command(v); void invoke('set_ai_command', { command: v }) }}
+            onChangeApiKey={(v) => { set_ai_api_key(v); void invoke('set_ai_api_key', { key: v }) }}
+            onClose={() => set_ai_panel_open(false)}
+          />
+        )}
       </div>
 
       {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}

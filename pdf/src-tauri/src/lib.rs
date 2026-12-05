@@ -1,3 +1,4 @@
+mod ai;
 #[cfg(windows)]
 mod printing;
 mod session;
@@ -41,6 +42,11 @@ pub struct AppState {
     pub bookmarks_sort: Mutex<String>,
     pub last_open_dir: Mutex<Option<String>>,
     pub activity_bar: Mutex<Vec<session::ActivityBarItem>>,
+    // Full command line the AI panel spawns per question, and the API key
+    // passed to it as an env var — both user-configurable from the AI panel,
+    // persisted to session.toml on close.
+    pub ai_command: Mutex<String>,
+    pub ai_api_key: Mutex<String>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -110,6 +116,10 @@ pub struct StartupState {
     pub last_open_dir: Option<String>,
     #[serde(rename = "activityBar")]
     pub activity_bar: Vec<session::ActivityBarItem>,
+    #[serde(rename = "aiCommand")]
+    pub ai_command: String,
+    #[serde(rename = "aiApiKey")]
+    pub ai_api_key: String,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -127,6 +137,8 @@ fn take_startup_state(state: AS<'_>) -> StartupState {
         bookmarks_sort: state.bookmarks_sort.lock().unwrap().clone(),
         last_open_dir: state.last_open_dir.lock().unwrap().clone(),
         activity_bar: state.activity_bar.lock().unwrap().clone(),
+        ai_command: state.ai_command.lock().unwrap().clone(),
+        ai_api_key: state.ai_api_key.lock().unwrap().clone(),
     }
 }
 
@@ -172,6 +184,18 @@ fn set_last_open_dir(dir: String, state: AS<'_>) -> Result<(), String> {
 #[tauri::command]
 fn set_activity_bar(items: Vec<session::ActivityBarItem>, state: AS<'_>) -> Result<(), String> {
     *state.activity_bar.lock().unwrap() = items;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_ai_command(command: String, state: AS<'_>) -> Result<(), String> {
+    *state.ai_command.lock().unwrap() = command;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_ai_api_key(key: String, state: AS<'_>) -> Result<(), String> {
+    *state.ai_api_key.lock().unwrap() = key;
     Ok(())
 }
 
@@ -666,6 +690,84 @@ async fn search_pdf(
     result
 }
 
+// Keeps a single question from sending an enormous prompt (cost/latency) —
+// cut at a UTF-8 char boundary so multi-byte text never panics truncate().
+const AI_TEXT_CAP: usize = 20_000;
+
+fn truncate_at_char_boundary(s: &mut String, max_bytes: usize) {
+    if s.len() <= max_bytes {
+        return;
+    }
+    let mut idx = max_bytes;
+    while idx > 0 && !s.is_char_boundary(idx) {
+        idx -= 1;
+    }
+    s.truncate(idx);
+}
+
+// Fire-and-forget like media's youtube_download: returns immediately, and
+// the background task streams the answer back via ai:chunk/ai:done/ai:error
+// events, since asking an external process can take several seconds.
+#[tauri::command]
+fn ask_ai(path: String, question: String, app: tauri::AppHandle, state: AS<'_>) {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+    let app_err_early = app.clone();
+    let app_chunk = app.clone();
+    let app_done = app.clone();
+    let app_error = app.clone();
+
+    tauri::async_runtime::spawn(async move {
+        let path_for_task = path.clone();
+        let state_for_extract = Arc::clone(&state);
+        let text_result: Result<String, String> = tauri::async_runtime::spawn_blocking(move || {
+            let guard = state_for_extract.docs.lock().unwrap();
+            let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+            let mut text = String::new();
+            for i in 0..doc.page_count() {
+                if text.len() >= AI_TEXT_CAP {
+                    break;
+                }
+                if let Ok(page_text) = doc.extract_text(i) {
+                    if !text.is_empty() {
+                        text.push('\n');
+                    }
+                    text.push_str(&page_text);
+                }
+            }
+            truncate_at_char_boundary(&mut text, AI_TEXT_CAP);
+            Ok(text)
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+
+        let text = match text_result {
+            Ok(t) => t,
+            Err(e) => {
+                log_state.log(&format!("ask_ai: 실패 path={} err={}", path, e));
+                let _ = app_err_early.emit("ai:error", serde_json::json!({ "message": e }));
+                return;
+            }
+        };
+
+        let command = state.ai_command.lock().unwrap().clone();
+        let api_key = state.ai_api_key.lock().unwrap().clone();
+        log_state.log(&format!("ask_ai: 요청 path={} question={:?}", path, question));
+
+        ai::ask(
+            &command,
+            &api_key,
+            &text,
+            &question,
+            move |delta| { let _ = app_chunk.emit("ai:chunk", serde_json::json!({ "delta": delta })); },
+            move || { let _ = app_done.emit("ai:done", serde_json::json!({})); },
+            move |msg| { let _ = app_error.emit("ai:error", serde_json::json!({ "message": msg })); },
+        )
+        .await;
+    });
+}
+
 // Receiver path for testing the scenario where an external Notepad++/SciTE-style
 // program sends SCI_SETTEXT (2181) straight over SendMessage at a Scintilla
 // control. SCI_SETTEXT is normally an in-process message, so its lParam pointer
@@ -811,6 +913,15 @@ pub fn run() {
     let session_path = session::path(&app_dir);
     let loaded_session = session::load_or_init(&session_path);
 
+    // First run (no ai_command saved yet) points at the bundled Claude
+    // connector script next to the exe — still fully user-editable from the
+    // AI panel's settings afterward, e.g. to point at a company's own script.
+    let default_ai_command = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .map(|dir| format!("python \"{}\"", dir.join("ai_connector").join("claude_connector.py").display()))
+        .unwrap_or_default();
+
     system::log(&log_path, "*************** family_pdf starting ***************");
     system::log(&log_path, &format!("build: {}", env!("GIT_DESCRIBE")));
 
@@ -841,12 +952,14 @@ pub fn run() {
             bookmarks_sort: Mutex::new(loaded_session.bookmarks_sort.clone().unwrap_or_else(|| "page".to_string())),
             last_open_dir: Mutex::new(loaded_session.last_open_dir.clone()),
             activity_bar: Mutex::new(loaded_session.activity_bar.clone()),
+            ai_command: Mutex::new(loaded_session.ai_command.clone().unwrap_or(default_ai_command)),
+            ai_api_key: Mutex::new(loaded_session.ai_api_key.clone().unwrap_or_default()),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight, add_drawing, delete_object_at,
+            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_command, set_ai_api_key, ask_ai,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
@@ -892,9 +1005,12 @@ pub fn run() {
                     let bookmarks_sort = app_state.as_ref().map(|s| s.bookmarks_sort.lock().unwrap().clone());
                     let last_open_dir = app_state.as_ref().and_then(|s| s.last_open_dir.lock().unwrap().clone());
                     let activity_bar = app_state.as_ref().map(|s| s.activity_bar.lock().unwrap().clone()).unwrap_or_default();
+                    let ai_command = app_state.as_ref().map(|s| s.ai_command.lock().unwrap().clone());
+                    let ai_api_key = app_state.as_ref().map(|s| s.ai_api_key.lock().unwrap().clone());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         default_zoom_mode, notes_sort, bookmarks_sort, last_open_dir, activity_bar,
+                        ai_command, ai_api_key,
                     });
                 }
             });
