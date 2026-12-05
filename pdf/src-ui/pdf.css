@@ -607,6 +607,13 @@ button { cursor: pointer; }
 .pdf-highlight-outline.selected {
   border: 2.5px dashed rgba(0, 0, 0, 0.95);
 }
+/* Erase mode reuses this same overlay, but clicking deletes immediately
+   instead of selecting — the red hover is the only feedback it gets before
+   that happens, since there's no separate "selected" step to show first. */
+.pdf-highlight-outline.erase:hover {
+  border-color: rgba(220, 38, 38, 0.9);
+  background: rgba(220, 38, 38, 0.12);
+}
 
 /* Same idea as scrollBeyondLastLine: lets you scroll about one more screen's worth past the end of the document */
 .pdf-scroll-beyond {

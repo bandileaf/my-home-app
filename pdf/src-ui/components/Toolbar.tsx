@@ -54,6 +54,8 @@ interface ToolbarProps {
   onChangeHighlightColor: (c: HighlightColor) => void
   editMode: boolean
   onToggleEditMode: () => void
+  eraseModeOn: boolean
+  onToggleEraseMode: () => void
 }
 
 const MIN_DPI = 40
@@ -62,9 +64,9 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode/Settings. Highlight/Draw/Erase/Add Text/Translate are icon-only for
+// mode/Settings/Highlight/Erase. Draw/Add Text/Translate are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -105,6 +107,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
   useTestAction('HIGHLIGHT_DROPDOWN_TOGGLE', toggle_highlight_dropdown)
   useTestAction('HIGHLIGHT_MODE_TOGGLE', onToggleHighlightMode)
   useTestAction('HIGHLIGHT_EDIT_MODE_TOGGLE', onToggleEditMode)
+  useTestAction('ERASE_MODE_TOGGLE', onToggleEraseMode)
 
   function commit_page_input() {
     const n = parseInt(page_input, 10)
@@ -173,7 +176,11 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
       <span className="pdf-toolbar-sep" />
 
       <div className="pdf-toolbar-group">
-        <button className="pdf-btn" title="Erase">
+        <button
+          className={`pdf-btn ${eraseModeOn ? 'active' : ''}`}
+          onClick={onToggleEraseMode}
+          title="Erase (click a highlight to remove it)"
+        >
           <Eraser size={16} />
         </button>
       </div>

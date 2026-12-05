@@ -128,6 +128,10 @@ export function App() {
   // default; when on, existing highlights on the page get a dashed outline,
   // clicking one selects it (bold dashed outline), and Delete removes it.
   const [edit_mode, set_edit_mode] = useState(false)
+  // Erase mode: off by default; shares edit mode's dashed-outline overlay
+  // (so there's something to click), but clicking one deletes it directly —
+  // no select-then-Delete-key step.
+  const [erase_mode, set_erase_mode] = useState(false)
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -746,6 +750,8 @@ export function App() {
         onChangeHighlightColor={set_highlight_color}
         editMode={edit_mode}
         onToggleEditMode={() => set_edit_mode((v) => !v)}
+        eraseModeOn={erase_mode}
+        onToggleEraseMode={() => set_erase_mode((v) => !v)}
       />
       )}
       <div className="pdf-main-row">
@@ -840,6 +846,7 @@ export function App() {
               highlightMode={highlight_mode}
               highlightColor={highlight_color}
               editMode={edit_mode}
+              eraseMode={erase_mode}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}

@@ -56,6 +56,10 @@ interface ViewerProps {
   // page, lets clicking one select it (bold outline), and Delete removes
   // whichever one is selected.
   editMode: boolean
+  // Erase mode: shares edit mode's dashed-outline overlay (so there's
+  // something to click), but clicking one deletes it immediately instead
+  // of selecting it.
+  eraseMode: boolean
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
@@ -75,7 +79,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDeleteHighlight, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDeleteHighlight, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -299,10 +303,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     const last_page = Math.min(pageCount - 1, (row_end + 1) * pages_per_row - 1)
     for (let i = first_page; i <= last_page; i++) {
       ensure_loaded(i)
-      if (editMode) ensure_highlights(i)
+      if (editMode || eraseMode) ensure_highlights(i)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, path, dpi, rotation, row_h, pageView, refreshToken, editMode])
+  }, [center, path, dpi, rotation, row_h, pageView, refreshToken, editMode, eraseMode])
 
   // Drag-to-highlight — only active while highlightMode is on, tracked with
   // plain mouse events (not HTML5 drag-and-drop, same reason as the Activity
@@ -601,12 +605,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                       />
                     )
                   })}
-                  {editMode && highlight_outline_boxes(idx).map((box) => {
+                  {(editMode || eraseMode) && highlight_outline_boxes(idx).map((box) => {
                     const is_selected = selected_highlight !== null && selected_highlight.pageIndex === idx && selected_highlight.highlightIndex === box.highlightIndex
                     return (
                       <div
                         key={box.highlightIndex}
-                        className={`pdf-highlight-outline ${is_selected ? 'selected' : ''}`}
+                        className={`pdf-highlight-outline ${is_selected ? 'selected' : ''} ${eraseMode ? 'erase' : ''}`}
                         style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
                         onMouseDown={(e) => {
                           // No e.stopPropagation() — same reason as
@@ -621,6 +625,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                           // handler it could still reach is handle_mouse_down
                           // (pan-drag start), which is guarded below instead.
                           e.preventDefault()
+                          if (eraseMode) {
+                            onDeleteHighlight(idx, box.highlightIndex)
+                            return
+                          }
                           set_selected_highlight({ pageIndex: idx, highlightIndex: box.highlightIndex })
                         }}
                       />
