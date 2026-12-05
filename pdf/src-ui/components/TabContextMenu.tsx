@@ -10,8 +10,7 @@ interface TabContextMenuProps {
   menu: TabMenuState | null
   onClose: () => void
   onCloseAllTabs: () => void
-  onSaveAs: () => void
-  onPrint: () => void
+  onSave: () => void
   onCopyPath: () => void
   onCopyFullPath: () => void
   onCloseMenu: () => void
@@ -20,10 +19,10 @@ interface TabContextMenuProps {
 // Tab header right-click menu. This is also just a plain div, so WebView2's
 // default menu (Reload/Save As/Print/Other Tools) used to show up here too.
 // "Reload" was deliberately left out — it reloads our whole SPA and wipes out
-// every tab. "Save As"/"Print" were swapped for our own features that target
-// the actual PDF instead of the web page itself. In their place we added
-// Close Tab/Close All Tabs, which operate on the tab itself.
-export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrint, onCopyPath, onCopyFullPath, onCloseMenu }: TabContextMenuProps) {
+// every tab. In its place we added Close Tab/Close All Tabs (operate on the
+// tab itself), Copy Path/Copy Full Path, and a plain Save (Save As and
+// Print are toolbar-only, and only ever act on the active tab anyway).
+export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSave, onCopyPath, onCopyFullPath, onCloseMenu }: TabContextMenuProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -47,11 +46,10 @@ export function TabContextMenu({ menu, onClose, onCloseAllTabs, onSaveAs, onPrin
       <button onClick={onClose}>Close Tab</button>
       <button onClick={onCloseAllTabs}>Close All Tabs</button>
       <div className="pdf-context-menu-sep" />
-      <button onClick={onSaveAs}>Save As...</button>
-      <button onClick={onPrint}>Print</button>
-      <div className="pdf-context-menu-sep" />
       <button onClick={onCopyPath}>Copy Path</button>
       <button onClick={onCopyFullPath}>Copy Full Path</button>
+      <div className="pdf-context-menu-sep" />
+      <button onClick={onSave}>Save</button>
     </div>
   )
 }

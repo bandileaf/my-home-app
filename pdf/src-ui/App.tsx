@@ -957,8 +957,13 @@ export function App() {
         menu={tab_menu}
         onClose={() => { if (tab_menu) handle_close_doc(tab_menu.path); set_tab_menu(null) }}
         onCloseAllTabs={() => { handle_close_all_tabs(); set_tab_menu(null) }}
-        onSaveAs={() => { if (tab_menu) save_as_with_prompt(tab_menu.path); set_tab_menu(null) }}
-        onPrint={() => { if (tab_menu) print_path(tab_menu.path); set_tab_menu(null) }}
+        onSave={() => {
+          if (tab_menu) {
+            const path = tab_menu.path
+            invoke('save_pdf', { path, dest: null }).then(() => patch_doc(path, { modified: false })).catch((e) => set_toast(String(e)))
+          }
+          set_tab_menu(null)
+        }}
         onCopyPath={() => { if (tab_menu) void navigator.clipboard.writeText(dirname(tab_menu.path)); set_tab_menu(null) }}
         onCopyFullPath={() => { if (tab_menu) void navigator.clipboard.writeText(tab_menu.path); set_tab_menu(null) }}
         onCloseMenu={() => set_tab_menu(null)}
