@@ -793,12 +793,15 @@ button { cursor: pointer; }
 /* Draw's color row: 5 basic presets (plain buttons, same shape as Highlight's
    own swatches) followed by a real <input type="color"> for anything else —
    on WebView2/Chromium that opens Windows' own system color picker dialog.
-   Six items total, so these are sized a bit smaller than Highlight's 5-item
-   row to still fit the dropdown's fixed 240px width. */
+   Six items at the same 28px size as Highlight's own 5-item row, with a
+   tighter 8px gap (Highlight uses 12px) — together these fill the dropdown's
+   fixed 240px width edge to edge instead of leaving a dead strip after the
+   last item (6*28 + 5*8 = 208px of 212px usable, vs. 196px at the smaller
+   26px size this used to be, which left a visible 16px gap on the right). */
 .pdf-pen-colors { display: flex; gap: 8px; }
 .pdf-pen-color-swatch {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: none;
   padding: 0;
@@ -814,14 +817,14 @@ button { cursor: pointer; }
    same-shaped swatch. A rounded corner here would clip a corner out of
    Chromium's own square swatch pseudo-element, which doesn't round with
    it — leaving a sliver of background visible in each corner. Zero radius
-   needs no clipping, so the color fills the full 26x26 box with no visible
+   needs no clipping, so the color fills the full 28x28 box with no visible
    edge around it. Chromium's default chrome (padding on the wrapper
    pseudo-element, a border on the swatch pseudo-element) is zeroed too. */
 .pdf-pen-color-input {
   -webkit-appearance: none;
   appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 0;
   padding: 0;
@@ -843,8 +846,8 @@ button { cursor: pointer; }
    the width value, not from a fixed set of named sizes. */
 .pdf-pen-widths { display: flex; gap: 8px; }
 .pdf-pen-width-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: none;
   padding: 0;
