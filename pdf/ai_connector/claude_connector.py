@@ -21,7 +21,7 @@ To configure it, do ONE of:
   2. Create a file named "api_key.txt" next to this script (same folder)
      containing just the key. (Not committed to source control — see the
      project's .gitignore.)
-  3. Put it in D:\workspace\key.txt — a fixed path outside this repo
+  3. Put it in D:\\workspace\\key.txt — a fixed path outside this repo
      entirely, so it's never at risk of being committed.
 If no key is found, this script opens the browser straight to Anthropic's
 key-creation page — there's no API to mint a key automatically (it's a
@@ -44,6 +44,7 @@ import webbrowser
 # without it, non-ASCII text in the actual streamed answer (Korean document
 # content, Korean questions) could get mangled the same way when read back
 # as UTF-8 on the Rust side.
+sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
@@ -80,8 +81,14 @@ def main():
         print(f"Could not parse input JSON: {e}", file=sys.stderr)
         sys.exit(1)
 
-    text = payload.get("text", "")
-    question = payload.get("question", "")
+    # Strip any lone (unpaired) surrogate code points before they ever reach
+    # json.dumps() below — a lone surrogate is a legal Python str character
+    # but has no valid JSON/UTF-8 representation, and Anthropic's API
+    # rejects the whole request if one slips through (seen in practice: a
+    # PDF with a broken font's ToUnicode map can hand pdfium a stray
+    # surrogate half, which survives as a single Python character here).
+    text = payload.get("text", "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    question = payload.get("question", "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
 
     api_key = load_api_key()
     if not api_key:
