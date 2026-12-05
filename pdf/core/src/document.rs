@@ -316,6 +316,83 @@ impl Document {
         Ok(line_text)
     }
 
+    // Finds the actual text within the dragged rect and returns one merged
+    // bounding rect per line it touches (left, bottom, right, top — same
+    // coordinate system as add_text_annotation), so a highlight can hug just
+    // the characters instead of the raw drag rectangle. Walks char indices
+    // directly rather than `text.chars().iter()` — that iterator stops dead
+    // at the first char that ever fails to load (same cascading-failure
+    // pattern as the page iterator bug above), which would silently drop
+    // every later line's text too.
+    pub fn text_line_rects_in_rect(&self, page_index: usize, rect: (f32, f32, f32, f32)) -> Result<Vec<(f32, f32, f32, f32)>, CoreError> {
+        let (sel_left, sel_bottom, sel_right, sel_top) = rect;
+        let page = self.page_at(page_index)?;
+        let text = page.text().map_err(|e| CoreError::Render(e.to_string()))?;
+        let chars = text.chars();
+
+        struct Line { left: f32, bottom: f32, right: f32, top: f32 }
+        let mut lines: Vec<Line> = Vec::new();
+
+        for i in 0..chars.len() {
+            let Ok(ch) = chars.get(i) else { continue };
+            let Ok(b) = ch.loose_bounds() else { continue };
+            let (l, bo, r, t) = (b.left().value, b.bottom().value, b.right().value, b.top().value);
+            if r < sel_left || l > sel_right || t < sel_bottom || bo > sel_top {
+                continue;
+            }
+            let center_y = (bo + t) / 2.0;
+            match lines.iter_mut().find(|ln| center_y >= ln.bottom - 2.0 && center_y <= ln.top + 2.0) {
+                Some(line) => {
+                    line.left = line.left.min(l);
+                    line.right = line.right.max(r);
+                    line.bottom = line.bottom.min(bo);
+                    line.top = line.top.max(t);
+                }
+                None => lines.push(Line { left: l, bottom: bo, right: r, top: t }),
+            }
+        }
+
+        Ok(lines.into_iter().map(|ln| (ln.left, ln.bottom, ln.right, ln.top)).collect())
+    }
+
+    // rects are each (left, bottom, right, top) in that page's own PDF
+    // coordinates (same system as add_text_annotation) — one attachment
+    // point (quad) per rect, so a multi-line highlight is one annotation
+    // instead of several. Unlike sticky notes/bookmarks, pdfium renders this
+    // annotation's own appearance (translucent fill) automatically — nothing
+    // extra for the frontend to draw.
+    pub fn add_highlight(&self, page_index: usize, rects: &[(f32, f32, f32, f32)], color: (u8, u8, u8)) -> Result<(), CoreError> {
+        if rects.is_empty() {
+            return Err(CoreError::Annotation("No area to highlight".to_string()));
+        }
+        let mut page = self.page_at(page_index)?;
+        let mut annotation = page
+            .annotations_mut()
+            .create_highlight_annotation()
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        annotation
+            .set_stroke_color(PdfColor::new(color.0, color.1, color.2, 255))
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+
+        let (mut min_left, mut min_bottom) = (f32::MAX, f32::MAX);
+        let (mut max_right, mut max_top) = (f32::MIN, f32::MIN);
+        for &(left, bottom, right, top) in rects {
+            min_left = min_left.min(left);
+            min_bottom = min_bottom.min(bottom);
+            max_right = max_right.max(right);
+            max_top = max_top.max(top);
+            let quad = PdfQuadPoints::from_rect(&PdfRect::new_from_values(bottom, left, top, right));
+            annotation
+                .attachment_points_mut()
+                .create_attachment_point_at_end(quad)
+                .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        }
+        annotation
+            .set_bounds(PdfRect::new_from_values(min_bottom, min_left, max_top, max_right))
+            .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        Ok(())
+    }
+
     // Collects every Text annotation we've added as a sticky note or bookmark —
     // leaves any other annotation type (possibly created by another tool) alone.
     pub fn list_annotations(&self) -> Vec<AnnotationInfo> {

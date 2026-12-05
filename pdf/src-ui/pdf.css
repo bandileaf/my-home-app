@@ -582,6 +582,14 @@ button { cursor: pointer; }
 .pdf-page-image-loading {
   opacity: 0.55;
 }
+.pdf-page-image-highlight-mode { cursor: crosshair; }
+
+.pdf-highlight-drag {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(253, 224, 71, 0.35);
+  border: 1px solid rgba(234, 179, 8, 0.8);
+}
 
 /* Same idea as scrollBeyondLastLine: lets you scroll about one more screen's worth past the end of the document */
 .pdf-scroll-beyond {

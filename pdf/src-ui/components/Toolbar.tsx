@@ -4,9 +4,7 @@ import {
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, Maximize, Settings, StickyNote, EyeOff,
 } from 'lucide-react'
-import type { MarkDisplay } from '../types'
-
-type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'red'
+import type { HighlightColor, MarkDisplay } from '../types'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
   { value: 'yellow', hex: '#fde047' },
@@ -49,6 +47,12 @@ interface ToolbarProps {
   markDisplay: MarkDisplay
   onCycleMarkDisplay: () => void
   onOpenSettings: () => void
+  highlightModeOn: boolean
+  onToggleHighlightMode: () => void
+  highlightColor: HighlightColor
+  onChangeHighlightColor: (c: HighlightColor) => void
+  highlightTextOnly: boolean
+  onChangeHighlightTextOnly: (v: boolean) => void
 }
 
 const MIN_DPI = 40
@@ -59,13 +63,11 @@ const MAX_DPI = 400
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
 // mode/Settings. Highlight/Draw/Erase/Add Text/Translate are icon-only for
 // now and do nothing when clicked (planned for later).
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, onOpenSettings, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, highlightTextOnly, onChangeHighlightTextOnly }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
-  // Highlight color/scope aren't wired to actual highlighting yet — this is
-  // just the menu UI (Highlight itself is still a no-op, see the comment above).
+  // Only the dropdown's open/closed state is local — color/text-only/mode are
+  // controlled from App (it needs them when a drag-selection comes back from the Viewer).
   const [highlight_menu_open, set_highlight_menu_open] = useState(false)
-  const [highlight_color, set_highlight_color] = useState<HighlightColor>('yellow')
-  const [highlight_text_only, set_highlight_text_only] = useState(true)
   const highlight_ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => { set_page_input(String(pageIndex + 1)) }, [pageIndex])
@@ -101,7 +103,11 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
 
       <div className="pdf-toolbar-group">
         <div className="pdf-toolbar-dropdown" ref={highlight_ref}>
-          <button className="pdf-btn" title="Highlight">
+          <button
+            className={`pdf-btn ${highlightModeOn ? 'active' : ''}`}
+            onClick={onToggleHighlightMode}
+            title="Highlight (drag over text on the page)"
+          >
             <Highlighter size={16} />
           </button>
           <ChevronDown
@@ -117,9 +123,9 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
                 {HIGHLIGHT_COLORS.map((c) => (
                   <button
                     key={c.value}
-                    className={`pdf-highlight-swatch ${highlight_color === c.value ? 'selected' : ''}`}
+                    className={`pdf-highlight-swatch ${highlightColor === c.value ? 'selected' : ''}`}
                     style={{ background: c.hex }}
-                    onClick={() => set_highlight_color(c.value)}
+                    onClick={() => onChangeHighlightColor(c.value)}
                     title={c.value}
                   />
                 ))}
@@ -128,10 +134,10 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
               <label className="pdf-highlight-menu-row">
                 <span>텍스트만 강조 표시</span>
                 <span
-                  className={`pdf-switch ${highlight_text_only ? 'on' : ''}`}
+                  className={`pdf-switch ${highlightTextOnly ? 'on' : ''}`}
                   role="switch"
-                  aria-checked={highlight_text_only}
-                  onClick={() => set_highlight_text_only((v) => !v)}
+                  aria-checked={highlightTextOnly}
+                  onClick={() => onChangeHighlightTextOnly(!highlightTextOnly)}
                 >
                   <span className="pdf-switch-knob" />
                 </span>

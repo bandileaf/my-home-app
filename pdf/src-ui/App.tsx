@@ -15,16 +15,18 @@ import { TimelinePanel } from './components/TimelinePanel'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
-import { Viewer, type PageContextInfo } from './components/Viewer'
+import { Viewer, type HighlightSelection, type PageContextInfo } from './components/Viewer'
 import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
-import type {
-  ActivityBarItem, AnnotationInfo, AnnotationSort, DefaultZoomMode, DocumentSearchResult, MarkDisplay,
-  Metadata, OutlineNode, PageSize, RecentFile, SearchOptions, SearchScope,
+import {
+  HIGHLIGHT_COLOR_RGB,
+  type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
+  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize, type RecentFile,
+  type SearchOptions, type SearchScope,
 } from './types'
 import './pdf.css'
 
@@ -120,6 +122,9 @@ export function App() {
   const [last_open_dir, set_last_open_dir] = useState<string | null>(null)
   const [activity_items, set_activity_items] = useState<ActivityBarItem[]>(DEFAULT_ACTIVITY_ITEMS)
   const [settings_open, set_settings_open] = useState(false)
+  const [highlight_mode, set_highlight_mode] = useState(false)
+  const [highlight_color, set_highlight_color] = useState<HighlightColor>('yellow')
+  const [highlight_text_only, set_highlight_text_only] = useState(true)
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -598,6 +603,31 @@ export function App() {
       .catch((e) => set_toast(String(e)))
   }
 
+  // A completed highlight drag from the Viewer — converts its two corners
+  // from screen fractions back to that page's own PDF coordinates (same
+  // unrotate_fraction used everywhere else) and asks core to place the
+  // highlight there.
+  async function handle_highlight_selection(selection: HighlightSelection) {
+    if (!active || !active.pageSize) return
+    const { pageIndex, u1, v1, u2, v2 } = selection
+    const a = unrotate_fraction(u1, v1, active.rotation)
+    const b = unrotate_fraction(u2, v2, active.rotation)
+    const left = Math.min(a.u0, b.u0) * active.pageSize.width
+    const right = Math.max(a.u0, b.u0) * active.pageSize.width
+    const top = active.pageSize.height * (1 - Math.min(a.v0, b.v0))
+    const bottom = active.pageSize.height * (1 - Math.max(a.v0, b.v0))
+    try {
+      await invoke('add_highlight', {
+        path: active.path, pageIndex, left, bottom, right, top,
+        textOnly: highlight_text_only, color: HIGHLIGHT_COLOR_RGB[highlight_color],
+      })
+      set_refresh_token((t) => t + 1)
+      patch_doc(active.path, { modified: true })
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   function handle_delete_annotation(item: AnnotationInfo) {
     if (!active) return
     invoke('delete_annotation', { path: active.path, pageIndex: item.pageIndex, annotationIndex: item.annotationIndex })
@@ -707,6 +737,12 @@ export function App() {
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
         onOpenSettings={() => set_settings_open(true)}
+        highlightModeOn={highlight_mode}
+        onToggleHighlightMode={() => set_highlight_mode((v) => !v)}
+        highlightColor={highlight_color}
+        onChangeHighlightColor={set_highlight_color}
+        highlightTextOnly={highlight_text_only}
+        onChangeHighlightTextOnly={set_highlight_text_only}
       />
       )}
       <div className="pdf-main-row">
@@ -798,10 +834,12 @@ export function App() {
               refreshToken={refresh_token}
               annotations={annotations}
               markDisplay={mark_display}
+              highlightMode={highlight_mode}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}
               onMarkDoubleClick={handle_mark_double_click}
+              onHighlight={(s) => void handle_highlight_selection(s)}
               error={active.error}
             />
           ) : (

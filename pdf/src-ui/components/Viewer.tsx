@@ -26,6 +26,18 @@ export interface PageContextInfo {
   imageDataUrl: string | null
 }
 
+// A completed highlight drag — u/v are fractions (0..1, top-left origin)
+// within the page's rendered image, same convention as PageContextInfo —
+// converting to real PDF coordinates (unrotating + flipping to bottom-left
+// origin) is the caller's (App's) job.
+export interface HighlightSelection {
+  pageIndex: number
+  u1: number
+  v1: number
+  u2: number
+  v2: number
+}
+
 interface ViewerProps {
   path: string
   pageCount: number
@@ -38,10 +50,12 @@ interface ViewerProps {
   refreshToken: number
   annotations: AnnotationInfo[]
   markDisplay: MarkDisplay
+  highlightMode: boolean
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
+  onHighlight: (selection: HighlightSelection) => void
   error: string | null
 }
 
@@ -55,9 +69,13 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
+  // In-progress highlight drag (highlightMode only) — u/v fractions within
+  // the page image that was dragged on, same coordinate convention as
+  // PageContextInfo/HighlightSelection.
+  const [drag_select, set_drag_select] = useState<{ pageIndex: number; u1: number; v1: number; u2: number; v2: number } | null>(null)
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
@@ -228,6 +246,43 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center, path, dpi, rotation, row_h, pageView, refreshToken])
 
+  // Drag-to-highlight — only active while highlightMode is on, tracked with
+  // plain mouse events (not HTML5 drag-and-drop, same reason as the Activity
+  // Bar's reordering: Tauri's own native drag-drop handling for files dropped
+  // onto the window would otherwise swallow it).
+  function handle_highlight_mouse_down(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!highlightMode || e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const u1 = (e.clientX - rect.left) / rect.width
+    const v1 = (e.clientY - rect.top) / rect.height
+    set_drag_select({ pageIndex: idx, u1, v1, u2: u1, v2: v1 })
+
+    function on_move(me: MouseEvent) {
+      const u2 = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
+      const v2 = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
+      set_drag_select({ pageIndex: idx, u1, v1, u2, v2 })
+    }
+    function on_up(me: MouseEvent) {
+      window.removeEventListener('mousemove', on_move)
+      window.removeEventListener('mouseup', on_up)
+      set_drag_select(null)
+      const u2 = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
+      const v2 = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
+      // Ignore accidental clicks/tiny drags.
+      if (Math.abs(u2 - u1) * rect.width > 3 || Math.abs(v2 - v1) * rect.height > 3) {
+        onHighlight({
+          pageIndex: idx,
+          u1: Math.min(u1, u2), v1: Math.min(v1, v2),
+          u2: Math.max(u1, u2), v2: Math.max(v1, v2),
+        })
+      }
+    }
+    window.addEventListener('mousemove', on_move)
+    window.addEventListener('mouseup', on_up)
+  }
+
   function handle_page_context_menu(e: React.MouseEvent<HTMLElement>, idx: number) {
     e.preventDefault()
     const rect = e.currentTarget.getBoundingClientRect()
@@ -327,9 +382,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
+                      onMouseDown={(e) => handle_highlight_mouse_down(e, idx)}
                     />
                   ) : failed.has(idx) ? (
                     <div
@@ -348,6 +404,17 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                     </div>
                   )}
                   {render_marks(idx)}
+                  {drag_select && drag_select.pageIndex === idx && (
+                    <div
+                      className="pdf-highlight-drag"
+                      style={{
+                        left: Math.min(drag_select.u1, drag_select.u2) * page_w,
+                        top: Math.min(drag_select.v1, drag_select.v2) * page_h,
+                        width: Math.abs(drag_select.u2 - drag_select.u1) * page_w,
+                        height: Math.abs(drag_select.v2 - drag_select.v1) * page_h,
+                      }}
+                    />
+                  )}
                 </div>
               )
             })}

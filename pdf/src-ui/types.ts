@@ -67,6 +67,12 @@ export type MarkDisplay = 'expanded' | 'icon' | 'hidden'
 // The zoom a newly opened document starts at.
 export type DefaultZoomMode = 'fitWidth' | 'fitPage' | 'original'
 
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'red'
+
+export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, [number, number, number]> = {
+  yellow: [253, 224, 71], green: [74, 222, 128], blue: [125, 211, 252], pink: [249, 168, 212], red: [239, 68, 68],
+}
+
 // The Sticky Notes/Bookmarks panels' own sort order.
 export type AnnotationSort = 'page' | 'time'
 
