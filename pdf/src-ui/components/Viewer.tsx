@@ -571,7 +571,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
                       onMouseDown={(e) => handle_highlight_mouse_down(e, idx)}

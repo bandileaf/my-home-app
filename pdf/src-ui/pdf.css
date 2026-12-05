@@ -584,6 +584,15 @@ button { cursor: pointer; }
 }
 .pdf-page-image-highlight-mode { cursor: crosshair; }
 .pdf-page-image-text-hover { cursor: text; }
+/* Declared after pdf-page-image-highlight-mode on purpose: when both erase
+   and highlight-drag mode happen to be on at once, this one should win
+   (same priority as the outline's own click handler, which erases rather
+   than selecting/starting a new highlight). A white halo behind the red
+   eraser glyph keeps the cursor visible over both light and dark page
+   content; the hotspot sits near the glyph's bottom-left tip. */
+.pdf-page-image-erase-mode {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><g fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g><g fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></g></svg>") 4 20, auto;
+}
 
 .pdf-highlight-drag {
   /* background/border color come from the chosen highlight color inline
