@@ -791,7 +791,7 @@ export function App() {
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
         highlightModeOn={highlight_mode}
-        onToggleHighlightMode={() => set_highlight_mode((v) => !v)}
+        onToggleHighlightMode={() => { set_highlight_mode((v) => !v); set_draw_mode(false) }}
         highlightColor={highlight_color}
         onChangeHighlightColor={set_highlight_color}
         editMode={edit_mode}
@@ -799,7 +799,7 @@ export function App() {
         eraseModeOn={erase_mode}
         onToggleEraseMode={() => set_erase_mode((v) => !v)}
         drawModeOn={draw_mode}
-        onToggleDrawMode={() => set_draw_mode((v) => !v)}
+        onToggleDrawMode={() => { set_draw_mode((v) => !v); set_highlight_mode(false) }}
         penColor={pen_color}
         onChangePenColor={set_pen_color}
         penWidth={pen_width}
