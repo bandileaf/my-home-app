@@ -587,12 +587,25 @@ button { cursor: pointer; }
 
 .pdf-highlight-drag {
   /* background/border color come from the chosen highlight color inline
-     (Viewer.tsx) — one of these renders per touched text line in "텍스트만
-     강조 표시" mode, so it reads as the pen following the words as you drag,
-     not one plain box spanning the whole selection. */
+     (Viewer.tsx) — one of these renders per touched text line, so it reads
+     as the pen following the words as you drag, not one plain box spanning
+     the whole selection. */
   position: absolute;
   pointer-events: none;
   border: 1px solid transparent;
+}
+
+/* Edit mode's per-highlight outline (Viewer.tsx's highlight_outline_boxes) —
+   dashed by default, bolder/denser when selected. Unlike pdf-highlight-drag
+   this needs pointer-events so clicking one can select it. */
+.pdf-highlight-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+.pdf-highlight-outline.selected {
+  border: 2.5px dashed rgba(0, 0, 0, 0.95);
 }
 
 /* Same idea as scrollBeyondLastLine: lets you scroll about one more screen's worth past the end of the document */

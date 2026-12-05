@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
-import { HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, type AnnotationInfo, type HighlightColor, type MarkDisplay, type PageSize } from '../types'
+import { HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -52,12 +52,16 @@ interface ViewerProps {
   markDisplay: MarkDisplay
   highlightMode: boolean
   highlightColor: HighlightColor
-  highlightTextOnly: boolean
+  // Edit mode: shows a dashed outline around every highlight already on the
+  // page, lets clicking one select it (bold outline), and Delete removes
+  // whichever one is selected.
+  editMode: boolean
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   onHighlight: (selection: HighlightSelection) => void
+  onDeleteHighlight: (pageIndex: number, highlightIndex: number) => void
   error: string | null
 }
 
@@ -71,7 +75,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, highlightTextOnly, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDeleteHighlight, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -84,6 +88,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   const [text_rects, set_text_rects] = useState<Record<number, [number, number, number, number][]>>({})
   const text_rects_pending_ref = useRef<Set<number>>(new Set())
   const [hover_state, set_hover_state] = useState<{ pageIndex: number; overText: boolean } | null>(null)
+  // Edit mode's dashed-outline overlay — each page's existing highlights,
+  // fetched lazily the first time it's visible while editMode is on.
+  // Indices are only valid against the fetch they came from, so any add/
+  // delete (refreshToken) invalidates the whole cache rather than patching it.
+  const [highlights, set_highlights] = useState<Record<number, HighlightInfo[]>>({})
+  const highlights_pending_ref = useRef<Set<number>>(new Set())
+  const [selected_highlight, set_selected_highlight] = useState<{ pageIndex: number; highlightIndex: number } | null>(null)
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
@@ -171,13 +182,23 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     set_images({}); fresh_key_ref.current = {}; loading_ref.current.clear(); set_pinned_marks(new Set())
     retry_ref.current = {}; set_failed(new Set())
     set_text_rects({}); text_rects_pending_ref.current.clear(); set_hover_state(null)
+    set_highlights({}); highlights_pending_ref.current.clear(); set_selected_highlight(null)
   }, [path])
 
   // When the document's content changes (e.g. a sticky note was saved), just
   // invalidate the cache so we don't mistakenly think "dpi/rotation are the
   // same, no need to refetch" (the actual refetch happens because the
-  // ensure_loaded effect below has refreshToken in its deps).
-  useEffect(() => { fresh_key_ref.current = {} }, [refreshToken])
+  // ensure_loaded effect below has refreshToken in its deps). Highlights'
+  // own cache is wiped outright rather than just invalidated — an add/delete
+  // shifts every later highlight_index on that page, so a stale entry would
+  // point at the wrong one.
+  useEffect(() => {
+    fresh_key_ref.current = {}
+    set_highlights({}); highlights_pending_ref.current.clear(); set_selected_highlight(null)
+  }, [refreshToken])
+
+  // Leaving edit mode drops the selection so it doesn't silently come back bold on re-entry.
+  useEffect(() => { if (!editMode) set_selected_highlight(null) }, [editMode])
 
   // Only force-scrolls to the top of the page on an explicit jump (page entry/
   // outline/search click — scrollEpoch incrementing). row_h is deliberately
@@ -247,19 +268,35 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     ensure_loaded(index)
   }
 
+  function ensure_highlights(idx: number) {
+    if (highlights[idx] || highlights_pending_ref.current.has(idx)) return
+    highlights_pending_ref.current.add(idx)
+    invoke<HighlightInfo[]>('list_highlights', { path, pageIndex: idx })
+      .then((list) => set_highlights((prev) => ({ ...prev, [idx]: list })))
+      .catch(() => {})
+      .finally(() => { highlights_pending_ref.current.delete(idx) })
+  }
+
   useEffect(() => {
     if (row_h === 0) return
     const first_page = row_start * pages_per_row
     const last_page = Math.min(pageCount - 1, (row_end + 1) * pages_per_row - 1)
-    for (let i = first_page; i <= last_page; i++) ensure_loaded(i)
+    for (let i = first_page; i <= last_page; i++) {
+      ensure_loaded(i)
+      if (editMode) ensure_highlights(i)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, path, dpi, rotation, row_h, pageView, refreshToken])
+  }, [center, path, dpi, rotation, row_h, pageView, refreshToken, editMode])
 
   // Drag-to-highlight — only active while highlightMode is on, tracked with
   // plain mouse events (not HTML5 drag-and-drop, same reason as the Activity
   // Bar's reordering: Tauri's own native drag-drop handling for files dropped
   // onto the window would otherwise swallow it).
   function handle_highlight_mouse_down(e: React.MouseEvent<HTMLElement>, idx: number) {
+    // A highlight's own outline div stops propagation before this fires, so
+    // reaching here means the click missed every highlight on the page —
+    // deselect. (Doesn't run at all if a highlight's own handler caught it first.)
+    if (editMode) set_selected_highlight(null)
     if (!highlightMode || e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
@@ -326,6 +363,24 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     set_hover_state(null)
   }
 
+  // Deletes whichever highlight is selected in edit mode — bound to the
+  // Delete key below, guarded against firing while the user is typing
+  // somewhere else (e.g. editing a sticky note's text).
+  useEffect(() => {
+    if (!editMode || !selected_highlight) return
+    const to_delete = selected_highlight
+    function on_key(e: KeyboardEvent) {
+      if (e.key !== 'Delete') return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      e.preventDefault()
+      onDeleteHighlight(to_delete.pageIndex, to_delete.highlightIndex)
+      set_selected_highlight(null)
+    }
+    window.addEventListener('keydown', on_key)
+    return () => window.removeEventListener('keydown', on_key)
+  }, [editMode, selected_highlight, onDeleteHighlight])
+
   function handle_page_context_menu(e: React.MouseEvent<HTMLElement>, idx: number) {
     e.preventDefault()
     const rect = e.currentTarget.getBoundingClientRect()
@@ -353,13 +408,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     }
   }
 
-  // While dragging with "텍스트만 강조 표시" on, the live preview should hug
-  // the actual text lines it's crossing (like a real highlighter pen
-  // following the words) instead of showing one plain rectangle — so this
-  // mirrors add_highlight's text_only narrowing using the page's cached line
-  // rects, clipped to the drag's current horizontal extent for a close
-  // approximation without a backend round trip on every mouse move. Falls
-  // back to a single rectangle (raw-rect mode, or text rects not cached yet).
+  // While dragging, the live preview should hug the actual text lines it's
+  // crossing (like a real highlighter pen following the words) instead of
+  // showing one plain rectangle — so this mirrors add_highlight's text-line
+  // narrowing using the page's cached line rects, clipped to the drag's
+  // current horizontal extent for a close approximation without a backend
+  // round trip on every mouse move. Falls back to a single rectangle when
+  // there's no text there (or the text rects aren't cached yet) — same
+  // fallback core's add_highlight itself uses.
   function highlight_preview_boxes(
     idx: number,
     d: { u1: number; v1: number; u2: number; v2: number },
@@ -371,7 +427,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       height: Math.abs(d.v2 - d.v1) * page_h,
     }
     const lines = text_rects[idx]
-    if (!highlightTextOnly || !pageSize || !lines || lines.length === 0) return [whole_box]
+    if (!pageSize || !lines || lines.length === 0) return [whole_box]
 
     const { left: drag_left, right: drag_right, top: drag_top, bottom: drag_bottom } =
       drag_to_page_bounds(d.u1, d.v1, d.u2, d.v2, rotation, pageSize)
@@ -392,6 +448,28 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       })
     }
     return boxes.length > 0 ? boxes : [whole_box]
+  }
+
+  // Edit mode's dashed outlines — one box per highlight already on the page,
+  // from the cached list_highlights fetch (ensure_highlights). Same
+  // page-point-to-screen-fraction conversion as render_marks/the preview boxes.
+  function highlight_outline_boxes(
+    idx: number,
+  ): { highlightIndex: number; left: number; top: number; width: number; height: number }[] {
+    if (!pageSize) return []
+    const list = highlights[idx]
+    if (!list) return []
+    return list.map((h) => {
+      const c1 = rotate_fraction(h.leftPt / pageSize.width, 1 - h.bottomPt / pageSize.height, rotation)
+      const c2 = rotate_fraction(h.rightPt / pageSize.width, 1 - h.topPt / pageSize.height, rotation)
+      return {
+        highlightIndex: h.highlightIndex,
+        left: Math.min(c1.u, c2.u) * page_w,
+        top: Math.min(c1.v, c2.v) * page_h,
+        width: Math.abs(c2.u - c1.u) * page_w,
+        height: Math.abs(c2.v - c1.v) * page_h,
+      }
+    })
   }
 
   // pdfium's own icon for these annotations is hidden (see core's
@@ -497,6 +575,21 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                         key={i}
                         className="pdf-highlight-drag"
                         style={{ ...box, background: `rgba(${r}, ${g}, ${b}, 0.35)`, borderColor: `rgba(${r}, ${g}, ${b}, 0.8)` }}
+                      />
+                    )
+                  })}
+                  {editMode && highlight_outline_boxes(idx).map((box) => {
+                    const is_selected = selected_highlight !== null && selected_highlight.pageIndex === idx && selected_highlight.highlightIndex === box.highlightIndex
+                    return (
+                      <div
+                        key={box.highlightIndex}
+                        className={`pdf-highlight-outline ${is_selected ? 'selected' : ''}`}
+                        style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          set_selected_highlight({ pageIndex: idx, highlightIndex: box.highlightIndex })
+                        }}
                       />
                     )
                   })}

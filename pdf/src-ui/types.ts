@@ -59,6 +59,19 @@ export interface AnnotationInfo {
   createdAt: number | null
 }
 
+// A highlight's combined bounding box, in that page's own (rotation-
+// independent) PDF point coordinates — highlightIndex is only valid against
+// the same list_highlights call it came from (every later highlight on that
+// page shifts down by one after a delete).
+export interface HighlightInfo {
+  pageIndex: number
+  highlightIndex: number
+  leftPt: number
+  bottomPt: number
+  rightPt: number
+  topPt: number
+}
+
 // How mark/note markers show up on the page: 'expanded' draws the icon plus
 // its text right there, 'icon' draws just the icon (hover for the text), and
 // 'hidden' draws neither.

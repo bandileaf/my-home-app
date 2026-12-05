@@ -4,7 +4,7 @@ mod session;
 mod system;
 
 use base64::Engine;
-use family_pdf_core::{AnnotationInfo, Document, Metadata, OutlineNode, PageSize, SearchMatch};
+use family_pdf_core::{AnnotationInfo, Document, HighlightInfo, Metadata, OutlineNode, PageSize, SearchMatch};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -360,15 +360,15 @@ async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) ->
 }
 
 // left/bottom/right/top are that page's own PDF coordinates (rotation not
-// applied, same system as add_sticky_note). When text_only is true, the
-// drag rect is narrowed down to just the lines of text it actually touches
-// (falling back to the raw rect if there's no text there); otherwise the raw
-// rect itself is the highlight. Only changes the in-memory document — same
-// buffer-until-Save pattern as every other annotation command.
+// applied, same system as add_sticky_note) — the raw drag rect, always
+// narrowed down to the text lines it actually touches (core's add_highlight
+// decides that, falling back to the raw rect if there's no text there).
+// Only changes the in-memory document — same buffer-until-Save pattern as
+// every other annotation command.
 #[tauri::command]
 async fn add_highlight(
     path: String, page_index: usize, left: f32, bottom: f32, right: f32, top: f32,
-    text_only: bool, color: (u8, u8, u8), state: AS<'_>,
+    color: (u8, u8, u8), state: AS<'_>,
 ) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
@@ -377,7 +377,7 @@ async fn add_highlight(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_highlight(page_index, (left, bottom, right, top), text_only, color).map_err(|e| e.to_string())
+        doc.add_highlight(page_index, (left, bottom, right, top), color).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -385,6 +385,45 @@ async fn add_highlight(
     match &result {
         Ok(()) => log_state.log(&format!("add_highlight: 성공 path={} page_index={}", path, page_index)),
         Err(e) => log_state.log(&format!("add_highlight: 실패 path={} page_index={} err={}", path, page_index, e)),
+    }
+    result
+}
+
+// Edit mode's dashed-outline overlay fetches this per visible page — purely
+// reads the in-memory registry core's add_highlight built up, no pdfium work.
+#[tauri::command]
+async fn list_highlights(path: String, page_index: usize, state: AS<'_>) -> Result<Vec<HighlightInfo>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        Ok(doc.list_highlights(page_index))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// highlight_index must be from the same list_highlights call the frontend is
+// currently showing — always refetch after this succeeds rather than
+// reusing stale indices, since every later highlight on that page shifts
+// down by one. Only changes the in-memory document.
+#[tauri::command]
+async fn delete_highlight(path: String, page_index: usize, highlight_index: usize, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        doc.delete_highlight(page_index, highlight_index).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("delete_highlight: 성공 path={} page_index={} highlight_index={}", path, page_index, highlight_index)),
+        Err(e) => log_state.log(&format!("delete_highlight: 실패 path={} page_index={} highlight_index={} err={}", path, page_index, highlight_index, e)),
     }
     result
 }
@@ -752,6 +791,7 @@ pub fn run() {
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_default_zoom_mode, set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
+            list_highlights, delete_highlight,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

@@ -1,8 +1,9 @@
 use chrono::Utc;
 use pdfium_render::prelude::*;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use thiserror::Error;
 
 static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
@@ -158,8 +159,41 @@ fn collect_outline_siblings(first: PdfBookmark) -> Vec<OutlineNode> {
     nodes
 }
 
+// One drag-to-highlight action's worth of page content objects: a single
+// highlight can cover several lines, each drawn as its own path object
+// (see draw_highlight_rects), so this tracks all of their indices into that
+// page's object list together as one selectable/deletable unit. Purely
+// in-memory — lost if the file is closed and reopened fresh (a new Document
+// instance starts with an empty registry even though the highlights are
+// still visible, baked into the saved page content). object_indices and
+// rects are always the same length, in the same order.
+struct HighlightRecord {
+    object_indices: Vec<usize>,
+    rects: Vec<(f32, f32, f32, f32)>,
+}
+
+// The combined bounding box over a HighlightRecord's rects — what the
+// frontend needs to draw a selection outline and hit-test a click, without
+// caring how many lines/objects make it up underneath.
+#[derive(Debug, Serialize, Clone)]
+pub struct HighlightInfo {
+    #[serde(rename = "pageIndex")]
+    pub page_index: usize,
+    #[serde(rename = "highlightIndex")]
+    pub highlight_index: usize,
+    #[serde(rename = "leftPt")]
+    pub left_pt: f32,
+    #[serde(rename = "bottomPt")]
+    pub bottom_pt: f32,
+    #[serde(rename = "rightPt")]
+    pub right_pt: f32,
+    #[serde(rename = "topPt")]
+    pub top_pt: f32,
+}
+
 pub struct Document {
     inner: PdfDocument<'static>,
+    highlights: Mutex<HashMap<usize, Vec<HighlightRecord>>>,
 }
 
 impl Document {
@@ -167,7 +201,7 @@ impl Document {
         let inner = engine()
             .load_pdf_from_file(path, None)
             .map_err(|e| CoreError::Open(e.to_string()))?;
-        Ok(Self { inner })
+        Ok(Self { inner, highlights: Mutex::new(HashMap::new()) })
     }
 
     pub fn page_count(&self) -> usize {
@@ -365,47 +399,107 @@ impl Document {
 
     // rect is (left, bottom, right, top) in that page's own PDF coordinates
     // (same system as add_text_annotation) — the raw area a drag covered.
-    // When text_only is true, that's narrowed down to just the lines of
-    // text the drag actually touches (falling back to the raw rect if there
-    // was no text there); otherwise the raw rect is highlighted as-is. The
-    // decision lives here rather than in the Tauri command so the command
-    // stays a thin lock-and-delegate wrapper.
-    pub fn add_highlight(&self, page_index: usize, rect: (f32, f32, f32, f32), text_only: bool, color: (u8, u8, u8)) -> Result<(), CoreError> {
-        let rects = if text_only {
-            let found = self.text_line_rects_in_rect(page_index, rect)?;
-            if found.is_empty() { vec![rect] } else { found }
-        } else {
-            vec![rect]
-        };
-        self.draw_highlight_rects(page_index, &rects, color)
-    }
-
-    // One filled rect per line for a multi-line highlight. This draws the
-    // highlight as a plain page content object (a translucent,
-    // Multiply-blended rectangle) instead of a real Highlight annotation:
-    // pdfium only auto-generates a visible appearance for a markup
-    // annotation created through FPDFAnnot_AppendAttachmentPoints if the
-    // page already had one to copy, which a fresh annotation never does —
-    // it was created successfully (list_annotations would even find it) but
-    // rendered as nothing at all. A page content object doesn't have that
-    // problem (adding one always triggers content regeneration), at the
-    // cost of it not showing up in the Sticky Notes/Bookmarks-style
-    // annotation list/delete flow yet.
-    fn draw_highlight_rects(&self, page_index: usize, rects: &[(f32, f32, f32, f32)], color: (u8, u8, u8)) -> Result<(), CoreError> {
+    // Always narrowed down to just the lines of text the drag actually
+    // touches (falling back to the raw rect if there was no text there) —
+    // there used to be a user-facing choice between this and highlighting
+    // the raw rect as-is, but that toggle was repurposed into edit mode
+    // (select/delete existing highlights) instead, so this is unconditional now.
+    //
+    // This draws the highlight as a plain page content object per touched
+    // line (a translucent, Multiply-blended rectangle) instead of a real
+    // Highlight annotation: pdfium only auto-generates a visible appearance
+    // for a markup annotation created through FPDFAnnot_AppendAttachmentPoints
+    // if the page already had one to copy, which a fresh annotation never
+    // does — it was created successfully (list_annotations would even find
+    // it) but rendered as nothing at all. A page content object doesn't have
+    // that problem (adding one always triggers content regeneration), at the
+    // cost of needing our own in-memory registry (see HighlightRecord) for
+    // edit mode instead of the Sticky Notes/Bookmarks-style annotation list.
+    pub fn add_highlight(&self, page_index: usize, rect: (f32, f32, f32, f32), color: (u8, u8, u8)) -> Result<(), CoreError> {
+        let found = self.text_line_rects_in_rect(page_index, rect)?;
+        let rects = if found.is_empty() { vec![rect] } else { found };
         if rects.is_empty() {
             return Err(CoreError::Annotation("No area to highlight".to_string()));
         }
+
         let mut page = self.page_at(page_index)?;
         let fill = PdfColor::new(color.0, color.1, color.2, 110);
-        for &(left, bottom, right, top) in rects {
-            let rect = PdfRect::new_from_values(bottom, left, top, right);
-            let mut obj = PdfPagePathObject::new_rect(&self.inner, rect, None, None, Some(fill))
+        let mut object_indices = Vec::with_capacity(rects.len());
+        for &(left, bottom, right, top) in &rects {
+            let pdf_rect = PdfRect::new_from_values(bottom, left, top, right);
+            let mut obj = PdfPagePathObject::new_rect(&self.inner, pdf_rect, None, None, Some(fill))
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
             obj.set_blend_mode(PdfPageObjectBlendMode::Multiply)
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
+            let index = page.objects().len();
             page.objects_mut()
                 .add_path_object(obj)
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
+            object_indices.push(index);
+        }
+
+        self.highlights
+            .lock()
+            .unwrap()
+            .entry(page_index)
+            .or_default()
+            .push(HighlightRecord { object_indices, rects });
+        Ok(())
+    }
+
+    // Edit mode's dashed-outline overlay reads this per visible page — just
+    // the in-memory registry recorded by add_highlight, nothing re-derived
+    // from pdfium (we can't tell our own page objects apart from the page's
+    // real content once they're both just entries in page.objects()).
+    pub fn list_highlights(&self, page_index: usize) -> Vec<HighlightInfo> {
+        let guard = self.highlights.lock().unwrap();
+        let Some(list) = guard.get(&page_index) else { return Vec::new() };
+        list.iter()
+            .enumerate()
+            .map(|(highlight_index, record)| {
+                let (mut l, mut b, mut r, mut t) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+                for &(left, bottom, right, top) in &record.rects {
+                    l = l.min(left);
+                    b = b.min(bottom);
+                    r = r.max(right);
+                    t = t.max(top);
+                }
+                HighlightInfo { page_index, highlight_index, left_pt: l, bottom_pt: b, right_pt: r, top_pt: t }
+            })
+            .collect()
+    }
+
+    // highlight_index is a position within that page's current list (as
+    // list_highlights just returned it) — always refetch after a delete
+    // rather than reusing a stale index, since every later highlight on
+    // that page shifts down by one.
+    pub fn delete_highlight(&self, page_index: usize, highlight_index: usize) -> Result<(), CoreError> {
+        let mut page = self.page_at(page_index)?;
+        let mut guard = self.highlights.lock().unwrap();
+        let list = guard.entry(page_index).or_default();
+        if highlight_index >= list.len() {
+            return Err(CoreError::Annotation("No highlight at that index".to_string()));
+        }
+        let record = list.remove(highlight_index);
+
+        // Highest object index first: removing one shifts every later index
+        // in the page's object list down by one, so each remaining
+        // highlight's own recorded indices need the same correction applied
+        // immediately — in descending order, no two removals ever
+        // interfere with each other's correction.
+        let mut removed = record.object_indices;
+        removed.sort_unstable_by(|a, b| b.cmp(a));
+        for object_index in removed {
+            page.objects_mut()
+                .remove_object_at_index(object_index)
+                .map_err(|e| CoreError::Annotation(e.to_string()))?;
+            for other in list.iter_mut() {
+                for oi in other.object_indices.iter_mut() {
+                    if *oi > object_index {
+                        *oi -= 1;
+                    }
+                }
+            }
         }
         Ok(())
     }

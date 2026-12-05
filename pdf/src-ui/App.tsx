@@ -124,7 +124,10 @@ export function App() {
   const [settings_open, set_settings_open] = useState(false)
   const [highlight_mode, set_highlight_mode] = useState(false)
   const [highlight_color, set_highlight_color] = useState<HighlightColor>('yellow')
-  const [highlight_text_only, set_highlight_text_only] = useState(true)
+  // Edit mode (was "텍스트만 강조 표시" — that toggle was repurposed): off by
+  // default; when on, existing highlights on the page get a dashed outline,
+  // clicking one selects it (bold dashed outline), and Delete removes it.
+  const [edit_mode, set_edit_mode] = useState(false)
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -605,8 +608,22 @@ export function App() {
     try {
       await invoke('add_highlight', {
         path: active.path, pageIndex, left, bottom, right, top,
-        textOnly: highlight_text_only, color: HIGHLIGHT_COLOR_RGB[highlight_color],
+        color: HIGHLIGHT_COLOR_RGB[highlight_color],
       })
+      set_refresh_token((t) => t + 1)
+      patch_doc(active.path, { modified: true })
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
+  // Edit mode's Delete key, fired from the Viewer with whatever highlight is
+  // currently selected on that page. Only changes the in-memory document —
+  // same buffer-until-Save pattern as every other annotation command.
+  async function handle_delete_highlight(pageIndex: number, highlightIndex: number) {
+    if (!active) return
+    try {
+      await invoke('delete_highlight', { path: active.path, pageIndex, highlightIndex })
       set_refresh_token((t) => t + 1)
       patch_doc(active.path, { modified: true })
     } catch (e) {
@@ -727,8 +744,8 @@ export function App() {
         onToggleHighlightMode={() => set_highlight_mode((v) => !v)}
         highlightColor={highlight_color}
         onChangeHighlightColor={set_highlight_color}
-        highlightTextOnly={highlight_text_only}
-        onChangeHighlightTextOnly={set_highlight_text_only}
+        editMode={edit_mode}
+        onToggleEditMode={() => set_edit_mode((v) => !v)}
       />
       )}
       <div className="pdf-main-row">
@@ -822,12 +839,13 @@ export function App() {
               markDisplay={mark_display}
               highlightMode={highlight_mode}
               highlightColor={highlight_color}
-              highlightTextOnly={highlight_text_only}
+              editMode={edit_mode}
               onPageChange={(index) => handle_page_change(active.path, index)}
               onViewportSize={set_viewport_size}
               onPageContextMenu={(info) => { set_context_menu(info); set_note_editor(null) }}
               onMarkDoubleClick={handle_mark_double_click}
               onHighlight={(s) => void handle_highlight_selection(s)}
+              onDeleteHighlight={(pageIndex, highlightIndex) => void handle_delete_highlight(pageIndex, highlightIndex)}
               error={active.error}
             />
           ) : (
