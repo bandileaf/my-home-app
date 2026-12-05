@@ -19,6 +19,7 @@ function Node({ node, depth, activePage, onJump }: NodeProps) {
       <div
         className={`pdf-outline-row ${is_active ? 'pdf-outline-row-active' : ''}`}
         style={{ paddingLeft: 6 + depth * 14 }}
+        title={node.title}
         onClick={() => {
           if (has_children) set_open((o) => !o)
           if (node.pageIndex !== null) onJump(node.pageIndex)
@@ -42,11 +43,11 @@ interface SidebarProps {
   onJump: (pageIndex: number) => void
 }
 
-// The "Pages" panel: shows the PDF's table of contents (outline) as a tree, instead of thumbnail previews.
+// Shows the PDF's table of contents (outline) as a tree, instead of thumbnail previews.
 export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">Index</div>
+      <div className="pdf-panel-header">Outline</div>
       <div
         className="pdf-outline"
         onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}
