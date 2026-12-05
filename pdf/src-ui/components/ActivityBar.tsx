@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { FolderOpen, Layers, LayoutGrid, Search, StickyNote, Bookmark, History, Settings, type LucideIcon } from 'lucide-react'
 import type { ActivityBarItem } from '../types'
 
@@ -22,14 +23,41 @@ interface ActivityBarProps {
   onReorder: (draggedKind: SidePanelKind, targetKind: SidePanelKind) => void
 }
 
-const DRAG_MIME = 'application/x-pdf-activity-kind'
-
-// Like VS Code's Activity Bar, these stay clickable regardless of whether a
-// document is open (the panel itself shows an empty state — icons are never
-// disabled). Order and visibility come from `items` — drag an icon to
-// reorder it, or right-click for the same (plus show/hide) — Open File and
-// Settings are fixed, not panel toggles.
+// Native HTML5 drag-and-drop doesn't work here — Tauri's own window-level
+// drag-drop handling (used to open a PDF dropped onto the app) takes over the
+// OS drag session and starves the browser's dragover/drop events, which is
+// why that always showed a "not allowed" cursor. This tracks the drag with
+// plain mouse events instead, which Tauri never intercepts.
 export function ActivityBar({ items, active, onChange, onOpen, onSettings, onContextMenu, onReorder }: ActivityBarProps) {
+  const [dragging, set_dragging] = useState<SidePanelKind | null>(null)
+  const [drag_over, set_drag_over] = useState<SidePanelKind | null>(null)
+  const dragging_ref = useRef<SidePanelKind | null>(null)
+  const moved_ref = useRef(false)
+
+  function start_drag(kind: SidePanelKind) {
+    dragging_ref.current = kind
+    moved_ref.current = false
+    set_dragging(kind)
+
+    function on_move(e: MouseEvent) {
+      moved_ref.current = true
+      const target = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-kind]')
+      set_drag_over((target?.dataset.kind as SidePanelKind) ?? null)
+    }
+    function on_up(e: MouseEvent) {
+      const target = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-kind]')
+      const target_kind = target?.dataset.kind as SidePanelKind | undefined
+      if (moved_ref.current && target_kind && target_kind !== kind) onReorder(kind, target_kind)
+      dragging_ref.current = null
+      set_dragging(null)
+      set_drag_over(null)
+      window.removeEventListener('mousemove', on_move)
+      window.removeEventListener('mouseup', on_up)
+    }
+    window.addEventListener('mousemove', on_move)
+    window.addEventListener('mouseup', on_up)
+  }
+
   return (
     <div
       className="pdf-activitybar"
@@ -51,16 +79,14 @@ export function ActivityBar({ items, active, onChange, onOpen, onSettings, onCon
           <button
             key={kind}
             data-kind={kind}
-            draggable
-            onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, kind); e.dataTransfer.effectAllowed = 'move' }}
-            onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) e.preventDefault() }}
-            onDrop={(e) => {
-              e.preventDefault()
-              const dragged = e.dataTransfer.getData(DRAG_MIME) as SidePanelKind
-              if (dragged && dragged !== kind) onReorder(dragged, kind)
-            }}
-            className={`pdf-activity-btn ${active === kind ? 'pdf-activity-active' : ''}`}
-            onClick={() => onChange(kind)}
+            onMouseDown={(e) => { if (e.button === 0) start_drag(kind) }}
+            className={[
+              'pdf-activity-btn',
+              active === kind ? 'pdf-activity-active' : '',
+              dragging === kind ? 'pdf-activity-dragging' : '',
+              drag_over === kind && dragging !== kind ? 'pdf-activity-drag-over' : '',
+            ].filter(Boolean).join(' ')}
+            onClick={() => { if (!moved_ref.current) onChange(kind) }}
             title={PANEL_TITLES[kind]}
           >
             <Icon size={20} />

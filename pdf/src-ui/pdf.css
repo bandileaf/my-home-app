@@ -155,6 +155,8 @@ button { cursor: pointer; }
 }
 .pdf-activity-sep { width: 28px; height: 1px; background: var(--pdf-border); margin: 6px 0; }
 .pdf-activity-spacer { flex: 1; }
+.pdf-activity-dragging { opacity: 0.35; }
+.pdf-activity-drag-over { background: #fde2e2; }
 
 .pdf-sidepanel {
   flex-shrink: 0;
