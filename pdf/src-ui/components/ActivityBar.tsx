@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Layers, LayoutGrid, Search, StickyNote, Bookmark, History, Settings, type LucideIcon } from 'lucide-react'
+import { FolderOpen, Layers, LayoutGrid, Search, StickyNote, Bookmark, History, Settings, type LucideIcon } from 'lucide-react'
 import type { ActivityBarItem } from '../types'
 
 export type SidePanelKind = 'pages' | 'thumbnails' | 'search' | 'notes' | 'bookmarks' | 'timeline'
@@ -15,6 +15,7 @@ interface ActivityBarProps {
   items: ActivityBarItem[]
   active: SidePanelKind
   onChange: (v: SidePanelKind) => void
+  onOpen: () => void
   onSettings: () => void
   onContextMenu: (clientX: number, clientY: number, targetKind: SidePanelKind | null) => void
   // Dragged one icon onto another — the dragged one is moved to sit right
@@ -27,7 +28,7 @@ interface ActivityBarProps {
 // OS drag session and starves the browser's dragover/drop events, which is
 // why that always showed a "not allowed" cursor. This tracks the drag with
 // plain mouse events instead, which Tauri never intercepts.
-export function ActivityBar({ items, active, onChange, onSettings, onContextMenu, onReorder }: ActivityBarProps) {
+export function ActivityBar({ items, active, onChange, onOpen, onSettings, onContextMenu, onReorder }: ActivityBarProps) {
   const [dragging, set_dragging] = useState<SidePanelKind | null>(null)
   const [drag_over, set_drag_over] = useState<SidePanelKind | null>(null)
   const dragging_ref = useRef<SidePanelKind | null>(null)
@@ -66,6 +67,10 @@ export function ActivityBar({ items, active, onChange, onSettings, onContextMenu
         onContextMenu(e.clientX, e.clientY, (btn?.dataset.kind as SidePanelKind) ?? null)
       }}
     >
+      <button className="pdf-activity-btn" onClick={onOpen} title="Open File">
+        <FolderOpen size={20} />
+      </button>
+      <div className="pdf-activity-sep" />
       {items.filter((it) => it.visible).map((it) => {
         const kind = it.kind as SidePanelKind
         const Icon = PANEL_ICONS[kind]
