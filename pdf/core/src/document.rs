@@ -176,6 +176,18 @@ const HIGHLIGHT_FILL_ALPHA: u8 = 110;
 // its own rather than regrouped by original drag) the first time this page
 // is touched. object_indices and rects are always the same length, in the
 // same order.
+//
+// add_drawing also pushes one of these per pen stroke (always a single
+// object_index/rect, since a stroke is one path object) — Edit/Erase mode's
+// outline-and-delete logic only needs a bounding rect and an object index to
+// remove, which is exactly this shape, so a pen stroke doesn't need its own
+// parallel registry/type. Unlike a highlight, a stroke saved in a previous
+// session can't be recovered this way: ensure_highlights_loaded only
+// recognizes HIGHLIGHT_FILL_ALPHA's very distinctive fill, deliberately not
+// an opaque stroked path with no fill — that shape is extremely common in
+// ordinary PDF content (table borders, underlines, diagrams), so there's no
+// safe way to tell "a pen stroke this app drew" apart from unrelated
+// existing content once the file's been closed and reopened.
 struct HighlightRecord {
     object_indices: Vec<usize>,
     rects: Vec<(f32, f32, f32, f32)>,
@@ -495,8 +507,10 @@ impl Document {
     }
 
     // Edit mode's dashed-outline overlay reads this per visible page — the
-    // in-memory registry recorded by add_highlight, topped up by
-    // ensure_highlights_loaded for anything that survived a save/reopen.
+    // in-memory registry recorded by add_highlight and add_drawing alike,
+    // topped up by ensure_highlights_loaded for anything that survived a
+    // save/reopen (highlights only — see HighlightRecord's doc comment for
+    // why a pen stroke can't be recovered the same way).
     pub fn list_highlights(&self, page_index: usize) -> Vec<HighlightInfo> {
         let Ok(page) = self.page_at(page_index) else { return Vec::new() };
         self.ensure_highlights_loaded(page_index, &page);
@@ -557,15 +571,16 @@ impl Document {
     // page's own PDF coordinates (same system as add_highlight's rect),
     // sampled from the drag as it happened. Built as a single open polyline
     // (move to the first point, line to every point after), stroked only
-    // (no fill) in the given color/width. Unlike add_highlight there's no
-    // narrowing to text and no in-memory registry: nothing yet needs to
-    // find a pen stroke again by index (no edit/erase support for these),
-    // so it's just drawn and left as plain page content.
+    // (no fill) in the given color/width. Registers in the same highlights
+    // registry add_highlight uses (see HighlightRecord's doc comment) so
+    // Edit/Erase mode already cover pen strokes too, with no separate
+    // registry/command/frontend plumbing needed.
     pub fn add_drawing(&self, page_index: usize, points: &[(f32, f32)], color: (u8, u8, u8), width_pt: f32) -> Result<(), CoreError> {
         if points.len() < 2 {
             return Err(CoreError::Annotation("Not enough points to draw".to_string()));
         }
         let mut page = self.page_at(page_index)?;
+        self.ensure_highlights_loaded(page_index, &page);
         let stroke = PdfColor::new(color.0, color.1, color.2, 255);
         let (x0, y0) = points[0];
         let mut obj = PdfPagePathObject::new(
@@ -587,9 +602,20 @@ impl Document {
             obj.line_to(PdfPoints::new(x), PdfPoints::new(y))
                 .map_err(|e| CoreError::Annotation(e.to_string()))?;
         }
-        page.objects_mut()
+        let object_index = page.objects().len();
+        let added = page
+            .objects_mut()
             .add_path_object(obj)
             .map_err(|e| CoreError::Annotation(e.to_string()))?;
+        let bounds = added.bounds().map_err(|e| CoreError::Annotation(e.to_string()))?;
+        let rect = (bounds.left().value, bounds.bottom().value, bounds.right().value, bounds.top().value);
+
+        self.highlights
+            .lock()
+            .unwrap()
+            .entry(page_index)
+            .or_default()
+            .push(HighlightRecord { object_indices: vec![object_index], rects: vec![rect] });
         Ok(())
     }
 
