@@ -69,6 +69,13 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   // separate ref since an outline generation and a chat question can be in
   // flight at the same time.
   const active_outline_request_id_ref = useRef<string | null>(null)
+  // This panel instance isn't remounted when the active tab changes (only
+  // its `path` prop changes), so a still-in-flight set_custom_outline call
+  // started for one document must not apply its outline_saved/dialog state
+  // to whatever document is active by the time it resolves. Mirrors the
+  // request-id-ref pattern above, just keyed by path instead.
+  const path_ref = useRef(path)
+  useEffect(() => { path_ref.current = path }, [path])
 
   // A different document is a different conversation — reload whatever was
   // Kept into *this* file (if anything) instead of carrying over the
@@ -218,7 +225,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   function open_outline() {
     set_outline_error(null)
     set_outline_dialog_open(true)
-    if (!outline_saved && path) {
+    if (!outline_saved && !outline_generating && path) {
       const id = Date.now()
       active_outline_request_id_ref.current = String(id)
       set_outline_text('')
@@ -229,14 +236,21 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
 
   function save_outline() {
     if (!path) return
+    const saved_for_path = path
     void invoke('set_custom_outline', { path, raw: outline_text })
       .then(() => {
         onChanged()
-        set_outline_saved(true)
-        set_outline_dialog_open(false)
         onOutlineSaved(outline_text)
+        // path may have changed while this was in flight (this panel
+        // instance isn't remounted per tab) — only reflect the save in
+        // this panel's own state if it's still showing the document the
+        // save was actually for.
+        if (path_ref.current === saved_for_path) {
+          set_outline_saved(true)
+          set_outline_dialog_open(false)
+        }
       })
-      .catch((e) => set_outline_error(String(e)))
+      .catch((e) => { if (path_ref.current === saved_for_path) set_outline_error(String(e)) })
   }
 
   useTestAction('AI_OUTLINE_OPEN', open_outline)
