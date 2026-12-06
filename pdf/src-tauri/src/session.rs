@@ -47,6 +47,12 @@ pub struct Session {
     pub sidebar_visible: Option<bool>,
     #[serde(default)]
     pub ai_panel_open: Option<bool>,
+    // When true (the default), the AI panel's Keep/Outline data is written to
+    // a <file>.meta sidecar next to the PDF instead of into the PDF itself.
+    // See the comment this module writes above the field in session.toml for
+    // why the default is conservative.
+    #[serde(default)]
+    pub readonly_file: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -69,8 +75,31 @@ pub fn load_or_init(path: &Path) -> Session {
     fresh
 }
 
+// Explains the readonly_file field directly in session.toml, since serde/toml
+// serialization carries no Rust doc-comments into the file it writes. Default
+// true while pdfium's Save re-encodes the whole PDF and has been seen to
+// corrupt pages; this note exists until that's fixed upstream or someone
+// deliberately accepts the risk by setting it to false.
+const READONLY_FILE_COMMENT: &str = "# readonly_file = true keeps the original PDF untouched (AI Keep/Outline data goes to\n# a <file>.meta sidecar instead); set to false to write directly into the PDF again.\n# Default true because pdfium's Save fully re-encodes the file and has been seen to\n# corrupt pages — flip this only once that's fixed, or you've decided the risk is OK.\n";
+
 pub fn save(path: &Path, session: &Session) {
     if let Ok(s) = toml::to_string_pretty(session) {
-        let _ = std::fs::write(path, s);
+        // Match the key itself at the start of its own line, not just the
+        // substring anywhere in the file — a plain s.find("readonly_file")
+        // would also match inside an unrelated quoted path value (e.g. an
+        // open file literally named "my_readonly_file_test.pdf"), splicing
+        // the multi-line comment into the middle of that string and
+        // producing TOML that fails to parse back on the next launch.
+        let mut out = String::with_capacity(s.len() + READONLY_FILE_COMMENT.len());
+        let mut inserted = false;
+        for line in s.lines() {
+            if !inserted && line.starts_with("readonly_file ") {
+                out.push_str(READONLY_FILE_COMMENT);
+                inserted = true;
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+        let _ = std::fs::write(path, out);
     }
 }

@@ -1,4 +1,5 @@
 mod ai;
+mod sidecar;
 #[cfg(windows)]
 mod printing;
 mod session;
@@ -48,6 +49,11 @@ pub struct AppState {
     // refresh-on-toggle, write-on-close, restore-on-launch pattern.
     pub sidebar_visible: Mutex<bool>,
     pub ai_panel_open: Mutex<bool>,
+    // When true (default), the AI panel's Keep/Outline commands read/write a
+    // <file>.meta sidecar instead of touching the PDF's attachments at all —
+    // see session.rs for why. No Settings UI; this is a deliberate manual
+    // session.toml edit.
+    pub readonly_file: Mutex<bool>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -426,21 +432,30 @@ async fn add_highlight(
 }
 
 // The AI panel's "Keep" button: embeds the current conversation (JSON,
-// shape owned entirely by the frontend) as a PDF attachment. Only changes
-// the in-memory document — same buffer-until-Save pattern as every other
-// annotation command. Needs get_mut (not add_highlight's get) because
-// writing an attachment goes through pdfium's attachments_mut(), unlike
-// page content objects which mutate through an owned PdfPage value.
+// shape owned entirely by the frontend). When readonly_file is true
+// (default), this goes to a <file>.meta sidecar instead of the PDF, so the
+// buffer-until-Save pattern below only applies to the readonly_file=false
+// branch — the sidecar write happens immediately, no Save needed. Needs
+// get_mut (not add_highlight's get) because writing an attachment goes
+// through pdfium's attachments_mut(), unlike page content objects which
+// mutate through an owned PdfPage value.
 #[tauri::command]
 async fn set_chat_history(path: String, json: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let readonly = *state.readonly_file.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = state.docs.lock().unwrap();
-        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
-        doc.set_chat_history(&json).map_err(|e| e.to_string())
+        if readonly {
+            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+            data.chat_history = Some(json);
+            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+        } else {
+            let mut guard = state.docs.lock().unwrap();
+            let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+            doc.set_chat_history(&json).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -458,28 +473,40 @@ async fn set_chat_history(path: String, json: String, state: AS<'_>) -> Result<(
 #[tauri::command]
 async fn get_chat_history(path: String, state: AS<'_>) -> Result<Option<String>, String> {
     let state = Arc::clone(state.inner());
+    let readonly = *state.readonly_file.lock().unwrap();
     tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path).ok_or("No document is open")?;
-        Ok(doc.get_chat_history())
+        if readonly {
+            Ok(sidecar::read(std::path::Path::new(&path)).chat_history)
+        } else {
+            let guard = state.docs.lock().unwrap();
+            let doc = guard.get(&path).ok_or("No document is open")?;
+            Ok(doc.get_chat_history())
+        }
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 // The AI panel's Keep-dialog "Delete" option — wipes any previously kept
-// chat history. A no-op success if nothing was ever kept. Only changes the
-// in-memory document.
+// chat history (from the sidecar when readonly_file is true, from the
+// in-memory document otherwise). A no-op success if nothing was ever kept.
 #[tauri::command]
 async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let readonly = *state.readonly_file.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = state.docs.lock().unwrap();
-        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
-        doc.delete_chat_history().map_err(|e| e.to_string())
+        if readonly {
+            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+            data.chat_history = None;
+            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+        } else {
+            let mut guard = state.docs.lock().unwrap();
+            let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+            doc.delete_chat_history().map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -499,12 +526,19 @@ async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), String> 
 async fn delete_custom_outline(path: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let readonly = *state.readonly_file.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = state.docs.lock().unwrap();
-        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
-        doc.delete_custom_outline().map_err(|e| e.to_string())
+        if readonly {
+            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+            data.custom_outline = None;
+            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+        } else {
+            let mut guard = state.docs.lock().unwrap();
+            let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+            doc.delete_custom_outline().map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -983,10 +1017,15 @@ fn generate_outline(path: String, request_id: String, app: tauri::AppHandle, sta
 #[tauri::command]
 async fn get_custom_outline(path: String, state: AS<'_>) -> Result<Option<String>, String> {
     let state = Arc::clone(state.inner());
+    let readonly = *state.readonly_file.lock().unwrap();
     tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path).ok_or("No document is open")?;
-        Ok(doc.get_custom_outline())
+        if readonly {
+            Ok(sidecar::read(std::path::Path::new(&path)).custom_outline)
+        } else {
+            let guard = state.docs.lock().unwrap();
+            let doc = guard.get(&path).ok_or("No document is open")?;
+            Ok(doc.get_custom_outline())
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -998,12 +1037,19 @@ async fn get_custom_outline(path: String, state: AS<'_>) -> Result<Option<String
 async fn set_custom_outline(path: String, raw: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let readonly = *state.readonly_file.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = state.docs.lock().unwrap();
-        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
-        doc.set_custom_outline(&raw).map_err(|e| e.to_string())
+        if readonly {
+            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+            data.custom_outline = Some(raw);
+            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+        } else {
+            let mut guard = state.docs.lock().unwrap();
+            let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+            doc.set_custom_outline(&raw).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -1202,6 +1248,7 @@ pub fn run() {
             ai_source: Mutex::new(loaded_session.ai_source.clone().unwrap_or(default_ai_source)),
             sidebar_visible: Mutex::new(loaded_session.sidebar_visible.unwrap_or(true)),
             ai_panel_open: Mutex::new(loaded_session.ai_panel_open.unwrap_or(false)),
+            readonly_file: Mutex::new(loaded_session.readonly_file.unwrap_or(true)),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
@@ -1258,10 +1305,11 @@ pub fn run() {
                     let ai_source = app_state.as_ref().map(|s| s.ai_source.lock().unwrap().clone());
                     let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
                     let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
+                    let readonly_file = app_state.as_ref().map(|s| *s.readonly_file.lock().unwrap());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_executor, ai_source, sidebar_visible, ai_panel_open,
+                        ai_executor, ai_source, sidebar_visible, ai_panel_open, readonly_file,
                     });
                 }
             });
