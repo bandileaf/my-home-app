@@ -100,9 +100,12 @@ interface OpenDoc {
   modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
 }
 
+// The tab label is always the actual file name — a PDF's embedded
+// metadata Title can be stale or simply wrong (e.g. copied from an
+// unrelated template) and has nothing to do with which file is actually
+// open, which is what the tab needs to communicate unambiguously.
 function doc_title(doc: OpenDoc): string {
-  const file_name = doc.path.split(/[\\/]/).pop() ?? 'Family PDF'
-  return doc.meta.title ?? file_name
+  return doc.path.split(/[\\/]/).pop() ?? 'Family PDF'
 }
 
 function dirname(path: string): string {
