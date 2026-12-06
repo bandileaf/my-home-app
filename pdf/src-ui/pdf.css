@@ -276,8 +276,13 @@ button { cursor: pointer; }
 }
 .pdf-ai-question:focus { border-color: var(--pdf-accent); }
 
+.pdf-ai-input-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .pdf-ai-ask-btn {
-  align-self: flex-end;
   border: none;
   border-radius: 6px;
   background: var(--pdf-accent);
@@ -287,6 +292,29 @@ button { cursor: pointer; }
   cursor: pointer;
 }
 .pdf-ai-ask-btn:disabled { opacity: 0.45; cursor: default; }
+
+.pdf-ai-keep-btn, .pdf-ai-outline-btn {
+  border: 1px solid var(--pdf-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pdf-text);
+  padding: 6px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.pdf-ai-keep-btn:hover, .pdf-ai-outline-btn:hover { background: var(--pdf-bg); }
+.pdf-ai-keep-btn:disabled, .pdf-ai-outline-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Once an outline has actually been saved for this document, the OUTLINE
+   button switches to this app's accent color so it reads as "this
+   document already has an AI outline" at a glance, matching the "OUTLINE
+   by AI" label change. */
+.pdf-ai-outline-btn-saved {
+  border-color: var(--pdf-accent);
+  background: var(--pdf-accent);
+  color: #ffffff;
+}
+.pdf-ai-outline-btn-saved:hover { background: var(--pdf-accent); opacity: 0.92; }
 
 .pdf-ai-spin { animation: pdf-ai-spin-rotate 0.8s linear infinite; }
 @keyframes pdf-ai-spin-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -1195,6 +1223,25 @@ button { cursor: pointer; }
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
   padding: 16px;
 }
+/* AI panel's Outline editor needs room for several lines of raw text. */
+.pdf-modal-wide {
+  width: 520px;
+}
+.pdf-ai-outline-textarea {
+  width: 100%;
+  min-height: 280px;
+  resize: vertical;
+  border: 1px solid var(--pdf-border);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12.5px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  outline: none;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+}
+.pdf-ai-outline-textarea:focus { border-color: var(--pdf-accent); }
+.pdf-ai-outline-textarea:disabled { background: var(--pdf-bg); color: var(--pdf-text-dim); }
 .pdf-modal-body {
   font-size: 13px;
   color: var(--pdf-text);

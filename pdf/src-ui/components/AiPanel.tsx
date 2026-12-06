@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { X, Loader2, Archive } from 'lucide-react'
+import { X, Loader2 } from 'lucide-react'
 import { useTestAction } from '../test_action'
 
 interface AiTurn {
@@ -23,6 +23,10 @@ interface AiPanelProps {
   // every other annotation), so the usual modified-state plumbing still
   // needs telling.
   onChanged: () => void
+  // Fires with the raw outline text right after a successful Outline Save,
+  // so the parent can turn it into the Sidebar's outline tree immediately
+  // instead of waiting for the document to be reopened.
+  onOutlineSaved: (raw: string) => void
 }
 
 // Right-side panel mirroring the left Sidebar's own look (see .pdf-ai-panel
@@ -33,7 +37,7 @@ interface AiPanelProps {
 // never sees) live in Settings, not here — this panel is just the chat UI.
 // Width/resizing live in App.tsx (same split as the left Sidebar's own
 // resize handle) so a drag survives this component unmounting/remounting.
-export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged }: AiPanelProps) {
+export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged, onOutlineSaved }: AiPanelProps) {
   const [question, set_question] = useState('')
   // A growing list, not a single answer — asking again appends a new turn
   // instead of overwriting the previous one, so the whole conversation for
@@ -47,23 +51,44 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   const [loading, set_loading] = useState(false)
   const [keep_dialog_open, set_keep_dialog_open] = useState(false)
   const [keep_error, set_keep_error] = useState<string | null>(null)
+  const [outline_dialog_open, set_outline_dialog_open] = useState(false)
+  const [outline_text, set_outline_text] = useState('')
+  const [outline_generating, set_outline_generating] = useState(false)
+  const [outline_error, set_outline_error] = useState<string | null>(null)
+  // Whether this document already has a custom outline saved — drives the
+  // OUTLINE button's "by AI" label/color. Distinct from outline_generating:
+  // this is about what's on disk/in-memory for the document, not about a
+  // request currently in flight.
+  const [outline_saved, set_outline_saved] = useState(false)
   const messages_ref = useRef<HTMLDivElement>(null)
   // The id of the request `loading` is currently waiting on — used to make
   // sure a stale ai:done/ai:error from a request the user has navigated
   // away from can't clear `loading` for a different, still-running one.
   const active_request_id_ref = useRef<string | null>(null)
+  // Same idea as active_request_id_ref, but for generate_outline — a
+  // separate ref since an outline generation and a chat question can be in
+  // flight at the same time.
+  const active_outline_request_id_ref = useRef<string | null>(null)
 
   // A different document is a different conversation — reload whatever was
   // Kept into *this* file (if anything) instead of carrying over the
   // previous tab's turns. get_chat_history reads a PDF attachment, so it's
   // only ever non-null if this document's own file was Kept into before.
+  // Same idea for get_custom_outline, just driving outline_saved/outline_text
+  // instead of the chat turns list.
   useEffect(() => {
     set_loading(false)
     set_keep_dialog_open(false)
     set_keep_error(null)
+    set_outline_dialog_open(false)
+    set_outline_error(null)
+    set_outline_generating(false)
     active_request_id_ref.current = null
+    active_outline_request_id_ref.current = null
     if (!path) {
       set_turns([])
+      set_outline_saved(false)
+      set_outline_text('')
       return
     }
     let cancelled = false
@@ -82,6 +107,13 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
         }
       })
       .catch(() => set_turns([]))
+    invoke<string | null>('get_custom_outline', { path })
+      .then((raw) => {
+        if (cancelled) return
+        set_outline_saved(!!raw)
+        set_outline_text(raw ?? '')
+      })
+      .catch(() => { set_outline_saved(false); set_outline_text('') })
     return () => { cancelled = true }
   }, [path])
 
@@ -108,6 +140,32 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
     const unsub_error = listen<{ message: string; requestId: string }>('ai:error', (e) => {
       if (e.payload.requestId === active_request_id_ref.current) set_loading(false)
       set_turns((prev) => apply_to_turn(prev, e.payload.requestId, (t) => ({ ...t, error: e.payload.message, loading: false })))
+    })
+    return () => {
+      unsub_chunk.then((f) => f())
+      unsub_done.then((f) => f())
+      unsub_error.then((f) => f())
+    }
+  }, [])
+
+  // Streams generate_outline's raw-text response straight into the editable
+  // textarea as it arrives — unlike chat turns there's only ever one
+  // outline in flight at a time, so a ref (not a list keyed by id) is
+  // enough to tell a stale request's trailing events apart from the
+  // current one.
+  useEffect(() => {
+    const unsub_chunk = listen<{ delta: string; requestId: string }>('outline:chunk', (e) => {
+      if (e.payload.requestId !== active_outline_request_id_ref.current) return
+      set_outline_text((prev) => prev + e.payload.delta)
+    })
+    const unsub_done = listen<{ requestId: string }>('outline:done', (e) => {
+      if (e.payload.requestId !== active_outline_request_id_ref.current) return
+      set_outline_generating(false)
+    })
+    const unsub_error = listen<{ message: string; requestId: string }>('outline:error', (e) => {
+      if (e.payload.requestId !== active_outline_request_id_ref.current) return
+      set_outline_generating(false)
+      set_outline_error(e.payload.message)
     })
     return () => {
       unsub_chunk.then((f) => f())
@@ -152,6 +210,38 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   useTestAction('AI_KEEP_CONFIRM', keep)
   useTestAction('AI_KEEP_DELETE', delete_kept)
 
+  // Opens the editable Outline dialog. If this document has no saved
+  // custom outline yet, kicks off generate_outline right away so the
+  // dialog opens straight into "generating" instead of needing a second
+  // click — if one was already saved, the dialog just shows/edits that
+  // (no need to spend an AI request regenerating it every time it's opened).
+  function open_outline() {
+    set_outline_error(null)
+    set_outline_dialog_open(true)
+    if (!outline_saved && path) {
+      const id = Date.now()
+      active_outline_request_id_ref.current = String(id)
+      set_outline_text('')
+      set_outline_generating(true)
+      void invoke('generate_outline', { path, requestId: String(id) })
+    }
+  }
+
+  function save_outline() {
+    if (!path) return
+    void invoke('set_custom_outline', { path, raw: outline_text })
+      .then(() => {
+        onChanged()
+        set_outline_saved(true)
+        set_outline_dialog_open(false)
+        onOutlineSaved(outline_text)
+      })
+      .catch((e) => set_outline_error(String(e)))
+  }
+
+  useTestAction('AI_OUTLINE_OPEN', open_outline)
+  useTestAction('AI_OUTLINE_SAVE', save_outline)
+
   return (
     <div className="pdf-ai-panel" style={{ width }}>
       <div
@@ -161,14 +251,6 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
       <div className="pdf-panel-header">
         <span>Ask AI</span>
         <div className="pdf-ai-header-actions">
-          <button
-            className="pdf-ai-icon-btn"
-            onClick={() => { set_keep_error(null); set_keep_dialog_open(true) }}
-            disabled={!path}
-            title="Keep this conversation in the PDF"
-          >
-            <Archive size={14} />
-          </button>
           <button className="pdf-ai-icon-btn" onClick={onClose} title="Close">
             <X size={14} />
           </button>
@@ -188,6 +270,35 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
                 <button className="pdf-modal-btn pdf-modal-btn-primary" onClick={keep}>Yes</button>
                 <button className="pdf-modal-btn" onClick={() => set_keep_dialog_open(false)}>No</button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {outline_dialog_open && (
+        <div className="pdf-modal-overlay" onClick={() => set_outline_dialog_open(false)}>
+          <div className="pdf-modal pdf-modal-wide" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-modal-title">Outline (raw)</div>
+            <div className="pdf-modal-body">
+              One heading per line: level, page, title — separated by tabs. Edit freely, then Save.
+            </div>
+            <textarea
+              className="pdf-ai-outline-textarea"
+              value={outline_text}
+              onChange={(e) => set_outline_text(e.target.value)}
+              placeholder={outline_generating ? 'Generating outline...' : ''}
+              disabled={outline_generating}
+            />
+            {outline_error && <div className="pdf-ai-error">{outline_error}</div>}
+            <div className="pdf-modal-actions">
+              <button className="pdf-modal-btn" onClick={() => set_outline_dialog_open(false)}>Cancel</button>
+              <button
+                className="pdf-modal-btn pdf-modal-btn-primary"
+                onClick={save_outline}
+                disabled={outline_generating || !outline_text.trim()}
+              >
+                Save
+              </button>
             </div>
           </div>
         </div>
@@ -218,9 +329,23 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
           value={question}
           onChange={(e) => set_question(e.target.value)}
         />
-        <button className="pdf-ai-ask-btn" onClick={ask} disabled={!path || loading || !question.trim()}>
-          {loading ? <Loader2 size={14} className="pdf-ai-spin" /> : 'Ask'}
-        </button>
+        <div className="pdf-ai-input-actions">
+          <button
+            className={`pdf-ai-outline-btn ${outline_saved ? 'pdf-ai-outline-btn-saved' : ''}`}
+            onClick={open_outline}
+            disabled={!path}
+          >
+            {outline_saved ? 'OUTLINE by AI' : 'OUTLINE'}
+          </button>
+          <div className="pdf-modal-actions-group">
+            <button className="pdf-ai-keep-btn" onClick={() => { set_keep_error(null); set_keep_dialog_open(true) }} disabled={!path}>
+              KEEP
+            </button>
+            <button className="pdf-ai-ask-btn" onClick={ask} disabled={!path || loading || !question.trim()}>
+              {loading ? <Loader2 size={14} className="pdf-ai-spin" /> : 'Ask'}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )

@@ -783,6 +783,38 @@ fn truncate_at_char_boundary(s: &mut String, max_bytes: usize) {
     s.truncate(idx);
 }
 
+// Shared by ask_ai and generate_outline. with_page_markers inserts a
+// "[page N]" (1-based) line before each page's text so a prompt can ask the
+// AI to reference real page numbers (needed for the outline feature);
+// ask_ai doesn't need them, but including them there too costs nothing and
+// keeps both features on one extraction path.
+fn extract_document_text(doc: &Document, with_page_markers: bool) -> String {
+    let mut text = String::new();
+    for i in 0..doc.page_count() {
+        if text.len() >= AI_TEXT_CAP {
+            break;
+        }
+        if let Ok(page_text) = doc.extract_text(i) {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            if with_page_markers {
+                text.push_str(&format!("[page {}]\n", i + 1));
+            }
+            text.push_str(&page_text);
+        }
+    }
+    truncate_at_char_boundary(&mut text, AI_TEXT_CAP);
+    text
+}
+
+// The fixed instruction sent to the AI connector in place of a user
+// question when generating an outline — asks for exactly the raw-text
+// format the AI panel's Outline editor displays and saves verbatim, so
+// there's no JSON parsing/schema to keep in sync between the AI's output,
+// the editable dialog, and what gets stored in the PDF attachment.
+const OUTLINE_PROMPT: &str = "Read this document (page markers like \"[page 3]\" show where each page starts) and produce a table of contents for it. Reply with ONLY plain lines, no commentary, no markdown, no code fences. Each line must be exactly: <level><TAB><page><TAB><title> — level is 1 for a top-level heading, 2 for a subheading under it, etc.; page is the 1-based page number (from the [page N] markers) where that heading first appears; title is a short heading text. One line per heading, in document order.";
+
 // Fire-and-forget like media's youtube_download: returns immediately, and
 // the background task streams the answer back via ai:chunk/ai:done/ai:error
 // events, since asking an external process can take several seconds.
@@ -810,20 +842,7 @@ fn ask_ai(path: String, question: String, request_id: String, app: tauri::AppHan
         let text_result: Result<String, String> = tauri::async_runtime::spawn_blocking(move || {
             let guard = state_for_extract.docs.lock().unwrap();
             let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-            let mut text = String::new();
-            for i in 0..doc.page_count() {
-                if text.len() >= AI_TEXT_CAP {
-                    break;
-                }
-                if let Ok(page_text) = doc.extract_text(i) {
-                    if !text.is_empty() {
-                        text.push('\n');
-                    }
-                    text.push_str(&page_text);
-                }
-            }
-            truncate_at_char_boundary(&mut text, AI_TEXT_CAP);
-            Ok(text)
+            Ok(extract_document_text(doc, false))
         })
         .await
         .map_err(|e| e.to_string())
@@ -864,6 +883,111 @@ fn ask_ai(path: String, question: String, request_id: String, app: tauri::AppHan
         )
         .await;
     });
+}
+
+// Same fire-and-forget/streaming shape as ask_ai, but with a fixed prompt
+// (OUTLINE_PROMPT) instead of a user question, page markers included in the
+// extracted text, and its own event names (outline:* instead of ai:*) so the
+// AI panel's regular chat turns and its separate Outline editor dialog never
+// cross wires even if both happen to be in flight at once.
+#[tauri::command]
+fn generate_outline(path: String, request_id: String, app: tauri::AppHandle, state: AS<'_>) {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+    let app_err_early = app.clone();
+    let app_chunk = app.clone();
+    let app_done = app.clone();
+    let app_error = app.clone();
+    let request_id_early = request_id.clone();
+    let request_id_chunk = request_id.clone();
+    let request_id_done = request_id.clone();
+    let request_id_error = request_id.clone();
+
+    tauri::async_runtime::spawn(async move {
+        let path_for_task = path.clone();
+        let state_for_extract = Arc::clone(&state);
+        let text_result: Result<String, String> = tauri::async_runtime::spawn_blocking(move || {
+            let guard = state_for_extract.docs.lock().unwrap();
+            let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+            Ok(extract_document_text(doc, true))
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+
+        let text = match text_result {
+            Ok(t) => t,
+            Err(e) => {
+                log_state.log(&format!("generate_outline: 실패 path={} err={}", path, e));
+                let _ = app_err_early.emit("outline:error", serde_json::json!({ "message": e, "requestId": request_id_early }));
+                return;
+            }
+        };
+
+        let executor = state.ai_executor.lock().unwrap().clone();
+        let source = state.ai_source.lock().unwrap().clone();
+        log_state.log(&format!("generate_outline: 요청 path={}", path));
+        let started = Instant::now();
+        let path_for_done = path.clone();
+        let path_for_error = path.clone();
+        let log_done = Arc::clone(&log_state);
+        let log_error = Arc::clone(&log_state);
+
+        ai::ask(
+            &executor,
+            &source,
+            &text,
+            OUTLINE_PROMPT,
+            move |delta| { let _ = app_chunk.emit("outline:chunk", serde_json::json!({ "delta": delta, "requestId": request_id_chunk })); },
+            move || {
+                log_done.log(&format!("generate_outline: 성공 path={} elapsed_ms={}", path_for_done, started.elapsed().as_millis()));
+                let _ = app_done.emit("outline:done", serde_json::json!({ "requestId": request_id_done }));
+            },
+            move |msg| {
+                log_error.log(&format!("generate_outline: 실패 path={} err={}", path_for_error, msg));
+                let _ = app_error.emit("outline:error", serde_json::json!({ "message": msg, "requestId": request_id_error }));
+            },
+        )
+        .await;
+    });
+}
+
+// Called when a document opens, so the AI panel's OUTLINE button can tell
+// whether this document already has a saved custom outline (and show its
+// "by AI" state) instead of generating a fresh one every time.
+#[tauri::command]
+async fn get_custom_outline(path: String, state: AS<'_>) -> Result<Option<String>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        Ok(doc.get_custom_outline())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// The AI panel's Outline editor's Save button — same buffer-until-Save
+// pattern as set_chat_history.
+#[tauri::command]
+async fn set_custom_outline(path: String, raw: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = state.docs.lock().unwrap();
+        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+        doc.set_custom_outline(&raw).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("set_custom_outline: 성공 path={}", path)),
+        Err(e) => log_state.log(&format!("set_custom_outline: 실패 path={} err={}", path, e)),
+    }
+    result
 }
 
 // Receiver path for testing the scenario where an external Notepad++/SciTE-style
@@ -1060,6 +1184,7 @@ pub fn run() {
             set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
             list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai,
             set_chat_history, get_chat_history, delete_chat_history, set_sidebar_visible, set_ai_panel_open,
+            generate_outline, get_custom_outline, set_custom_outline,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

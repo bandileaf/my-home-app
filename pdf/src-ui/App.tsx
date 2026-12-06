@@ -40,6 +40,35 @@ const DEFAULT_AI_PANEL_WIDTH = 320
 const MIN_AI_PANEL_WIDTH = 260
 const MAX_AI_PANEL_WIDTH = 560
 
+// Turns the AI panel's Outline editor's raw text ("<level>\t<page>\t<title>"
+// per line, 1-based level and page — see OUTLINE_PROMPT in lib.rs, the same
+// format the AI is asked to produce and the user hand-edits) into the tree
+// shape Sidebar.tsx already knows how to render, so documents with no real
+// PDF outline can still get one without Sidebar needing to know this is a
+// stand-in. Malformed/blank lines are skipped rather than thrown on, since
+// this can come from free-form AI output or hand-editing.
+function parse_custom_outline(raw: string): OutlineNode[] {
+  const root: OutlineNode[] = []
+  const stack: { level: number; node: OutlineNode }[] = []
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const parts = trimmed.split('\t')
+    if (parts.length < 3) continue
+    const level = Math.max(1, parseInt(parts[0], 10) || 1)
+    const page = parseInt(parts[1], 10)
+    const pageIndex = Number.isFinite(page) && page > 0 ? page - 1 : null
+    const title = parts.slice(2).join('\t').trim()
+    if (!title) continue
+    const node: OutlineNode = { title, pageIndex, children: [] }
+    while (stack.length > 0 && stack[stack.length - 1].level >= level) stack.pop()
+    if (stack.length === 0) root.push(node)
+    else stack[stack.length - 1].node.children.push(node)
+    stack.push({ level, node })
+  }
+  return root
+}
+
 const DEFAULT_ACTIVITY_ITEMS: ActivityBarItem[] = [
   { kind: 'pages', visible: true },
   { kind: 'thumbnails', visible: true },
@@ -259,9 +288,19 @@ export function App() {
       set_panel('pages')
       set_recent(push_recent(target_path))
       // A document with no bookmarks (outline) at all leaves the Index panel
-      // looking empty, so default to the immediately-useful page thumbnails instead.
+      // looking empty, so default to the immediately-useful page thumbnails
+      // instead — unless a custom outline (AI panel's OUTLINE button) was
+      // saved for this document in an earlier session, in which case that
+      // stands in for the missing real one.
       invoke<OutlineNode[]>('get_outline', { path: target_path })
-        .then((outline) => {
+        .then(async (outline) => {
+          if (outline.length === 0) {
+            const custom = await invoke<string | null>('get_custom_outline', { path: target_path }).catch(() => null)
+            if (custom) {
+              patch_doc(target_path, { outline: parse_custom_outline(custom) })
+              return
+            }
+          }
           patch_doc(target_path, { outline })
           if (outline.length === 0) set_panel('thumbnails')
         })
@@ -968,6 +1007,12 @@ export function App() {
             resizing={ai_resizing}
             onResizeStart={() => set_ai_resizing(true)}
             onChanged={() => { if (active) patch_doc(active.path, { modified: true }) }}
+            onOutlineSaved={(raw) => {
+              if (!active) return
+              patch_doc(active.path, { outline: parse_custom_outline(raw) })
+              set_panel('pages')
+              update_sidebar_visible(true)
+            }}
           />
         )}
       </div>
