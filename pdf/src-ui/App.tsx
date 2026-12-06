@@ -93,6 +93,10 @@ interface OpenDoc {
   initialFitDone: boolean // whether the default zoom has been applied once for this document
   error: string | null
   outline: OutlineNode[] | null
+  // Whether `outline` is the AI panel's custom outline (a PDF attachment
+  // this app wrote) rather than the document's own real PDF Outline — see
+  // Sidebar's isCustom prop, which uses this to change its header text.
+  outlineIsCustom: boolean
   modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
 }
 
@@ -281,7 +285,7 @@ export function App() {
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
         dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
-        error: null, outline: null, modified: false,
+        error: null, outline: null, outlineIsCustom: false, modified: false,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -297,15 +301,15 @@ export function App() {
           if (outline.length === 0) {
             const custom = await invoke<string | null>('get_custom_outline', { path: target_path }).catch(() => null)
             if (custom) {
-              patch_doc(target_path, { outline: parse_custom_outline(custom) })
+              patch_doc(target_path, { outline: parse_custom_outline(custom), outlineIsCustom: true })
               return
             }
           }
-          patch_doc(target_path, { outline })
+          patch_doc(target_path, { outline, outlineIsCustom: false })
           if (outline.length === 0) set_panel('thumbnails')
         })
         .catch(() => {
-          patch_doc(target_path, { outline: [] })
+          patch_doc(target_path, { outline: [], outlineIsCustom: false })
           set_panel('thumbnails')
         })
       // We don't compute the default zoom (Fit Page) here — for a document
@@ -904,7 +908,7 @@ export function App() {
         {!presentation && sidebar_visible && (
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }} onContextMenu={(e) => e.preventDefault()}>
           {panel === 'pages' && (
-            <Sidebar outline={active?.outline ?? null} activePage={active?.pageIndex ?? 0}
+            <Sidebar outline={active?.outline ?? null} isCustom={active?.outlineIsCustom ?? false} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
           )}
           {panel === 'thumbnails' && (
@@ -1009,9 +1013,14 @@ export function App() {
             onChanged={() => { if (active) patch_doc(active.path, { modified: true }) }}
             onOutlineSaved={(raw) => {
               if (!active) return
-              patch_doc(active.path, { outline: parse_custom_outline(raw) })
+              patch_doc(active.path, { outline: parse_custom_outline(raw), outlineIsCustom: true })
               set_panel('pages')
               update_sidebar_visible(true)
+            }}
+            onOutlineDeleted={() => {
+              if (!active) return
+              patch_doc(active.path, { outline: [], outlineIsCustom: false })
+              if (panel === 'pages') set_panel('thumbnails')
             }}
           />
         )}

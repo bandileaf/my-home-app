@@ -305,17 +305,6 @@ button { cursor: pointer; }
 .pdf-ai-keep-btn:hover, .pdf-ai-outline-btn:hover { background: var(--pdf-bg); }
 .pdf-ai-keep-btn:disabled, .pdf-ai-outline-btn:disabled { opacity: 0.45; cursor: default; }
 
-/* Once an outline has actually been saved for this document, the OUTLINE
-   button switches to this app's accent color so it reads as "this
-   document already has an AI outline" at a glance, matching the "OUTLINE
-   by AI" label change. */
-.pdf-ai-outline-btn-saved {
-  border-color: var(--pdf-accent);
-  background: var(--pdf-accent);
-  color: #ffffff;
-}
-.pdf-ai-outline-btn-saved:hover { background: var(--pdf-accent); opacity: 0.92; }
-
 .pdf-ai-spin { animation: pdf-ai-spin-rotate 0.8s linear infinite; }
 @keyframes pdf-ai-spin-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 

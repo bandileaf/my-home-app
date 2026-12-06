@@ -39,15 +39,20 @@ function Node({ node, depth, activePage, onJump }: NodeProps) {
 
 interface SidebarProps {
   outline: OutlineNode[] | null
+  // True when `outline` came from the AI panel's OUTLINE feature (a PDF
+  // attachment this app wrote) rather than the document's own real
+  // PDF Outline — the header says so, since it's not something another
+  // PDF viewer would show.
+  isCustom: boolean
   activePage: number
   onJump: (pageIndex: number) => void
 }
 
 // Shows the PDF's table of contents (outline) as a tree, instead of thumbnail previews.
-export function Sidebar({ outline, activePage, onJump }: SidebarProps) {
+export function Sidebar({ outline, isCustom, activePage, onJump }: SidebarProps) {
   return (
     <div className="pdf-panel">
-      <div className="pdf-panel-header">Outline</div>
+      <div className="pdf-panel-header">{isCustom ? 'OUTLINE by AI' : 'Outline'}</div>
       <div
         className="pdf-outline"
         onMouseEnter={(e) => e.currentTarget.classList.add('scroll-hover')}

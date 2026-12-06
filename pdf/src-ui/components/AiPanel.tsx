@@ -27,6 +27,9 @@ interface AiPanelProps {
   // so the parent can turn it into the Sidebar's outline tree immediately
   // instead of waiting for the document to be reopened.
   onOutlineSaved: (raw: string) => void
+  // Fires after the Keep dialog's Delete wipes the custom outline too, so
+  // the parent can clear whatever it's showing in the Sidebar's Outline panel.
+  onOutlineDeleted: () => void
 }
 
 // Right-side panel mirroring the left Sidebar's own look (see .pdf-ai-panel
@@ -37,7 +40,7 @@ interface AiPanelProps {
 // never sees) live in Settings, not here — this panel is just the chat UI.
 // Width/resizing live in App.tsx (same split as the left Sidebar's own
 // resize handle) so a drag survives this component unmounting/remounting.
-export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged, onOutlineSaved }: AiPanelProps) {
+export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChanged, onOutlineSaved, onOutlineDeleted }: AiPanelProps) {
   const [question, set_question] = useState('')
   // A growing list, not a single answer — asking again appends a new turn
   // instead of overwriting the previous one, so the whole conversation for
@@ -206,10 +209,28 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
       .catch((e) => set_keep_error(String(e)))
   }
 
+  // Wipes everything this app may have written into the PDF — chat history
+  // and the custom outline alike — not just the conversation. This is the
+  // "something looks broken, undo whatever we added" recovery option, so
+  // it clears both rather than only the one the dialog happens to also be
+  // offering to save.
   function delete_kept() {
     if (!path) return
-    void invoke('delete_chat_history', { path })
-      .then(() => { onChanged(); set_turns([]); set_keep_dialog_open(false) })
+    const deleted_for_path = path
+    void Promise.all([
+      invoke('delete_chat_history', { path }),
+      invoke('delete_custom_outline', { path }),
+    ])
+      .then(() => {
+        onChanged()
+        set_turns([])
+        onOutlineDeleted()
+        set_keep_dialog_open(false)
+        if (path_ref.current === deleted_for_path) {
+          set_outline_saved(false)
+          set_outline_text('')
+        }
+      })
       .catch((e) => set_keep_error(String(e)))
   }
 
@@ -344,16 +365,12 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
           onChange={(e) => set_question(e.target.value)}
         />
         <div className="pdf-ai-input-actions">
-          <button
-            className={`pdf-ai-outline-btn ${outline_saved ? 'pdf-ai-outline-btn-saved' : ''}`}
-            onClick={open_outline}
-            disabled={!path}
-          >
-            {outline_saved ? 'OUTLINE by AI' : 'OUTLINE'}
+          <button className="pdf-ai-outline-btn" onClick={open_outline} disabled={!path}>
+            OUTLINE
           </button>
           <div className="pdf-modal-actions-group">
             <button className="pdf-ai-keep-btn" onClick={() => { set_keep_error(null); set_keep_dialog_open(true) }} disabled={!path}>
-              KEEP
+              MAINTAIN
             </button>
             <button className="pdf-ai-ask-btn" onClick={ask} disabled={!path || loading || !question.trim()}>
               {loading ? <Loader2 size={14} className="pdf-ai-spin" /> : 'Ask'}

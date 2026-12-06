@@ -491,6 +491,31 @@ async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), String> 
     result
 }
 
+// The same Delete option also wipes any saved custom outline — it's meant
+// as a general "undo whatever this app has written into this PDF" recovery
+// action (e.g. if the document ends up looking corrupted), not just a chat
+// history eraser. A no-op success if nothing was ever kept.
+#[tauri::command]
+async fn delete_custom_outline(path: String, state: AS<'_>) -> Result<(), String> {
+    let state = Arc::clone(state.inner());
+    let log_state = Arc::clone(&state);
+
+    let path_for_task = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = state.docs.lock().unwrap();
+        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
+        doc.delete_custom_outline().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match &result {
+        Ok(()) => log_state.log(&format!("delete_custom_outline: 성공 path={}", path)),
+        Err(e) => log_state.log(&format!("delete_custom_outline: 실패 path={} err={}", path, e)),
+    }
+    result
+}
+
 // points are already in that page's own PDF coordinates (same system as
 // add_highlight's rect) — the frontend samples and converts the drag's
 // mousemove points before sending them. Only changes the in-memory
@@ -1184,7 +1209,7 @@ pub fn run() {
             set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
             list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai,
             set_chat_history, get_chat_history, delete_chat_history, set_sidebar_visible, set_ai_panel_open,
-            generate_outline, get_custom_outline, set_custom_outline,
+            generate_outline, get_custom_outline, set_custom_outline, delete_custom_outline,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

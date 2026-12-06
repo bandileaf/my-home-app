@@ -865,6 +865,10 @@ impl Document {
     pub fn set_custom_outline(&mut self, raw: &str) -> Result<(), CoreError> {
         self.set_attachment(CUSTOM_OUTLINE_ATTACHMENT_NAME, raw)
     }
+
+    pub fn delete_custom_outline(&mut self) -> Result<(), CoreError> {
+        self.delete_attachment(CUSTOM_OUTLINE_ATTACHMENT_NAME)
+    }
 }
 
 const SNIPPET_CONTEXT_BYTES: usize = 40;
