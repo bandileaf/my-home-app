@@ -217,21 +217,28 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
   function delete_kept() {
     if (!path) return
     const deleted_for_path = path
-    void Promise.all([
+    void Promise.allSettled([
       invoke('delete_chat_history', { path }),
       invoke('delete_custom_outline', { path }),
-    ])
-      .then(() => {
-        onChanged()
-        set_turns([])
-        onOutlineDeleted()
-        set_keep_dialog_open(false)
-        if (path_ref.current === deleted_for_path) {
-          set_outline_saved(false)
-          set_outline_text('')
-        }
-      })
-      .catch((e) => set_keep_error(String(e)))
+    ]).then(([chat_result, outline_result]) => {
+      const failure = [chat_result, outline_result].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined
+      // Still reflect whichever of the two actually succeeded — the two
+      // backend mutations aren't transactional, so a partial failure
+      // shouldn't be reported as if nothing happened.
+      if (chat_result.status === 'fulfilled') onChanged()
+      if (outline_result.status === 'fulfilled') onOutlineDeleted()
+      // This panel instance isn't remounted per tab (see save_outline's own
+      // path_ref guard above) — these all affect this instance's shared,
+      // "whatever document is currently active" state, so none of them may
+      // apply if the user has since switched away from the document this
+      // delete was actually for.
+      if (path_ref.current === deleted_for_path) {
+        if (chat_result.status === 'fulfilled') set_turns([])
+        if (outline_result.status === 'fulfilled') { set_outline_saved(false); set_outline_text('') }
+        if (!failure) set_keep_dialog_open(false)
+        if (failure) set_keep_error(String(failure.reason))
+      }
+    })
   }
 
   useTestAction('AI_KEEP_DIALOG_OPEN', () => set_keep_dialog_open(true))
@@ -296,7 +303,7 @@ export function AiPanel({ path, onClose, width, resizing, onResizeStart, onChang
         <div className="pdf-modal-overlay" onClick={() => set_keep_dialog_open(false)}>
           <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pdf-modal-body">
-              This keeps the current conversation inside the PDF file. Some PDF viewers can't display this kind of attachment, which may cause compatibility issues. Continue?
+              Yes keeps the current conversation inside the PDF file. Some PDF viewers can't display this kind of attachment, which may cause compatibility issues. Delete removes both the kept conversation and the AI-generated outline — use it to undo whatever this app has written into the file if something looks wrong.
               {keep_error && <div className="pdf-ai-error">{keep_error}</div>}
             </div>
             <div className="pdf-modal-actions pdf-modal-actions-split">
