@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
   HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
-  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type PageSize,
+  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageSize,
 } from '../types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
@@ -133,6 +133,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   const [highlights, set_highlights] = useState<Record<string, HighlightInfo[]>>({})
   const highlights_pending_ref = useRef<Set<string>>(new Set())
   const [selected_highlight, set_selected_highlight] = useState<{ pageIndex: number; highlightIndex: number } | null>(null)
+  // Sidecar-backed highlights/strokes (meta_all_record) — unlike `highlights`
+  // above, fetched unconditionally (every page, regardless of edit/erase
+  // mode) since this is what actually draws their fill/stroke on screen; a
+  // legacy one needs no such thing, pdfium already baked it into the page
+  // bitmap. Same "keyed by refreshToken" cache-invalidation idea as highlights.
+  const [meta_marks, set_meta_marks] = useState<Record<string, MetaMarkInfo[]>>({})
+  const meta_marks_pending_ref = useRef<Set<string>>(new Set())
   const [images, set_images] = useState<Record<number, string>>({})
   const fresh_key_ref = useRef<Record<number, string>>({})
   const loading_ref = useRef<Set<string>>(new Set())
@@ -228,6 +235,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     retry_ref.current = {}; set_failed(new Set())
     set_text_rects({}); text_rects_pending_ref.current.clear(); set_hover_state(null)
     set_highlights({}); highlights_pending_ref.current.clear(); set_selected_highlight(null)
+    set_meta_marks({}); meta_marks_pending_ref.current.clear()
   }, [path])
 
   // When the document's content changes (e.g. a sticky note was saved), just
@@ -324,12 +332,25 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       .finally(() => { highlights_pending_ref.current.delete(key) })
   }
 
+  // Unconditional (unlike ensure_highlights) — a sidecar-backed mark needs
+  // this to show up on screen at all in plain viewing, not just edit/erase mode.
+  function ensure_meta_marks(idx: number) {
+    const key = `${idx}:${refreshToken}`
+    if (meta_marks[key] || meta_marks_pending_ref.current.has(key)) return
+    meta_marks_pending_ref.current.add(key)
+    invoke<MetaMarkInfo[]>('list_meta_marks', { path, pageIndex: idx })
+      .then((list) => set_meta_marks((prev) => ({ ...prev, [key]: list })))
+      .catch(() => {})
+      .finally(() => { meta_marks_pending_ref.current.delete(key) })
+  }
+
   useEffect(() => {
     if (row_h === 0) return
     const first_page = row_start * pages_per_row
     const last_page = Math.min(pageCount - 1, (row_end + 1) * pages_per_row - 1)
     for (let i = first_page; i <= last_page; i++) {
       ensure_loaded(i)
+      ensure_meta_marks(i)
       if (editMode || eraseMode) ensure_highlights(i)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -576,6 +597,57 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
     })
   }
 
+  // Sidecar-backed highlights/strokes (meta_all_record) — unlike a legacy
+  // highlight/stroke, pdfium never gets a chance to bake these into the page
+  // bitmap (they're never written as real page content objects), so this is
+  // the only thing that actually draws them. Mounted every time the page is
+  // shown, not just mid-drag like pdf-highlight-drag/pdf-draw-preview.
+  function render_meta_marks(idx: number) {
+    if (!pageSize) return null
+    const list = meta_marks[`${idx}:${refreshToken}`]
+    if (!list) return null
+    return list.map((m, i) => {
+      const [r, g, b] = m.color
+      if (m.kind === 'highlight') {
+        return m.rects.map(([l, bo, right, t], j) => {
+          const c1 = rotate_fraction(l / pageSize.width, 1 - bo / pageSize.height, rotation)
+          const c2 = rotate_fraction(right / pageSize.width, 1 - t / pageSize.height, rotation)
+          return (
+            <div
+              key={`${i}-${j}`}
+              className="pdf-meta-highlight"
+              style={{
+                left: Math.min(c1.u, c2.u) * page_w,
+                top: Math.min(c1.v, c2.v) * page_h,
+                width: Math.abs(c2.u - c1.u) * page_w,
+                height: Math.abs(c2.v - c1.v) * page_h,
+                background: `rgba(${r}, ${g}, ${b}, 0.43)`,
+              }}
+            />
+          )
+        })
+      }
+      const points = m.points
+        .map(([x, y]) => {
+          const { u, v } = rotate_fraction(x / pageSize.width, 1 - y / pageSize.height, rotation)
+          return `${u * page_w},${v * page_h}`
+        })
+        .join(' ')
+      return (
+        <svg key={i} className="pdf-meta-drawing" width={page_w} height={page_h}>
+          <polyline
+            points={points}
+            fill="none"
+            stroke={`rgb(${r}, ${g}, ${b})`}
+            strokeWidth={((m.widthPt ?? 2) * dpi) / 72}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    })
+  }
+
   // pdfium's own icon for these annotations is hidden (see core's
   // add_text_annotation) — this draws our own in its place, centered on the
   // same square footprint, so it survives rotation/zoom like any other overlay.
@@ -671,6 +743,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                       Loading page {idx + 1}...
                     </div>
                   )}
+                  {render_meta_marks(idx)}
                   {render_marks(idx)}
                   {drag_select && drag_select.pageIndex === idx && highlight_preview_boxes(idx, drag_select).map((box, i) => {
                     const [r, g, b] = HIGHLIGHT_COLOR_RGB[highlightColor]

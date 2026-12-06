@@ -70,6 +70,23 @@ export interface HighlightInfo {
   bottomPt: number
   rightPt: number
   topPt: number
+  // Only set for a sidecar-backed entry merged in when meta_all_record is
+  // on — a legacy pdfium-scanned entry never tracked its color, since
+  // pdfium already bakes the real fill/stroke into the page bitmap.
+  color?: [number, number, number]
+}
+
+// A sidecar-backed highlight/stroke's full detail (not just a bbox, unlike
+// HighlightInfo) — fetched unconditionally so it can be drawn on top of the
+// plain page bitmap, since pdfium never gets a chance to bake its appearance
+// in the way it does for a legacy highlight/stroke.
+export interface MetaMarkInfo {
+  pageIndex: number
+  kind: 'highlight' | 'drawing'
+  rects: [number, number, number, number][]
+  points: [number, number][]
+  color: [number, number, number]
+  widthPt: number | null
 }
 
 // How mark/note markers show up on the page: 'expanded' draws the icon plus

@@ -54,6 +54,10 @@ pub struct AppState {
     // see session.rs for why. No Settings UI; this is a deliberate manual
     // session.toml edit.
     pub readonly_file: Mutex<bool>,
+    // Same idea as readonly_file, for the pencil/highlighter/bookmark/
+    // sticky-note commands instead of AI Keep/Outline. Independent flag —
+    // see session.rs.
+    pub meta_all_record: Mutex<bool>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used
@@ -358,12 +362,29 @@ fn print_pdf(_path: String) -> Result<(), String> {
 async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let meta_all_record = *state.meta_all_record.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())
+        if meta_all_record {
+            let (left, bottom) = doc.clamp_mark_bounds(page_index, x, y).map_err(|e| e.to_string())?;
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            data.annotations.push(sidecar::SidecarAnnotation {
+                id: sidecar::new_id(),
+                page_index,
+                kind: "note".to_string(),
+                text,
+                x_pt: left,
+                y_pt: bottom,
+                created_at: Some(chrono::Utc::now().timestamp()),
+            });
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        } else {
+            doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -384,12 +405,35 @@ async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: 
 async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let meta_all_record = *state.meta_all_record.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_bookmark(page_index, y).map_err(|e| e.to_string())
+        if meta_all_record {
+            let text = doc.line_text_near(page_index, y).map_err(|e| e.to_string())?;
+            let width_pt = doc.page_size(page_index).map_err(|e| e.to_string())?.width;
+            // Same "icon at the right edge of this line" placement as the
+            // real-pdfium path: add_bookmark passes width_pt as the icon's x
+            // so add_text_annotation's own clamp pins it to the right edge.
+            let (left, bottom) = doc.clamp_mark_bounds(page_index, width_pt, y).map_err(|e| e.to_string())?;
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            data.annotations.push(sidecar::SidecarAnnotation {
+                id: sidecar::new_id(),
+                page_index,
+                kind: "bookmark".to_string(),
+                text: text.clone(),
+                x_pt: left,
+                y_pt: bottom,
+                created_at: Some(chrono::Utc::now().timestamp()),
+            });
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())?;
+            Ok(text)
+        } else {
+            doc.add_bookmark(page_index, y).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -414,12 +458,33 @@ async fn add_highlight(
 ) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let meta_all_record = *state.meta_all_record.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_highlight(page_index, (left, bottom, right, top), color).map_err(|e| e.to_string())
+        if meta_all_record {
+            // Same per-line narrowing add_highlight itself does, without
+            // touching the page at all.
+            let found = doc.text_line_rects_in_rect(page_index, (left, bottom, right, top)).map_err(|e| e.to_string())?;
+            let rects = if found.is_empty() { vec![(left, bottom, right, top)] } else { found };
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            data.marks.push(sidecar::SidecarMark {
+                id: sidecar::new_id(),
+                page_index,
+                kind: "highlight".to_string(),
+                rects,
+                points: Vec::new(),
+                color,
+                width_pt: None,
+                created_at: Some(chrono::Utc::now().timestamp()),
+            });
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        } else {
+            doc.add_highlight(page_index, (left, bottom, right, top), color).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -562,12 +627,34 @@ async fn add_drawing(
 ) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
+    let meta_all_record = *state.meta_all_record.lock().unwrap();
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.add_drawing(page_index, &points, color, width_pt).map_err(|e| e.to_string())
+        if meta_all_record {
+            // Same length check core::Document::add_drawing itself makes —
+            // no need to touch the page at all, a stroke is pure geometry.
+            if points.len() < 2 {
+                return Err("Not enough points to draw".to_string());
+            }
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            data.marks.push(sidecar::SidecarMark {
+                id: sidecar::new_id(),
+                page_index,
+                kind: "drawing".to_string(),
+                rects: Vec::new(),
+                points,
+                color,
+                width_pt: Some(width_pt),
+                created_at: Some(chrono::Utc::now().timestamp()),
+            });
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        } else {
+            let guard = state.docs.lock().unwrap();
+            let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+            doc.add_drawing(page_index, &points, color, width_pt).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -587,7 +674,20 @@ async fn list_highlights(path: String, page_index: usize, state: AS<'_>) -> Resu
     tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
-        Ok(doc.list_highlights(page_index))
+        let mut list = doc.list_highlights(page_index);
+        // Sidecar-backed marks (meta_all_record) are always merged in after
+        // the legacy ones, regardless of the flag's current value — it only
+        // ever controls where a *new* highlight/stroke is written, not which
+        // existing ones are visible. highlight_index continuing from the
+        // legacy count keeps the same "position in this call's own list, not
+        // a stable id" contract delete_highlight already relies on.
+        let sidecar_data = sidecar::read(std::path::Path::new(&path));
+        for mark in sidecar_data.marks.iter().filter(|m| m.page_index == page_index) {
+            let (left_pt, bottom_pt, right_pt, top_pt) = mark.bounds();
+            let highlight_index = list.len();
+            list.push(HighlightInfo { page_index, highlight_index, left_pt, bottom_pt, right_pt, top_pt, color: Some(mark.color) });
+        }
+        Ok(list)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -606,7 +706,27 @@ async fn delete_highlight(path: String, page_index: usize, highlight_index: usiz
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.delete_highlight(page_index, highlight_index).map_err(|e| e.to_string())
+        // highlight_index addresses the same merged legacy-then-sidecar list
+        // list_highlights just returned — resolve which half it falls in the
+        // same way, by recomputing the legacy count.
+        let legacy_count = doc.list_highlights(page_index).len();
+        if highlight_index < legacy_count {
+            doc.delete_highlight(page_index, highlight_index).map_err(|e| e.to_string())
+        } else {
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            let target = highlight_index - legacy_count;
+            let real_index = data
+                .marks
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.page_index == page_index)
+                .nth(target)
+                .map(|(i, _)| i)
+                .ok_or_else(|| "No highlight at that index".to_string())?;
+            data.marks.remove(real_index);
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -630,9 +750,44 @@ async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, state
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.delete_object_at(page_index, x, y).map_err(|e| e.to_string())
+        let hit = {
+            let guard = state.docs.lock().unwrap();
+            let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+            doc.delete_object_at(page_index, x, y).map_err(|e| e.to_string())?
+        };
+        if hit {
+            return Ok(true);
+        }
+        // Not a legacy hit — fall back to a sidecar-backed mark on this page,
+        // same tolerance core::Document::delete_object_at uses, topmost
+        // (most recently added) first.
+        const CLICK_TOLERANCE_PT: f32 = 3.0;
+        let pdf_path = std::path::Path::new(&path_for_task);
+        let mut data = sidecar::read(pdf_path);
+        let hit_index = data
+            .marks
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, m)| {
+                m.page_index == page_index
+                    && match m.kind.as_str() {
+                        "highlight" => m.rects.iter().any(|&(l, b, r, t)| {
+                            x >= l - CLICK_TOLERANCE_PT && x <= r + CLICK_TOLERANCE_PT && y >= b - CLICK_TOLERANCE_PT && y <= t + CLICK_TOLERANCE_PT
+                        }),
+                        "drawing" => sidecar::point_near_polyline(x, y, &m.points, CLICK_TOLERANCE_PT),
+                        _ => false,
+                    }
+            })
+            .map(|(i, _)| i);
+        match hit_index {
+            Some(i) => {
+                data.marks.remove(i);
+                sidecar::write(pdf_path, &data).map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -642,6 +797,39 @@ async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, state
         Err(e) => log_state.log(&format!("delete_object_at: 실패 path={} page_index={} err={}", path, page_index, e)),
     }
     result
+}
+
+// Full detail (not just a bbox, unlike HighlightInfo) of a sidecar-backed
+// highlight/stroke on one page — this is the only thing a legacy, real-PDF
+// highlight/stroke doesn't need: pdfium already baked its appearance into
+// the page bitmap, so render_page_png shows it with no extra data required.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MetaMarkInfo {
+    page_index: usize,
+    kind: String,
+    rects: Vec<(f32, f32, f32, f32)>,
+    points: Vec<(f32, f32)>,
+    color: (u8, u8, u8),
+    width_pt: Option<f32>,
+}
+
+// Fetched unconditionally (not just in edit/erase mode, unlike
+// list_highlights) by the viewer's normal render path, so a sidecar-backed
+// highlight/stroke actually shows up on screen in plain viewing too.
+#[tauri::command]
+async fn list_meta_marks(path: String, page_index: usize) -> Result<Vec<MetaMarkInfo>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = sidecar::read(std::path::Path::new(&path));
+        Ok(data
+            .marks
+            .into_iter()
+            .filter(|m| m.page_index == page_index)
+            .map(|m| MetaMarkInfo { page_index: m.page_index, kind: m.kind, rects: m.rects, points: m.points, color: m.color, width_pt: m.width_pt })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Every text line's rect on that page, in its own PDF coordinates — the
@@ -667,7 +855,31 @@ async fn list_annotations(path: String, state: AS<'_>) -> Result<Vec<AnnotationI
     tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
-        Ok(doc.list_annotations())
+        let mut list = doc.list_annotations();
+        // Sidecar-backed annotations (meta_all_record) are always merged in
+        // after that page's legacy ones, regardless of the flag's current
+        // value — same policy as list_highlights. annotation_index per page
+        // continues from that page's own legacy count, in the sidecar's own
+        // stored (insertion) order.
+        let mut legacy_counts: HashMap<usize, usize> = HashMap::new();
+        for a in &list {
+            *legacy_counts.entry(a.page_index).or_insert(0) += 1;
+        }
+        let sidecar_data = sidecar::read(std::path::Path::new(&path));
+        for ann in &sidecar_data.annotations {
+            let count = legacy_counts.entry(ann.page_index).or_insert(0);
+            list.push(AnnotationInfo {
+                page_index: ann.page_index,
+                annotation_index: *count,
+                kind: ann.kind.clone(),
+                text: ann.text.clone(),
+                x_pt: ann.x_pt,
+                y_pt: ann.y_pt,
+                created_at: ann.created_at,
+            });
+            *count += 1;
+        }
+        Ok(list)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -685,7 +897,27 @@ async fn delete_annotation(path: String, page_index: usize, annotation_index: us
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())
+        // annotation_index addresses the same merged legacy-then-sidecar
+        // list list_annotations just returned for this page — resolve which
+        // half it falls in the same way, by recomputing that page's legacy count.
+        let legacy_count = doc.list_annotations().into_iter().filter(|a| a.page_index == page_index).count();
+        if annotation_index < legacy_count {
+            doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())
+        } else {
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            let target = annotation_index - legacy_count;
+            let real_index = data
+                .annotations
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| a.page_index == page_index)
+                .nth(target)
+                .map(|(i, _)| i)
+                .ok_or_else(|| "No annotation at that index".to_string())?;
+            data.annotations.remove(real_index);
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -710,7 +942,25 @@ async fn update_annotation(path: String, page_index: usize, annotation_index: us
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.update_annotation(page_index, annotation_index, &kind, &text).map_err(|e| e.to_string())
+        let legacy_count = doc.list_annotations().into_iter().filter(|a| a.page_index == page_index).count();
+        if annotation_index < legacy_count {
+            doc.update_annotation(page_index, annotation_index, &kind, &text).map_err(|e| e.to_string())
+        } else {
+            let pdf_path = std::path::Path::new(&path_for_task);
+            let mut data = sidecar::read(pdf_path);
+            let target = annotation_index - legacy_count;
+            let real_index = data
+                .annotations
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| a.page_index == page_index)
+                .nth(target)
+                .map(|(i, _)| i)
+                .ok_or_else(|| "No annotation at that index".to_string())?;
+            data.annotations[real_index].kind = kind;
+            data.annotations[real_index].text = text;
+            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -1249,12 +1499,13 @@ pub fn run() {
             sidebar_visible: Mutex::new(loaded_session.sidebar_visible.unwrap_or(true)),
             ai_panel_open: Mutex::new(loaded_session.ai_panel_open.unwrap_or(false)),
             readonly_file: Mutex::new(loaded_session.readonly_file.unwrap_or(true)),
+            meta_all_record: Mutex::new(loaded_session.meta_all_record.unwrap_or(true)),
         }))
         .invoke_handler(tauri::generate_handler![
             open_pdf, render_page, get_page_size, get_outline, search_pdf, close_pdf, print_pdf, add_sticky_note, save_pdf, save_page_image,
             take_startup_state, set_session_tabs, add_bookmark, list_annotations, delete_annotation, update_annotation, set_mark_display, confirm_close,
             set_annotation_sort, set_last_open_dir, set_activity_bar, add_highlight, get_text_rects,
-            list_highlights, delete_highlight, add_drawing, delete_object_at, set_ai_executor, set_ai_source, ask_ai,
+            list_highlights, delete_highlight, add_drawing, delete_object_at, list_meta_marks, set_ai_executor, set_ai_source, ask_ai,
             set_chat_history, get_chat_history, delete_chat_history, set_sidebar_visible, set_ai_panel_open,
             generate_outline, get_custom_outline, set_custom_outline, delete_custom_outline,
         ])
@@ -1306,10 +1557,12 @@ pub fn run() {
                     let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
                     let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
                     let readonly_file = app_state.as_ref().map(|s| *s.readonly_file.lock().unwrap());
+                    let meta_all_record = app_state.as_ref().map(|s| *s.meta_all_record.lock().unwrap());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         notes_sort, bookmarks_sort, last_open_dir, activity_bar,
                         ai_executor, ai_source, sidebar_visible, ai_panel_open, readonly_file,
+                        meta_all_record,
                     });
                 }
             });

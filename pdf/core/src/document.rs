@@ -221,6 +221,13 @@ pub struct HighlightInfo {
     pub right_pt: f32,
     #[serde(rename = "topPt")]
     pub top_pt: f32,
+    // Only set (by lib.rs, not by this struct's own core-side constructor
+    // below) for a sidecar-backed entry merged in when meta_all_record is
+    // on — a legacy pdfium-scanned entry never tracked its color, so there's
+    // nothing to show here even though it's still visible, baked into the
+    // page bitmap. The frontend's new fill-overlay rendering uses this to
+    // tell which entries it needs to draw itself.
+    pub color: Option<(u8, u8, u8)>,
 }
 
 pub struct Document {
@@ -316,6 +323,21 @@ impl Document {
         }
     }
 
+    // The square mark icon's clamped (left, bottom) for a click at (x_pt,
+    // y_pt) — same coordinate system as add_text_annotation (that page's
+    // own, origin bottom-left). Split out so the sidecar-backed path (when
+    // meta_all_record is on) can place its own icon identically without
+    // going through pdfium at all.
+    pub fn clamp_mark_bounds(&self, page_index: usize, x_pt: f32, y_pt: f32) -> Result<(f32, f32), CoreError> {
+        let page = self.page_at(page_index)?;
+        let size = STICKY_NOTE_SIZE;
+        let width_pt = page.width().value;
+        let height_pt = page.height().value;
+        let left = x_pt.clamp(0.0, (width_pt - size).max(0.0));
+        let bottom = (y_pt - size / 2.0).clamp(0.0, (height_pt - size).max(0.0));
+        Ok((left, bottom))
+    }
+
     // x_pt/y_pt are in that page's own PDF coordinates (origin bottom-left,
     // rotation not applied) — the frontend inverts whatever rotation/dpi it's
     // currently viewing at before sending this. We center a square icon of one
@@ -323,10 +345,7 @@ impl Document {
     pub fn add_text_annotation(&self, page_index: usize, x_pt: f32, y_pt: f32, text: &str) -> Result<(), CoreError> {
         let mut page = self.page_at(page_index)?;
         let size = STICKY_NOTE_SIZE;
-        let width_pt = page.width().value;
-        let height_pt = page.height().value;
-        let left = x_pt.clamp(0.0, (width_pt - size).max(0.0));
-        let bottom = (y_pt - size / 2.0).clamp(0.0, (height_pt - size).max(0.0));
+        let (left, bottom) = self.clamp_mark_bounds(page_index, x_pt, y_pt)?;
         let bounds = PdfRect::new_from_values(bottom, left, bottom + size, left + size);
 
         let mut annotation = page
@@ -364,19 +383,28 @@ impl Document {
         (0..self.page_count()).find(|&i| self.page_at(i).is_err())
     }
 
-    // Pulls the text of the "line" near the right-clicked point to use as the
-    // bookmark's label, and places the mark icon at the right edge of that
-    // line (the page's right edge). y_pt uses the same coordinate system as
-    // add_text_annotation (that page's own, origin bottom-left). We pass
-    // width_pt as the icon's x so add_text_annotation's own clamp pins it to
-    // the right edge for us.
-    pub fn add_bookmark(&self, page_index: usize, y_pt: f32) -> Result<String, CoreError> {
+    // The text of the "line" near y_pt, used as a bookmark's label — split out
+    // so the sidecar-backed path (when meta_all_record is on) can compute the
+    // same label without creating a real pdfium annotation at all. Same
+    // coordinate system as add_text_annotation (that page's own, origin
+    // bottom-left).
+    pub fn line_text_near(&self, page_index: usize, y_pt: f32) -> Result<String, CoreError> {
         const LINE_BAND: f32 = 7.0;
         let page = self.page_at(page_index)?;
         let width_pt = page.width().value;
         let rect = PdfRect::new_from_values((y_pt - LINE_BAND).max(0.0), 0.0, y_pt + LINE_BAND, width_pt);
         let line_text = page.text().map_err(|e| CoreError::Render(e.to_string()))?.inside_rect(rect);
-        let line_text = line_text.trim().to_string();
+        Ok(line_text.trim().to_string())
+    }
+
+    // Places the mark icon at the right edge of the line near the
+    // right-clicked point (the page's right edge). We pass width_pt as the
+    // icon's x so add_text_annotation's own clamp pins it to the right edge
+    // for us.
+    pub fn add_bookmark(&self, page_index: usize, y_pt: f32) -> Result<String, CoreError> {
+        let page = self.page_at(page_index)?;
+        let width_pt = page.width().value;
+        let line_text = self.line_text_near(page_index, y_pt)?;
 
         self.add_text_annotation(page_index, width_pt, y_pt, &format!("{BOOKMARK_PREFIX}{line_text}"))?;
         Ok(line_text)
@@ -541,7 +569,7 @@ impl Document {
                     r = r.max(right);
                     t = t.max(top);
                 }
-                HighlightInfo { page_index, highlight_index, left_pt: l, bottom_pt: b, right_pt: r, top_pt: t }
+                HighlightInfo { page_index, highlight_index, left_pt: l, bottom_pt: b, right_pt: r, top_pt: t, color: None }
             })
             .collect()
     }

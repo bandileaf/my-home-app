@@ -754,6 +754,28 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 
+/* A sidecar-backed highlight (meta_all_record) — unlike pdf-highlight-drag's
+   drag preview, this is the actual saved mark: pdfium never gets a chance to
+   bake it into the page bitmap (it isn't a real page content object), so
+   this is drawn every time the page is shown, not just mid-drag. Multiply
+   blend matches core's own HIGHLIGHT_FILL_ALPHA look for a legacy highlight. */
+.pdf-meta-highlight {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+/* A sidecar-backed pencil stroke (meta_all_record) — same idea as
+   pdf-meta-highlight but for add_drawing's path instead of add_highlight's
+   rects; stays mounted permanently rather than only mid-drag like
+   pdf-draw-preview. */
+.pdf-meta-drawing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
 /* Edit mode's per-highlight outline (Viewer.tsx's highlight_outline_boxes) —
    dashed by default, bolder/denser when selected. Unlike pdf-highlight-drag
    this needs pointer-events so clicking one can select it. */
