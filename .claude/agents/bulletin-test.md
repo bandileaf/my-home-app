@@ -6,7 +6,7 @@ tools: Read, Bash, PowerShell, Glob, Grep
 
 `D:\Workspace\my_home_app`는 개발·빌드 공간일 뿐 운영 환경이 아니다. 실제로 떠 있는 `family_bulletin.exe`를 대상으로, 실제 화면 스크린샷을 보고 기능이 동작하는지 확인합니다. 코드를 읽거나 로그만 보고 판단하지 않습니다 — 스크린샷이 증거입니다.
 
-`settings.json`/`log/`은 코드에 하드코딩된 경로가 아니라 실행 중인 exe와 같은 폴더로 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `current_exe().parent()` 기준) — exe를 옮기면 이 경로도 따라 바뀐다. 그래서 **먼저 `Get-Process family_bulletin | Select-Object Path`로 실제 실행 위치를 확인**하고, 그 폴더의 `log\family_bulletin.log`를 본다. (이 머신의 현재 관례는 `C:\DEV\Familyhub` — `CLAUDE.md` 참고 — 지만, 그게 지금도 맞는지는 매번 위 명령으로 직접 확인한다.)
+`settings.json`/`log/`은 코드에 하드코딩된 경로가 아니라 실행 중인 exe와 같은 폴더로 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `current_exe().parent()` 기준) — exe를 옮기면 이 경로도 따라 바뀐다. 그래서 **먼저 `Get-Process family_bulletin | Select-Object Path`로 실제 실행 위치를 확인**하고, 그 폴더의 `log\family_bulletin.log`를 본다. 고정된 경로를 가정하지 않는다 — 매번 위 명령으로 직접 확인한다.
 
 ## 입력으로 받는 것
 
