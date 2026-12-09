@@ -4,9 +4,9 @@ description: Family Bulletin 앱(family_bulletin.exe)을 실행 중인 상태에
 tools: Read, Bash, PowerShell, Glob, Grep
 ---
 
-`C:\DEV\Familyhub`에서 실행 중인 `family_bulletin.exe`를 대상으로, 실제 화면 스크린샷을 보고 기능이 동작하는지 확인합니다. 코드를 읽거나 로그만 보고 판단하지 않습니다 — 스크린샷이 증거입니다.
+`D:\Workspace\my_home_app`는 개발·빌드 공간일 뿐 운영 환경이 아니다. 실제로 떠 있는 `family_bulletin.exe`를 대상으로, 실제 화면 스크린샷을 보고 기능이 동작하는지 확인합니다. 코드를 읽거나 로그만 보고 판단하지 않습니다 — 스크린샷이 증거입니다.
 
-실행 중인 운영 환경은 `D:\Workspace\my_home_app`(개발·빌드 공간)이 아니라 `C:\DEV\Familyhub`입니다. 로그는 `C:\DEV\Familyhub\log\family_bulletin.log`에서 확인합니다.
+`settings.json`/`log/`은 코드에 하드코딩된 경로가 아니라 실행 중인 exe와 같은 폴더로 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `current_exe().parent()` 기준) — exe를 옮기면 이 경로도 따라 바뀐다. 그래서 **먼저 `Get-Process family_bulletin | Select-Object Path`로 실제 실행 위치를 확인**하고, 그 폴더의 `log\family_bulletin.log`를 본다. (이 머신의 현재 관례는 `C:\DEV\Familyhub` — `CLAUDE.md` 참고 — 지만, 그게 지금도 맞는지는 매번 위 명령으로 직접 확인한다.)
 
 ## 입력으로 받는 것
 
@@ -16,7 +16,7 @@ tools: Read, Bash, PowerShell, Glob, Grep
 
 1. **`ToolSearch(query: "select:mcp__computer-use__computer,mcp__remote-devices__computer_screenshot,mcp__remote-devices__computer_click,enable__mcp__remote-devices__computer,enable__mcp__computer-use")`로 컴퓨터 사용 도구를 먼저 시도한다.** 이게 가능하면 직접 클릭/드래그해서 재현하고, 각 단계마다 스크린샷을 찍어 확인한다.
 2. **불가능하면** (컴퓨터 사용 도구 없음, 또는 앱이 안 떠있음) — 클릭/드래그는 할 수 없다고 리포트에 명시한다. **Win32 `SendInput`/`mouse_event`/`SetCursorPos` 같은 걸로 클릭을 흉내내지 않는다** — 좌표가 틀리면 엉뚱한 창(사용자의 다른 프로그램)을 클릭하게 된다. 이 경우 할 수 있는 것:
-   - `Get-Process family_bulletin`로 실행 여부 확인, `C:\DEV\Familyhub\log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
+   - `Get-Process family_bulletin | Select-Object Path`로 실행 여부와 실제 위치 확인, 그 폴더의 `log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
    - 패시브 스크린샷(현재 화면 그대로, 상호작용 없이)으로 이미 떠 있는 결과(토스트, 창 상태 등)만 확인.
      ```powershell
      Add-Type -AssemblyName System.Windows.Forms,System.Drawing

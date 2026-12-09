@@ -9,6 +9,7 @@ FamilyHub: a home hub for sharing all the software a family needs. `media` is th
 - **이 프로젝트(`D:\Workspace\my_home_app`)는 개발·테스트 공간**이다. 코드 수정, 빌드, 테스트만 여기서 한다.
 - **실제 동작 확인과 로그 확인은 `C:\DEV\Familyhub` 에서 한다.** 실행 중인 `family_bulletin.exe`, `family_media.exe`, 실제 `settings.json`, `log/family_bulletin.log`, `log/family_media.log`, `bins/` 가 여기에 있다.
 - 동작 문제를 조사할 때는 `C:\DEV\Familyhub\log\` 의 로그를 먼저 본다. 이 프로젝트의 `release/` 폴더는 빌드 산출물일 뿐 운영 환경이 아니다.
+- `settings.json`/`log/`/`webview-data/` 경로는 코드에 하드코딩된 것이 아니라 실행 중인 exe와 같은 폴더로 매번 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `std::env::current_exe().parent()` 기준). `C:\DEV\Familyhub`는 현재 이 머신에서 exe를 그 위치에 두고 쓰는 설치 관례일 뿐이다 — exe를 옮기면 이 경로도 따라 바뀌므로, 실제 위치가 맞는지 의심되면 `Get-Process family_bulletin | Select-Object Path` 로 확인한다.
 
 ## Rules
 
