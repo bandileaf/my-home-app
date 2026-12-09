@@ -6,14 +6,12 @@ import { listen } from '@tauri-apps/api/event'
 import { useNotices } from './hooks/useNotices'
 import { useChat } from './hooks/useChat'
 import { useSchedules } from './hooks/useSchedules'
-import { useMenu } from './hooks/useMenu'
 import { useLiarGame } from './games/liar/useLiarGame'
 import { useUsers } from './hooks/useUsers'
 import { Sidebar } from './components/Sidebar'
 import { NoticePage } from './components/NoticePage'
 import { ChatPage } from './components/ChatPage'
 import { CalendarPage } from './components/CalendarPage'
-import { MenuPage } from './components/MenuPage'
 import { GamesPage } from './components/GamesPage'
 import { AdminPage } from './components/AdminPage'
 import { NoSettingsPage } from './components/NoSettingsPage'
@@ -27,7 +25,7 @@ import './dashboard.css'
 const DB_POLL_INTERVAL_MS = 500
 const DB_POLL_MAX_ATTEMPTS = 30
 
-const PAGES = ['notices', 'messenger', 'calendar', 'menu', 'games'] as const
+const PAGES = ['notices', 'messenger', 'calendar', 'games'] as const
 type Page = typeof PAGES[number] | 'admin'
 
 export function App() {
@@ -48,7 +46,6 @@ export function App() {
   const notice_hook    = useNotices()
   const chat_hook      = useChat()
   const schedule_hook  = useSchedules()
-  const menu_hook      = useMenu()
   const liar_hook      = useLiarGame()
   const { session, users, set_alias, set_avatar, refresh_users } = useUsers()
 
@@ -147,7 +144,7 @@ export function App() {
       </div>
       <div className="body-row">
         <Sidebar
-          active={page === 'messenger' ? 'messenger' : page === 'admin' ? 'admin' : page === 'calendar' ? 'calendar' : page === 'menu' ? 'menu' : page === 'games' ? 'games' : 'notices'}
+          active={page === 'messenger' ? 'messenger' : page === 'admin' ? 'admin' : page === 'calendar' ? 'calendar' : page === 'games' ? 'games' : 'notices'}
           session={session}
           hostname={session?.alias ?? hostname ?? '?'}
           users={users}
@@ -169,9 +166,6 @@ export function App() {
             )}
             {page === 'calendar' && (
               <CalendarPage session={session} hook={schedule_hook} get_profile={get_profile} />
-            )}
-            {page === 'menu' && (
-              <MenuPage session={session} get_profile={get_profile} hook={menu_hook} />
             )}
             {page === 'games' && (
               <GamesPage session={session} get_profile={get_profile} liar_hook={liar_hook} />

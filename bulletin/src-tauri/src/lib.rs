@@ -10,7 +10,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::menu::{Menu, MenuItem};
 
 use core::{db::DbClient, system::{self, Settings}, update, window::{WindowState, Page}, notify::{self, NotifyQueue, PendingEvents}, scheduler::{Scheduler, self}};
-use modules::{notice, chat, calendar, user, admin, menu, games};
+use modules::{notice, chat, calendar, user, admin, games};
 use modules::games::liar;
 
 pub struct TestHandle(pub std::sync::Mutex<Option<notify::UpdateHandle>>);
@@ -97,81 +97,6 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
-fn schedule_menu_close(state: Arc<AppState>, poll_id: String, deadline_ms: i64) {
-    let delay = (deadline_ms - now_ms()).max(0) as u64;
-    let label = format!("menu_close:{}", poll_id);
-    let state2 = state.clone();
-    let pid2 = poll_id.clone();
-    state.sched.after(&label, delay, move || async move {
-        let guard = state2.db.lock().await;
-        if let Some(db) = guard.as_ref() {
-            if let Ok(Some(poll)) = menu::get_poll(db, &pid2).await {
-                if !poll.closed {
-                    let _ = menu::close_poll(db, &pid2).await;
-                    state2.notify.menu(pid2.clone(), format!("마감: {}", poll.title));
-                }
-            }
-        }
-    });
-}
-
-#[tauri::command]
-async fn list_menu_polls(state: State<'_, Arc<AppState>>) -> Result<Vec<menu::MenuPoll>, String> {
-    let guard = state.db.lock().await;
-    let db = guard.as_ref().ok_or("no db")?;
-    menu::list_polls(db).await
-}
-
-#[tauri::command]
-async fn create_menu_poll(state: State<'_, Arc<AppState>>, title: String, deadline: i64) -> Result<menu::MenuPoll, String> {
-    let user_id = state.get_user_id().await?;
-    let poll = {
-        let guard = state.db.lock().await;
-        let db = guard.as_ref().ok_or("no db")?;
-        menu::create_poll(db, &user_id, &title, deadline).await?
-    };
-    schedule_menu_close(state.inner().clone(), poll.id.clone(), deadline);
-
-    let state2 = state.inner().clone();
-    let (uid2, pid2, title2) = (user_id.clone(), poll.id.clone(), title.clone());
-    tauri::async_runtime::spawn(async move {
-        let db = state2.db.lock().await.clone();
-        if let Some(db) = db {
-            menu::push_to_others(&db, &uid2, &pid2, &title2).await;
-        }
-    });
-
-    Ok(poll)
-}
-
-#[tauri::command]
-async fn add_menu_option(state: State<'_, Arc<AppState>>, poll_id: String, text: String) -> Result<(), String> {
-    let user_id = state.get_user_id().await?;
-    let guard = state.db.lock().await;
-    let db = guard.as_ref().ok_or("no db")?;
-    menu::add_option(db, &poll_id, &user_id, &text).await
-}
-
-#[tauri::command]
-async fn cast_menu_vote(state: State<'_, Arc<AppState>>, poll_id: String, option_id: String) -> Result<(), String> {
-    let user_id = state.get_user_id().await?;
-    let guard = state.db.lock().await;
-    let db = guard.as_ref().ok_or("no db")?;
-    menu::cast_vote(db, &poll_id, &user_id, &option_id).await
-}
-
-#[tauri::command]
-async fn delete_menu_poll(state: State<'_, Arc<AppState>>, poll_id: String) -> Result<(), String> {
-    let user_id = state.get_user_id().await?;
-    let guard = state.db.lock().await;
-    let db = guard.as_ref().ok_or("no db")?;
-    menu::delete_poll(db, &poll_id, &user_id).await
-}
-
-#[tauri::command]
-fn menu_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
-    menu::enter(state.inner().clone(), app);
-}
 
 fn spawn_liar_push(state: &State<'_, Arc<AppState>>, room_id: String, user_id: String) {
     let state2 = state.inner().clone();
@@ -882,18 +807,6 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
             app.emit("refresh", ()).ok();
             http_json(200, "{\"ok\":true}")
         }
-        ("POST", "/menu") => {
-            let b = match body { Some(b) if !b.is_empty() => b, _ => return http_json(400, r#"{"error":"no body"}"#) };
-            let v: serde_json::Value = match serde_json::from_str(b) {
-                Ok(v)  => v,
-                Err(_) => return http_json(400, r#"{"error":"invalid json"}"#),
-            };
-            let poll_id = v["poll_id"].as_str().unwrap_or("").to_string();
-            let title   = v["title"].as_str().unwrap_or("").to_string();
-            state.log(&format!("control: menu post poll_id={} title={}", poll_id, title));
-            state.notify.menu(poll_id, title);
-            http_json(200, "{\"ok\":true}")
-        }
         ("POST", "/game") => {
             app.emit("refresh", ()).ok();
             http_json(200, "{\"ok\":true}")
@@ -1082,22 +995,6 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
     *state.db.lock().await = Some(db);
     state.log("init: db ready");
     app.emit("refresh", ()).ok();
-
-    {
-        let guard = state.db.lock().await;
-        if let Some(db) = guard.as_ref() {
-            match menu::list_polls(db).await {
-                Ok(polls) => {
-                    let open_polls: Vec<_> = polls.into_iter().filter(|p| !p.closed).collect();
-                    state.log(&format!("init: {} open menu poll(s) to reschedule", open_polls.len()));
-                    for poll in open_polls {
-                        schedule_menu_close(state.clone(), poll.id, poll.deadline);
-                    }
-                }
-                Err(e) => state.log(&format!("init: menu poll list failed — {}", e)),
-            }
-        }
-    }
 
     let sp = state.settings_path.clone();
     let exe = std::env::current_exe().unwrap_or_default();
@@ -1294,7 +1191,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_notices, create_notice, create_reply, cast_vote, update_notice, delete_notice,
             notice_share_file, notice_add_files, notice_mark_downloaded,
-            list_menu_polls, create_menu_poll, add_menu_option, cast_menu_vote, delete_menu_poll, menu_enter,
             liar_get_room, liar_join, liar_leave, liar_toggle_ready, liar_open_voting, liar_cast_vote,
             liar_list_messages, liar_send_message, liar_reset,
             list_messages, send_message, delete_message, mark_read, chat_enter, chat_share_file, download_shared_file,

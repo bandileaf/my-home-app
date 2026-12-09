@@ -21,30 +21,6 @@ export interface Notice {
   votes: Vote[]
 }
 
-export interface MenuOption {
-  id: string
-  text: string
-  addedBy: string
-  addedAt: number
-}
-
-export interface MenuVote {
-  userId: string
-  optionId: string
-  votedAt: number
-}
-
-export interface MenuPoll {
-  id: string
-  createdBy: string
-  title: string
-  options: MenuOption[]
-  votes: MenuVote[]
-  deadline: number
-  closed: boolean
-  createdAt: number
-}
-
 export interface LiarParticipant {
   userId: string
   joinedAt: number
