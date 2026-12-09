@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, TrainFront, ExternalLink } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { useTestAction } from '../../test_action'
 
 interface TrainSearchPageProps {
   on_back: () => void
@@ -70,6 +71,9 @@ export function TrainSearchPage({ on_back }: TrainSearchPageProps) {
 
   const no_station = !suwon && !dongtan
   const passenger_label = PASSENGER_LABELS[passenger]
+
+  useTestAction('TRAIN_SEARCH', () => { if (!no_station) set_searched(true) })
+  useTestAction('TRAIN_BACK', on_back)
 
   const result_cols = useMemo(() => [
     { key: 'dep' as const, label: `가는 날 · ${fmt_label(dep_date)}` },

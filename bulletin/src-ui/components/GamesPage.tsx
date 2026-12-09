@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { VenetianMask, TrainFront } from 'lucide-react'
 import type { UserSession, UserProfile } from '../types'
 import type { useLiarGame } from '../games/liar/useLiarGame'
 import { LiarGamePage } from '../games/liar/LiarGamePage'
 import { TrainSearchPage } from '../games/train/TrainSearchPage'
+import { useTestAction } from '../test_action'
 
 type LiarHook = ReturnType<typeof useLiarGame>
 
@@ -42,6 +43,9 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
     if (long_pressed.current) { long_pressed.current = false; return }
     set_selected(key)
   }
+
+  useTestAction('OPEN_GAME_LIAR',  useCallback(() => handle_card_click('liar'),  []))
+  useTestAction('OPEN_GAME_TRAIN', useCallback(() => handle_card_click('train'), []))
 
   async function handle_reset(): Promise<void> {
     await liar_hook.reset()

@@ -21,6 +21,8 @@ tools: Read, Bash, PowerShell, Glob, Grep
    ```
    현재 등록된 id (authoritative한 목록은 `src-ui/`에서 `useTestAction(` grep — 이후 더 추가됐을 수 있음):
    - `NAV_NOTICES` / `NAV_MESSENGER` / `NAV_CALENDAR` / `NAV_GAMES` / `NAV_ADMIN` — Sidebar 탭 전환 (`Sidebar.tsx`)
+   - `OPEN_GAME_LIAR` / `OPEN_GAME_TRAIN` — 게임 목록에서 카드 선택 (`GamesPage.tsx`)
+   - `TRAIN_SEARCH` / `TRAIN_BACK` — 기차표 검색 페이지의 Search 버튼 / 뒤로가기 (`games/train/TrainSearchPage.tsx`)
 
    공지 작성, 채팅 전송 등 다른 버튼은 아직 id가 없다 — 필요한 id가 없으면 추측하지 말고 리포트에 "이 id 없음"이라고 쓴다. (새 id 추가는 실제 핸들러 옆에 `useTestAction` 한 줄 붙이는 구현 작업이라 이 에이전트의 일이 아니다.)
 
