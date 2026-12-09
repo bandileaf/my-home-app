@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { VenetianMask } from 'lucide-react'
+import { VenetianMask, TrainFront } from 'lucide-react'
 import type { UserSession, UserProfile } from '../types'
 import type { useLiarGame } from '../games/liar/useLiarGame'
 import { LiarGamePage } from '../games/liar/LiarGamePage'
+import { TrainSearchPage } from '../games/train/TrainSearchPage'
 
 type LiarHook = ReturnType<typeof useLiarGame>
 
@@ -12,7 +13,7 @@ interface GamesPageProps {
   liar_hook: LiarHook
 }
 
-type GameKey = 'liar'
+type GameKey = 'liar' | 'train'
 
 const LONG_PRESS_MS = 600
 
@@ -37,9 +38,9 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
     }
   }
 
-  function handle_card_click(): void {
+  function handle_card_click(key: GameKey): void {
     if (long_pressed.current) { long_pressed.current = false; return }
-    set_selected('liar')
+    set_selected(key)
   }
 
   async function handle_reset(): Promise<void> {
@@ -51,6 +52,9 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
   if (selected === 'liar') {
     return <LiarGamePage session={session} get_profile={get_profile} hook={liar_hook} on_back={() => set_selected(null)} />
   }
+  if (selected === 'train') {
+    return <TrainSearchPage on_back={() => set_selected(null)} />
+  }
 
   return (
     <div className="page">
@@ -60,7 +64,7 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
       <div className="games-grid">
         <div
           className="games-card"
-          onClick={handle_card_click}
+          onClick={() => handle_card_click('liar')}
           onMouseDown={start_press}
           onMouseUp={cancel_press}
           onMouseLeave={cancel_press}
@@ -70,6 +74,11 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
           <VenetianMask size={32} strokeWidth={1.3} />
           <div className="games-card-title">라이어 게임</div>
           <div className="games-card-desc">제시어를 모르는 라이어를 찾아내는 파티 게임</div>
+        </div>
+        <div className="games-card" onClick={() => handle_card_click('train')}>
+          <TrainFront size={32} strokeWidth={1.3} />
+          <div className="games-card-title">기차표 검색</div>
+          <div className="games-card-desc">목포행 KTX·SRT 조건을 정리하고 공식 사이트로 바로 연결</div>
         </div>
       </div>
 

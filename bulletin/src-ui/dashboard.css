@@ -1162,6 +1162,40 @@ body {
 }
 .liar-ghost-btn:hover { border-color: var(--text-faint); }
 
+.train-form { display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
+.train-form-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.train-form-label { font-size: 13px; font-weight: 700; color: var(--text-muted); width: 52px; flex-shrink: 0; }
+.train-arrow { font-size: 13px; color: var(--text-faint); }
+.train-select { width: auto; }
+
+.train-cal { border: 1px solid var(--page-border); border-radius: 14px; padding: 12px; }
+.train-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 4px; }
+.train-cal-cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; cursor: pointer; font-size: 13px; transition: background 0.1s;
+}
+.train-cal-cell:hover { background: var(--hover); }
+.train-cal-cell.cal-cell-empty { pointer-events: none; }
+.train-cal-cell.cal-cell-today { color: var(--accent-strong); font-weight: 700; }
+.train-cal-cell-sel { background: var(--accent); color: #fff !important; font-weight: 700; }
+.train-cal-cell-range { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.train-cal-hint { font-size: 12px; color: var(--text-faint); margin-top: 8px; }
+
+.train-search-btn { align-self: flex-start; background: var(--accent); }
+.train-search-btn:hover { background: var(--accent-strong); }
+
+.train-results { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.train-hint { font-size: 12px; color: var(--text-faint); line-height: 1.5; }
+.train-results-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.train-col { display: flex; flex-direction: column; gap: 10px; }
+.train-col-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.train-site-card {
+  border: 1px solid var(--card-border); background: var(--card-bg); border-radius: 12px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+}
+.train-site-route { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.train-open-btn { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 6px 14px; font-size: 13px; }
+
 .liar-reveal-card {
   background: var(--card-bg); border: 2px solid var(--page-border); border-radius: 20px;
   padding: 20px 20px; text-align: center;
