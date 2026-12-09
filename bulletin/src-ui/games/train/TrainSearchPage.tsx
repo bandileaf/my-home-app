@@ -72,8 +72,8 @@ export function TrainSearchPage({ on_back }: TrainSearchPageProps) {
   const passenger_label = PASSENGER_LABELS[passenger]
 
   const result_cols = useMemo(() => [
-    { key: 'dep' as const, label: `가는 날 · ${fmt_label(dep_date)}`, from: '목포', to_suwon: true },
-    { key: 'ret' as const, label: `오는 날 · ${fmt_label(ret_date)}`, from: '목포', to_suwon: false },
+    { key: 'dep' as const, label: `가는 날 · ${fmt_label(dep_date)}` },
+    { key: 'ret' as const, label: `오는 날 · ${fmt_label(ret_date)}` },
   ], [dep_date, ret_date])
 
   return (
