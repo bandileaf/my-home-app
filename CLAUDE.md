@@ -79,6 +79,10 @@ app starts
   7. hub.tag 갱신
 ```
 
+## bulletin: Test-Control Server (port 61811)
+
+`bulletin/src-tauri/src/lib.rs`의 `run_test_control` — `127.0.0.1` 전용, bulletin-test 에이전트가 UI를 클릭 없이 구동하기 위한 서버. `GET /status`, `POST /test-action` (`{"id": "..."}`) → 해당 id로 등록된 실제 버튼 핸들러 실행 (`src-ui/test_action.ts`의 `useTestAction`). id 추가는 실제 핸들러 옆에 `useTestAction` 한 줄.
+
 ## bulletin: Control Server (port 61799)
 
 `bulletin/src-tauri/src/lib.rs` — 모든 클라이언트가 시작 시 자동으로 HTTP 서버 실행.

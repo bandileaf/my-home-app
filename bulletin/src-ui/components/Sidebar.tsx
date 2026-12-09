@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { StickyNote, MessageCircle, Calendar, Gamepad2, ShieldCheck } from 'lucide-react'
 import type { UserSession, UserProfile } from '../types'
 import { ProfilePanel } from './ProfilePanel'
+import { useTestAction } from '../test_action'
 
 export type Section = 'notices' | 'messenger' | 'calendar' | 'games' | 'admin'
 
@@ -22,6 +23,13 @@ export function Sidebar({ active, session, hostname, is_admin, on_profile_save, 
 
   const name = session?.alias?.trim() || hostname || '?'
   const initials = name.slice(0, 2).toUpperCase()
+
+  // calls the exact functions the real tabs call below, nothing simulated separately.
+  useTestAction('NAV_NOTICES',   useCallback(() => on_section_change('notices'),   [on_section_change]))
+  useTestAction('NAV_MESSENGER', useCallback(() => on_section_change('messenger'), [on_section_change]))
+  useTestAction('NAV_CALENDAR',  useCallback(() => on_section_change('calendar'),  [on_section_change]))
+  useTestAction('NAV_GAMES',     useCallback(() => on_section_change('games'),     [on_section_change]))
+  useTestAction('NAV_ADMIN',     useCallback(() => on_section_change('admin'),     [on_section_change]))
 
   return (
     <>

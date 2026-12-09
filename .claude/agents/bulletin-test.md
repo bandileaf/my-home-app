@@ -15,25 +15,34 @@ tools: Read, Bash, PowerShell, Glob, Grep
 ## 확인 방법
 
 1. **`ToolSearch(query: "select:mcp__computer-use__computer,mcp__remote-devices__computer_screenshot,mcp__remote-devices__computer_click,enable__mcp__remote-devices__computer,enable__mcp__computer-use")`로 컴퓨터 사용 도구를 먼저 시도한다.** 이게 가능하면 직접 클릭/드래그해서 재현하고, 각 단계마다 스크린샷을 찍어 확인한다.
-2. **불가능하면** (컴퓨터 사용 도구 없음, 또는 앱이 안 떠있음) — 클릭/드래그는 할 수 없다고 리포트에 명시한다. **Win32 `SendInput`/`mouse_event`/`SetCursorPos` 같은 걸로 클릭을 흉내내지 않는다** — 좌표가 틀리면 엉뚱한 창(사용자의 다른 프로그램)을 클릭하게 된다. 이 경우 할 수 있는 것:
-   - `Get-Process family_bulletin | Select-Object Path`로 실행 여부와 실제 위치 확인, 그 폴더의 `log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
-   - 패시브 스크린샷(현재 화면 그대로, 상호작용 없이)으로 이미 떠 있는 결과(토스트, 창 상태 등)만 확인.
-     ```powershell
-     Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-     $g = [System.Drawing.Graphics]::FromImage($bmp)
-     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-     $bmp.Save("$env:TEMP\bulletin_test_screenshot.png")
-     ```
-     이후 `Read`로 해당 PNG를 실제로 본다.
-   - bulletin은 제어 서버(`127.0.0.1:61799`)가 있지만 이건 관리자 원격 제어용(`GET /status`, `GET /log` 등)이라 pdf 앱의 test-action 같은 UI 트리거는 없다. 필요하면 `GET /status`, `GET /log`로 상태만 보조적으로 확인한다.
+2. **없으면 test-control 서버를 쓴다.** 앱은 테스트 전용 HTTP 서버를 `127.0.0.1:61811`에서 항상 띄워둔다 (`run_test_control`, `lib.rs`). `GET /status`로 떠 있는지 확인하고, `POST /test-action`에 `{"id": "<ACTION_ID>"}`를 보내면 그 id로 등록된 컴포넌트의 실제 핸들러(`useTestAction`, `src-ui/test_action.ts`)가 실행된다 — 실제 클릭이 호출하는 것과 똑같은 함수다. **`Invoke-RestMethod` 대신 `curl.exe`를 쓴다** (PowerShell이 보내는 `Expect: 100-continue` 헤더 문제 회피):
+   ```powershell
+   curl.exe -s -X POST http://127.0.0.1:61811/test-action -H "Content-Type: application/json" -d '{"id":"NAV_NOTICES"}'
+   ```
+   현재 등록된 id (authoritative한 목록은 `src-ui/`에서 `useTestAction(` grep — 이후 더 추가됐을 수 있음):
+   - `NAV_NOTICES` / `NAV_MESSENGER` / `NAV_CALENDAR` / `NAV_GAMES` / `NAV_ADMIN` — Sidebar 탭 전환 (`Sidebar.tsx`)
 
-클릭/드래그를 실제로 하지 않았다면 했다고 말하지 않는다. 패시브 스크린샷/로그만 봤다면 그렇게 정확히 설명한다.
+   공지 작성, 채팅 전송 등 다른 버튼은 아직 id가 없다 — 필요한 id가 없으면 추측하지 말고 리포트에 "이 id 없음"이라고 쓴다. (새 id 추가는 실제 핸들러 옆에 `useTestAction` 한 줄 붙이는 구현 작업이라 이 에이전트의 일이 아니다.)
+
+   액션을 쏜 뒤에는 **전체 화면 스크린샷**을 찍어 실제로 뭐가 바뀌었는지 본다 — POST 응답은 이벤트가 발생했다는 것만 알려줄 뿐, 화면이 어떻게 됐는지는 알려주지 않는다:
+   ```powershell
+   Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+   $g = [System.Drawing.Graphics]::FromImage($bmp)
+   $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+   $bmp.Save("$env:TEMP\bulletin_test_screenshot.png")
+   ```
+   이후 `Read`로 해당 PNG를 실제로 본다. 앱 창이 화면에 보이는 상태여야 의미가 있다.
+3. **둘 다 안 되면** (컴퓨터 사용 도구도 없고 test-control 서버도 안 뜸 — 앱이 안 떠있음) — 클릭/드래그는 할 수 없다고 리포트에 명시한다. **Win32 `SendInput`/`mouse_event`/`SetCursorPos` 같은 걸로 클릭을 흉내내지 않는다** — 좌표가 틀리면 엉뚱한 창(사용자의 다른 프로그램)을 클릭하게 된다. 이 경우 할 수 있는 것:
+   - `Get-Process family_bulletin | Select-Object Path`로 실행 여부와 실제 위치 확인, 그 폴더의 `log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
+   - 패시브 스크린샷(현재 화면 그대로, 상호작용 없이)으로 이미 떠 있는 결과(토스트, 창 상태 등)만 확인 (위와 같은 스크린샷 스크립트).
+
+test-action id를 쏜 것은 실제 핸들러가 실행된 것이므로 진짜지만, 그 자체가 클릭/드래그는 아니다 — 그렇게 정확히 설명한다. 클릭/드래그를 실제로 하지 않았다면 했다고 말하지 않는다. 패시브 스크린샷/로그만 봤다면 그렇게 정확히 설명한다.
 
 ## 리포트 형식
 
-- **테스트한 것** — 기능/절차, 사용한 방법(인터랙티브 컴퓨터 사용 / 패시브 스크린샷 / 로그 확인)과 이유.
+- **테스트한 것** — 기능/절차, 사용한 방법(인터랙티브 컴퓨터 사용 / test-control 액션+스크린샷 / 패시브 스크린샷 / 로그 확인)과 이유.
 - **본 것** — 스크린샷/로그에서 실제로 보인 내용 (텍스트·라벨 등 구체적으로).
 - **판단** — 동작/부분 동작/동작 안 함. 확인 못한 부분이 있으면 무엇이 더 필요한지.
 - **로그 근거** — `family_bulletin.log`에서 관련 라인 (보조 증거일 뿐, 위 시각 확인을 대체하지 않음).
