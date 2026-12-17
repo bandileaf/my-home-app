@@ -8,8 +8,8 @@ import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
 import { is_app_shortcut } from './shortcuts'
 import { TerminalPane } from './terminal/TerminalPane'
-import { build_layout, create_weights, move_sash, type Rect, type Sash } from './terminal/layout'
-import { use_cell_drag } from './terminal/use_cell_drag'
+import { build_layout, create_weights, is_leading, move_sash, type Rect, type Sash, type Side } from './terminal/layout'
+import { measure_zone, sides, use_cell_drag } from './terminal/use_cell_drag'
 
 type State = { tabs: TabInfo[]; activeId: number; nextId: number }
 
@@ -51,6 +51,13 @@ function swap_tabs(state: State, first: number, second: number): State {
   return { ...state, tabs, activeId: first }
 }
 
+function place_tab(state: State, id: number, side: Side): State {
+  const tab = state.tabs.find(t => t.id === id)
+  if (!tab) return state
+  const rest = state.tabs.filter(t => t.id !== id)
+  return { ...state, tabs: is_leading(side) ? [tab, ...rest] : [...rest, tab], activeId: id }
+}
+
 function to_style(rect: Rect): React.CSSProperties {
   const pct = (v: number) => `${v * 100}%`
   return { left: pct(rect.left), top: pct(rect.top), width: pct(rect.width), height: pct(rect.height) }
@@ -71,7 +78,12 @@ export function App() {
   const shown = merge_preview(settings, preview)
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
-  const cellDrag = use_cell_drag(stageRef, state.tabs, (a, b) => setState(s => swap_tabs(s, a, b)))
+  const cellDrag = use_cell_drag(stageRef, state.tabs,
+    (a, b) => setState(s => swap_tabs(s, a, b)),
+    (id, side) => {
+      setState(s => place_tab(s, id, side))
+      setWeights(create_weights(state.tabs.length, side))
+    })
   const started = useRef(false)
 
   const profiles = list_all_profiles(detected, settings)
@@ -153,6 +165,8 @@ export function App() {
   const tabCount = state.tabs.length
   useEffect(() => {
     if (tabCount === 0) setMode('tab')
+    // 칸이 생기거나 닫히면 기본 자동 배치로 돌아간다
+    setWeights(w => w.total === tabCount ? w : create_weights(tabCount))
   }, [tabCount])
 
   const terminals = state.tabs.filter(t => t.kind === 'terminal')
@@ -230,7 +244,7 @@ export function App() {
           )
         })}
         {split && !showSettings && layout.sashes.map(sash => (
-          <div key={`${sash.axis}-${sash.row}-${sash.index}`} className={'sash ' + sash.axis}
+          <div key={`${sash.outer ? 'outer-' : ''}${sash.axis}-${sash.row}-${sash.index}`} className={'sash ' + sash.axis}
             style={to_style(sash.rect)} onPointerDown={e => start_drag(e, sash)} />
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'settings' ? null : (
@@ -247,6 +261,13 @@ export function App() {
             <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} />
           </div>
         ))}
+        {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
+          const stage = stageRef.current!
+          return (
+            <div key={side} data-zone={side} className={'drop-zone' + (cellDrag.drag!.zone === side ? ' over' : '')}
+              style={measure_zone(side, stage.clientWidth, stage.clientHeight)} />
+          )
+        })}
         {split && cellDrag.drag && cellDrag.drag.over !== null && (() => {
           const rect = layout.cells[state.tabs.findIndex(t => t.id === cellDrag.drag!.over)]
           return rect && <div className="drop-target" style={to_style(rect)}><span>여기와 바꾸기</span></div>
