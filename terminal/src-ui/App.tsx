@@ -9,6 +9,7 @@ import { default_settings, list_all_profiles, merge_preview, normalize_settings,
 import { is_app_shortcut } from './shortcuts'
 import { TerminalPane } from './terminal/TerminalPane'
 import { build_layout, create_weights, move_sash, type Rect, type Sash } from './terminal/layout'
+import { use_cell_drag } from './terminal/use_cell_drag'
 
 type State = { tabs: TabInfo[]; activeId: number; nextId: number }
 
@@ -41,6 +42,15 @@ function move_tab(state: State, from: number, to: number): State {
   return { ...state, tabs }
 }
 
+function swap_tabs(state: State, first: number, second: number): State {
+  const a = state.tabs.findIndex(t => t.id === first)
+  const b = state.tabs.findIndex(t => t.id === second)
+  if (a < 0 || b < 0 || a === b) return state
+  const tabs = [...state.tabs]
+  ;[tabs[a], tabs[b]] = [tabs[b], tabs[a]]
+  return { ...state, tabs, activeId: first }
+}
+
 function to_style(rect: Rect): React.CSSProperties {
   const pct = (v: number) => `${v * 100}%`
   return { left: pct(rect.left), top: pct(rect.top), width: pct(rect.width), height: pct(rect.height) }
@@ -61,6 +71,7 @@ export function App() {
   const shown = merge_preview(settings, preview)
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
+  const cellDrag = use_cell_drag(stageRef, state.tabs, (a, b) => setState(s => swap_tabs(s, a, b)))
   const started = useRef(false)
 
   const profiles = list_all_profiles(detected, settings)
@@ -202,12 +213,12 @@ export function App() {
           const visible = !showSettings && (split || isActive)
           const rect = split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 }
           return (
-            <div key={tab.id} data-tab={tab.id}
-              className={'pane' + (split ? ' split' : '') + (isActive ? ' active' : '') + (visible ? '' : ' hidden')}
+            <div key={tab.id} data-tab={tab.id} data-cell={split ? tab.id : undefined}
+              className={'pane' + (split ? ' split' : '') + (isActive ? ' active' : '') + (visible ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
               style={to_style(rect)}
               onPointerDownCapture={() => setState(s => s.activeId === tab.id ? s : { ...s, activeId: tab.id })}>
               {split && (
-                <div className="pane-title">
+                <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
                   <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} size={13} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
                 </div>
               )}
@@ -223,12 +234,12 @@ export function App() {
             style={to_style(sash.rect)} onPointerDown={e => start_drag(e, sash)} />
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'settings' ? null : (
-          <div key={tab.id}
-            className={'settings-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden')}
+          <div key={tab.id} data-cell={split ? tab.id : undefined}
+            className={'settings-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
             style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
             onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
             {split && (
-              <div className="pane-title">
+              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
                 <Gear size={13} /><span>설정</span>
                 <button className="pane-close" title="설정 닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
@@ -236,7 +247,20 @@ export function App() {
             <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} />
           </div>
         ))}
+        {split && cellDrag.drag && cellDrag.drag.over !== null && (() => {
+          const rect = layout.cells[state.tabs.findIndex(t => t.id === cellDrag.drag!.over)]
+          return rect && <div className="drop-target" style={to_style(rect)}><span>여기와 바꾸기</span></div>
+        })()}
       </main>
+      {split && cellDrag.drag && (() => {
+        const tab = titled.find(t => t.id === cellDrag.drag!.id)
+        return tab && (
+          <div className="drag-ghost" style={{ left: cellDrag.drag!.x + 12, top: cellDrag.drag!.y + 10 }}>
+            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} />}
+            <span>{tab.name}</span>
+          </div>
+        )
+      })()}
       {palette && <CommandPalette commands={commands} on_close={() => setPalette(false)} />}
       {about && (
         <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) setAbout(false) }}>
