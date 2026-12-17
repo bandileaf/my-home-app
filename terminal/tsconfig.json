@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@xterm/xterm": ["./vendor/xterm.js/typings/xterm.d.ts"],
+      "@xterm/addon-fit": ["./vendor/xterm.js/addons/addon-fit/typings/addon-fit.d.ts"],
+      "@xterm/addon-search": ["./vendor/xterm.js/addons/addon-search/typings/addon-search.d.ts"],
+      "@xterm/addon-web-links": ["./vendor/xterm.js/addons/addon-web-links/typings/addon-web-links.d.ts"]
+    }
+  },
+  "include": ["src-ui"]
+}

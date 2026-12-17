@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { SearchAddon } from '@xterm/addon-search'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { kill_pty, open_link, resize_pty, spawn_pty, write_pty } from '../bridge'
+import type { TerminalOptions } from '../settings'
+import { is_app_shortcut } from '../shortcuts'
+import { schemes } from './theme'
+
+type Props = {
+  profileId: string
+  settings: TerminalOptions
+  focused: boolean
+  searchRequest: number
+  on_exit: () => void
+}
+
+function decode_base64(data: string): Uint8Array {
+  return Uint8Array.from(atob(data), c => c.charCodeAt(0))
+}
+
+function copy_selection(term: Terminal) {
+  void navigator.clipboard.writeText(term.getSelection())
+  term.clearSelection()
+}
+
+export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const fitRef = useRef<FitAddon | null>(null)
+  const searchRef = useRef<SearchAddon | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const latest = useRef({ settings, on_exit })
+  latest.current = { settings, on_exit }
+  const seenRequest = useRef(searchRequest)
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    const host = hostRef.current!
+    const initial = latest.current.settings
+    const term = new Terminal({
+      fontSize: initial.fontSize,
+      fontFamily: initial.fontFamily,
+      cursorStyle: initial.cursorStyle,
+      theme: schemes[initial.scheme],
+      cursorBlink: true,
+      scrollback: initial.scrollback,
+      allowProposedApi: true,
+      windowsPty: { backend: 'conpty' },
+    })
+    const fit = new FitAddon()
+    const search = new SearchAddon()
+    term.loadAddon(fit)
+    term.loadAddon(search)
+    term.loadAddon(new WebLinksAddon((_e, url) => void open_link(url)))
+    term.open(host)
+    fit.fit()
+    termRef.current = term
+    fitRef.current = fit
+    searchRef.current = search
+
+    term.attachCustomKeyEventHandler(e => {
+      if (e.type !== 'keydown') return true
+      if (is_app_shortcut(e)) return false
+      if (!e.ctrlKey || e.altKey) return true
+      if (e.code === 'KeyC' && term.hasSelection()) {
+        e.preventDefault()
+        copy_selection(term)
+        return false
+      }
+      return e.code !== 'KeyV'
+    })
+
+    const on_mouse_up = () => {
+      if (latest.current.settings.copyOnSelect && term.hasSelection()) {
+        void navigator.clipboard.writeText(term.getSelection())
+      }
+    }
+    host.addEventListener('mouseup', on_mouse_up)
+
+    let id: number | null = null
+    let disposed = false
+    let queue = Promise.resolve()
+    const ready = spawn_pty(profileId, term.cols, term.rows, event => {
+      if (disposed) return
+      if (event.kind === 'data') term.write(decode_base64(event.data))
+      else if (latest.current.settings.closeOnExit === 'keep') term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
+      else latest.current.on_exit()
+    })
+    ready.then(value => {
+      id = value
+      if (disposed) void kill_pty(value)
+      else void resize_pty(value, term.cols, term.rows).catch(() => {})
+    }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
+
+    // 입력 순서가 바뀌지 않도록 하나씩 보낸다
+    term.onData(data => {
+      queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(() => {})
+    })
+    term.onResize(({ cols, rows }) => {
+      if (id !== null) void resize_pty(id, cols, rows).catch(() => {})
+    })
+
+    const observer = new ResizeObserver(() => {
+      if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit()
+    })
+    observer.observe(host)
+
+    return () => {
+      disposed = true
+      observer.disconnect()
+      host.removeEventListener('mouseup', on_mouse_up)
+      if (id !== null) void kill_pty(id)
+      term.dispose()
+    }
+  }, [profileId])
+
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    term.options.fontSize = settings.fontSize
+    term.options.fontFamily = settings.fontFamily
+    term.options.cursorStyle = settings.cursorStyle
+    term.options.theme = schemes[settings.scheme]
+    term.options.scrollback = settings.scrollback
+    fitRef.current?.fit()
+  }, [settings.fontSize, settings.fontFamily, settings.cursorStyle, settings.scheme, settings.padding, settings.scrollback])
+
+  useEffect(() => {
+    if (focused && !searching) termRef.current?.focus()
+  }, [focused, searching])
+
+  useEffect(() => {
+    if (searchRequest === seenRequest.current) return
+    seenRequest.current = searchRequest
+    if (!focused) return
+    setSearching(true)
+    requestAnimationFrame(() => inputRef.current?.select())
+  }, [searchRequest, focused])
+
+  const close_search = () => {
+    setSearching(false)
+    searchRef.current?.clearDecorations()
+    termRef.current?.clearSelection()
+  }
+
+  const on_context_menu = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const term = termRef.current
+    if (!term) return
+    if (term.hasSelection()) copy_selection(term)
+    else if (settings.rightClickPaste) void navigator.clipboard.readText().then(text => term.paste(text))
+  }
+
+  return (
+    <div className="pane-body" onContextMenu={on_context_menu}
+      style={{ padding: settings.padding, background: schemes[settings.scheme].background }}>
+      <div className="xterm-host" ref={hostRef} />
+      {searching && (
+        <div className="search-box" onContextMenu={e => e.stopPropagation()}>
+          <input ref={inputRef} value={query} placeholder="찾기"
+            onChange={e => {
+              setQuery(e.target.value)
+              searchRef.current?.findNext(e.target.value, { incremental: true })
+            }}
+            onKeyDown={e => {
+              if (e.nativeEvent.isComposing) return
+              if (e.key === 'Escape') close_search()
+              if (e.key === 'Enter') {
+                if (e.shiftKey) searchRef.current?.findPrevious(query)
+                else searchRef.current?.findNext(query)
+              }
+            }} />
+          <button title="이전" onClick={() => searchRef.current?.findPrevious(query)}><ArrowUp size={15} /></button>
+          <button title="다음" onClick={() => searchRef.current?.findNext(query)}><ArrowDown size={15} /></button>
+          <button title="닫기" onClick={close_search}><X size={15} /></button>
+        </div>
+      )}
+    </div>
+  )
+}

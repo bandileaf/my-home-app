@@ -1,0 +1,7 @@
+# vendor/xterm.js
+
+- 원본: https://github.com/xtermjs/xterm.js
+- 태그: `6.0.0` (commit `f447274f430fd22513f6adbf9862d19524471c04`), MIT (`LICENSE`)
+- 가져온 것: `src/`(headless, `*.test.ts` 제외), `css/`, `typings/`, addon `fit` / `search` / `web-links` 의 `src/`, `typings/`
+- npm 패키지를 쓰지 않는다. `vite.config.ts` 의 alias 로 이 소스를 직접 빌드하므로 여기를 고치면 바로 반영된다.
+- 타입 검사는 `typings/*.d.ts` 기준이다 (`tsconfig.json` 의 `paths`). vendor 소스 자체는 `tsc` 대상이 아니다.

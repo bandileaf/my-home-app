@@ -1,0 +1,253 @@
+import { useEffect, useRef, useState } from 'react'
+import { list_profiles, load_settings, open_elevated, read_window_info, save_settings, type Profile } from './bridge'
+import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
+import { ProfileIcon } from './components/ProfileIcon'
+import { SettingsPage } from './components/SettingsPage'
+import { TitleBar, type TabInfo } from './components/TitleBar'
+import { default_settings, list_all_profiles, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
+import { is_app_shortcut } from './shortcuts'
+import { TerminalPane } from './terminal/TerminalPane'
+import { build_layout, create_weights, move_sash, type Rect, type Sash } from './terminal/layout'
+
+type State = { tabs: TabInfo[]; activeId: number; nextId: number }
+
+function add_terminal(state: State, profile: Profile): State {
+  const tab: TabInfo = { id: state.nextId, kind: 'terminal', profileId: profile.id, name: profile.name }
+  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
+}
+
+function add_settings(state: State): State {
+  const existing = state.tabs.find(t => t.kind === 'settings')
+  if (existing) return { ...state, activeId: existing.id }
+  const tab: TabInfo = { id: state.nextId, kind: 'settings', profileId: '', name: '설정' }
+  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
+}
+
+function remove_tab(state: State, id: number): State {
+  const at = state.tabs.findIndex(t => t.id === id)
+  if (at < 0) return state
+  const tabs = state.tabs.filter(t => t.id !== id)
+  const activeId = state.activeId === id ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? 0) : state.activeId
+  return { ...state, tabs, activeId }
+}
+
+function move_tab(state: State, from: number, to: number): State {
+  const a = state.tabs.findIndex(t => t.id === from)
+  const b = state.tabs.findIndex(t => t.id === to)
+  if (a < 0 || b < 0 || a === b) return state
+  const tabs = [...state.tabs]
+  tabs.splice(b, 0, ...tabs.splice(a, 1))
+  return { ...state, tabs }
+}
+
+function to_style(rect: Rect): React.CSSProperties {
+  const pct = (v: number) => `${v * 100}%`
+  return { left: pct(rect.left), top: pct(rect.top), width: pct(rect.width), height: pct(rect.height) }
+}
+
+export function App() {
+  const [detected, setDetected] = useState<Profile[]>([])
+  const [elevated, setElevated] = useState(false)
+  const [settings, setSettings] = useState<Settings>(default_settings)
+  const [loaded, setLoaded] = useState(false)
+  const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
+  const [searchRequest, setSearchRequest] = useState(0)
+  const [palette, setPalette] = useState(false)
+  const [about, setAbout] = useState(false)
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState<Mode>('tab')
+  const lastTerminal = useRef(0)
+  const [weights, setWeights] = useState(() => create_weights(0))
+  const stageRef = useRef<HTMLElement>(null)
+  const started = useRef(false)
+
+  const profiles = list_all_profiles(detected, settings)
+  const visibleProfiles = profiles.filter(p => !settings.profiles[p.id]?.hidden)
+  const open_terminal = (profileId?: string) => {
+    if (mode === 'split') return
+    const profile = profiles.find(p => p.id === (profileId ?? settings.defaultProfile)) ?? visibleProfiles[0] ?? profiles[0]
+    if (!profile) return
+    if (settings.profiles[profile.id]?.admin && !elevated) {
+      void open_elevated(profile.id).catch(e => setError(String(e)))
+      return
+    }
+    setState(s => add_terminal(s, profile))
+  }
+  const open_settings = () => { setMode('tab'); setState(add_settings) }
+  const close_tab = (id: number) => setState(s => remove_tab(s, id))
+
+  const persist = async (next: Settings) => {
+    const clean = normalize_settings(next)
+    await save_settings(clean)
+    setSettings(clean)
+    setError('')
+  }
+  const apply = (next: Settings) => {
+    setSettings(next)
+    void save_settings(next).catch(e => setError(`설정을 저장하지 못했습니다: ${e}`))
+  }
+  const set_mode = (next: Mode) => {
+    if (next === 'split') {
+      // 설정 탭을 보고 있었다면 마지막에 쓰던 터미널을 선택한 채로 분할한다
+      setState(s => {
+        const list = s.tabs.filter(t => t.kind === 'terminal')
+        const target = list.find(t => t.id === s.activeId) ?? list.find(t => t.id === lastTerminal.current) ?? list[list.length - 1]
+        return target ? { ...s, activeId: target.id } : s
+      })
+    }
+    setMode(next)
+  }
+  const zoom = (size: number) => apply({ ...settings, fontSize: Math.min(Math.max(size, 8), 40) })
+
+  useEffect(() => {
+    void Promise.all([
+      list_profiles(),
+      read_window_info(),
+      load_settings().then(normalize_settings, e => {
+        setError(`terminal-settings.json 을 읽지 못해 기본값으로 시작했습니다: ${e}`)
+        return default_settings
+      }),
+    ]).then(([found, info, saved]) => {
+      if (started.current) return
+      started.current = true
+      setDetected(found)
+      setElevated(info.elevated)
+      setSettings(saved)
+      setLoaded(true)
+      const all = list_all_profiles(found, saved)
+      const asked = all.find(p => p.id === info.profile)
+      const profile = asked ?? all.find(p => p.id === saved.defaultProfile) ?? found[0]
+      if (!profile || (!asked && saved.startup !== 'default')) return
+      if (saved.profiles[profile.id]?.admin && !info.elevated) {
+        void open_elevated(profile.id).catch(e => setError(String(e)))
+      } else setState(s => add_terminal(s, profile))
+    }, e => setError(String(e)))
+  }, [])
+
+  useEffect(() => {
+    const on_key = (e: KeyboardEvent) => {
+      if (!is_app_shortcut(e)) return
+      e.preventDefault()
+      if (e.repeat) return
+      if (e.shiftKey) {
+        if (e.code === 'KeyT') open_terminal()
+        else if (e.code === 'KeyW') close_tab(state.activeId)
+        else if (e.code === 'KeyP') setPalette(v => !v)
+        else {
+          const profile = visibleProfiles[Number(e.code.slice(5)) - 1]
+          if (profile) open_terminal(profile.id)
+        }
+      } else if (e.code === 'KeyF') setSearchRequest(n => n + 1)
+      else if (e.code === 'Comma') open_settings()
+      else if (e.code === 'Equal') zoom(settings.fontSize + 1)
+      else if (e.code === 'Minus') zoom(settings.fontSize - 1)
+      else if (e.code === 'Digit0') zoom(default_settings.fontSize)
+    }
+    window.addEventListener('keydown', on_key, true)
+    return () => window.removeEventListener('keydown', on_key, true)
+  })
+
+  const terminalCount = state.tabs.filter(t => t.kind === 'terminal').length
+  useEffect(() => {
+    if (terminalCount === 0) setMode('tab')
+  }, [terminalCount])
+
+  const terminals = state.tabs.filter(t => t.kind === 'terminal')
+  const titled = state.tabs.map(t => t.kind === 'terminal'
+    ? { ...t, name: settings.profiles[t.profileId]?.tabTitle || profiles.find(p => p.id === t.profileId)?.name || t.name }
+    : t)
+  const active = state.tabs.find(t => t.id === state.activeId)
+  const showSettings = active?.kind === 'settings'
+  const split = mode === 'split' && terminals.length >= 1
+  if (active?.kind === 'terminal') lastTerminal.current = active.id
+  const current = weights.total === terminals.length ? weights : create_weights(terminals.length)
+  const layout = build_layout(current)
+  // DOM 순서는 생성 순서로 고정한다. 탭 순서가 바뀌어도 xterm 노드가 움직이지 않는다
+  const mounted = [...terminals].sort((a, b) => a.id - b.id)
+
+  const start_drag = (e: React.PointerEvent<HTMLDivElement>, sash: Sash) => {
+    e.preventDefault()
+    const stage = stageRef.current!.getBoundingClientRect()
+    const target = e.currentTarget
+    const origin = sash.axis === 'x' ? e.clientX : e.clientY
+    const size = sash.axis === 'x' ? stage.width : stage.height
+    target.setPointerCapture(e.pointerId)
+    const on_move = (ev: PointerEvent) => {
+      const delta = ((sash.axis === 'x' ? ev.clientX : ev.clientY) - origin) / size
+      setWeights(move_sash(current, sash, delta))
+    }
+    const on_end = () => {
+      target.removeEventListener('pointermove', on_move)
+      target.removeEventListener('lostpointercapture', on_end)
+    }
+    target.addEventListener('pointermove', on_move)
+    target.addEventListener('lostpointercapture', on_end)
+  }
+
+  const commands: PaletteCommand[] = [
+    ...(split ? [] : visibleProfiles.map(p => ({ name: `새 탭: ${p.name}`, run: () => open_terminal(p.id) }))),
+    ...(split ? [{ name: 'Tab 모드', run: () => set_mode('tab') }]
+      : terminals.length >= 1 ? [{ name: 'Split 모드', run: () => set_mode('split') }] : []),
+    { name: '현재 탭 닫기', run: () => close_tab(state.activeId) },
+    { name: '찾기', run: () => setSearchRequest(n => n + 1) },
+    { name: '설정 열기', run: open_settings },
+    { name: '정보', run: () => setAbout(true) },
+  ]
+
+  return (
+    <div className="app">
+      <TitleBar tabs={titled} profileSettings={settings.profiles} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={terminals.length >= 1} profiles={visibleProfiles}
+        on_select={id => setState(s => ({ ...s, activeId: id }))}
+        on_close={close_tab}
+        on_move={(from, to) => setState(s => move_tab(s, from, to))}
+        on_new={open_terminal} on_mode={set_mode}
+        on_settings={open_settings} on_palette={() => setPalette(true)} on_about={() => setAbout(true)} />
+      {error && <div className="error-bar" onClick={() => setError('')}>{error}</div>}
+      <main className="stage" ref={stageRef}>
+        {loaded && state.tabs.length === 0 && <div className="empty">열린 탭이 없습니다. + 를 누르세요.</div>}
+        {mounted.map(tab => {
+          const cell = terminals.findIndex(t => t.id === tab.id)
+          const isActive = tab.id === state.activeId
+          const visible = !showSettings && (split || isActive)
+          const rect = split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 }
+          return (
+            <div key={tab.id} data-tab={tab.id}
+              className={'pane' + (split ? ' split' : '') + (isActive ? ' active' : '') + (visible ? '' : ' hidden')}
+              style={to_style(rect)}
+              onPointerDownCapture={() => setState(s => s.activeId === tab.id ? s : { ...s, activeId: tab.id })}>
+              {split && (
+                <div className="pane-title">
+                  <ProfileIcon id={tab.profileId} icon={settings.profiles[tab.profileId]?.icon} size={13} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
+                </div>
+              )}
+              <TerminalPane profileId={tab.profileId} settings={resolve_options(settings, tab.profileId)}
+                focused={visible && isActive && !palette && !about}
+                searchRequest={searchRequest}
+                on_exit={() => close_tab(tab.id)} />
+            </div>
+          )
+        })}
+        {split && !showSettings && layout.sashes.map(sash => (
+          <div key={`${sash.axis}-${sash.row}-${sash.index}`} className={'sash ' + sash.axis}
+            style={to_style(sash.rect)} onPointerDown={e => start_drag(e, sash)} />
+        ))}
+        {loaded && state.tabs.filter(t => t.kind === 'settings').map(tab => (
+          <div key={tab.id} className={'settings-view' + (tab.id === state.activeId ? '' : ' hidden')}>
+            <SettingsPage settings={settings} detected={detected} on_save={persist} />
+          </div>
+        ))}
+      </main>
+      {palette && <CommandPalette commands={commands} on_close={() => setPalette(false)} />}
+      {about && (
+        <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) setAbout(false) }}>
+          <div className="about">
+            <h2>Family Terminal</h2>
+            <p>버전 0.1.0</p>
+            <p>터미널 엔진: xterm.js 6.0.0 (MIT)</p>
+            <button onClick={() => setAbout(false)}>확인</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

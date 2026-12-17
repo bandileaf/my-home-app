@@ -48,6 +48,10 @@ my-home-app/
 │   │       ├── core/     ← system, db, http, notify, scheduler, update, window
 │   │       └── modules/  ← notice, chat, calendar, user, admin
 │   └── package.json
+├── terminal/             ← 독립 터미널 (Tauri v2, Rust + React → family_terminal.exe, 릴리즈 미포함)
+│   ├── vendor/xterm.js/  ← xterm.js 6.0.0 소스 (직접 수정 가능, VENDOR.md 참고)
+│   ├── src-ui/           ← React: 탭, 분할, 프로필, 검색
+│   └── src-tauri/        ← Rust: portable-pty, 셸 감지
 └── .github/
     └── workflows/release.yml  ← auto build + release on tag push
 ```
@@ -123,6 +127,10 @@ cd media
 npm run dev          # Tauri dev (http://localhost:1420)
 npm run build:exe    # exe만 빌드 → release/ 복사
 npx tsc --noEmit    # TypeScript 체크
+
+cd terminal
+npm run dev          # Tauri dev (http://localhost:1420)
+npm run build:exe    # exe만 빌드 → release/ 복사
 ```
 
 > **빌드 주의 (bulletin & media 공통)**: 반드시 `npm run build:exe`를 쓸 것.
