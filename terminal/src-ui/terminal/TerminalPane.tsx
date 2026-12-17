@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { kill_pty, open_link, resize_pty, spawn_pty, write_pty } from '../bridge'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut } from '../shortcuts'
-import { schemes } from './theme'
+import { resolve_theme } from './appearance'
 
 type Props = {
   profileId: string
@@ -44,8 +44,9 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     const term = new Terminal({
       fontSize: initial.fontSize,
       fontFamily: initial.fontFamily,
+      fontWeight: initial.fontWeight,
       cursorStyle: initial.cursorStyle,
-      theme: schemes[initial.scheme],
+      theme: resolve_theme(initial),
       cursorBlink: true,
       scrollback: initial.scrollback,
       allowProposedApi: true,
@@ -123,11 +124,13 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     if (!term) return
     term.options.fontSize = settings.fontSize
     term.options.fontFamily = settings.fontFamily
+    term.options.fontWeight = settings.fontWeight
     term.options.cursorStyle = settings.cursorStyle
-    term.options.theme = schemes[settings.scheme]
+    term.options.theme = resolve_theme(settings)
     term.options.scrollback = settings.scrollback
     fitRef.current?.fit()
-  }, [settings.fontSize, settings.fontFamily, settings.cursorStyle, settings.scheme, settings.padding, settings.scrollback])
+  }, [settings.fontSize, settings.fontFamily, settings.fontWeight, settings.cursorStyle,
+      settings.scheme, settings.foreground, settings.background, settings.selectionBackground, settings.scrollback])
 
   useEffect(() => {
     if (focused && !searching) termRef.current?.focus()
@@ -157,7 +160,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
 
   return (
     <div className="pane-body" onContextMenu={on_context_menu}
-      style={{ padding: settings.padding, background: schemes[settings.scheme].background }}>
+      style={{ background: resolve_theme(settings).background }}>
       <div className="xterm-host" ref={hostRef} />
       {searching && (
         <div className="search-box" onContextMenu={e => e.stopPropagation()}>

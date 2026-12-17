@@ -17,6 +17,13 @@ use tauri_plugin_opener::OpenerExt;
 struct SettingsPath(PathBuf);
 
 #[tauri::command]
+async fn list_fonts() -> Result<Vec<core::fonts::FontFamily>, String> {
+    tauri::async_runtime::spawn_blocking(core::fonts::list_families)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn count_monitors(window: tauri::WebviewWindow) -> Result<usize, String> {
     Ok(window.available_monitors().map_err(|e| e.to_string())?.len())
 }
@@ -190,6 +197,7 @@ pub fn run() {
             open_elevated,
             read_icon,
             count_monitors,
+            list_fonts,
             move_to_next_monitor,
         ])
         .setup(move |app| {

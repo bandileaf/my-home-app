@@ -142,7 +142,7 @@ npm run build:exe   # → release/family_terminal.exe
 최소화 버튼 왼쪽의 토글 버튼으로 모드를 바꾼다. 항상 Tab 모드로 시작한다.
 
 - **Tab 모드**: 선택한 탭 하나를 전체 화면으로 표시
-- **Split 모드**: 탭 줄이 사라지고, 전환 시점에 열려 있던 터미널 탭들이 한 화면에 자동 배치된다 (2개 = 좌우, 3개 = 위 2 + 아래 1, 4개 = 2×2). 새 탭은 열 수 없고, 터미널이 모두 닫히면 Tab 모드로 돌아온다
+- **Split 모드**: 탭 줄이 사라지고, 열려 있는 탭들(설정 포함)이 한 화면에 자동 배치된다 (2개 = 좌우, 3개 = 위 2 + 아래 1, 4개 = 2×2). 새 터미널 탭은 열 수 없고(`Ctrl+,` 설정은 열림), 탭이 모두 닫히면 Tab 모드로 돌아온다
 
 모니터가 2개 이상이면 모드 버튼 옆의 `⇄` 버튼으로 창을 옆 모니터로 옮길 수 있다.
 
@@ -159,6 +159,8 @@ npm run build:exe   # → release/family_terminal.exe
 
 ### terminal-settings.json
 
+설정 화면에서 바꾼 색, 글꼴, 아이콘, 탭 제목, 탭 색은 바로 적용되어 보이고, `저장`해야 파일에 남는다.
+
 exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settings.json` 과는 별개다.
 
 | 키 | 타입 | 기본값 | 설명 |
@@ -168,33 +170,33 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `copyOnSelect` | `boolean` | `false` | 선택 시 자동 복사 |
 | `rightClickPaste` | `boolean` | `true` | 우클릭 붙여넣기 |
 | `fontFamily` | `string` | `Consolas, ...` | 글꼴 |
-| `fontSize` | `number` | `14` | 글자 크기 (8~40) |
+| `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시 |
 | `cursorStyle` | `bar` \| `block` \| `underline` | `bar` | 커서 모양 |
-| `padding` | `number` | `8` | 안쪽 여백 px (0~40) |
-| `scheme` | `string` | `Campbell` | 색 구성표 (`Campbell`, `One Half Dark`, `VSC Dark+`) |
-| `defaults` | `object` | `{}` | 모든 프로필에 적용되는 아래 "프로필 공통 키" |
-| `profiles` | `object` | `{}` | 프로필 id 별 설정. 프로필에 적은 값이 `defaults` 보다 우선 |
+| `scheme` | `string` | `Campbell` | 색 구성표 (`CGA`, `Campbell`, `Campbell Powershell`, `Dark+`, `Dimidium`, `IBM 5153`, `One Half Dark`, `One Half Light`, `Ottosson`, `Solarized Dark`, `Solarized Light`, `Tango Dark`, `Tango Light`, `Vintage`) |
+| `foreground` `background` `selectionBackground` | `string` | 없음 | 색 구성표의 전경 / 배경 / 선택 배경을 재정의 (`#rrggbb`) |
+| `fontWeight` | `number` | `400` | 글꼴 두께 (100~900) |
+| `profiles` | `object` | `{}` | 프로필 id 별 설정 |
 
-프로필 공통 키 (`defaults` 와 `profiles.<id>` 양쪽에서 사용):
+`profiles.<id>` 에서 사용하는 키:
 
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `cwd` | `string` | 시작 디렉터리. 없으면 사용자 폴더 |
 | `inheritCwd` | `boolean` | 상위 프로세스 디렉터리 사용 |
-| `fontFamily` `fontSize` `scheme` `cursorStyle` `padding` | | 위 전체 설정 대신 사용할 모양 |
+| `fontFamily` `fontSize` `fontWeight` `scheme` `foreground` `background` `selectionBackground` `cursorStyle` | | 위 전체 설정 대신 사용할 모양 |
 | `scrollback` | `number` | 스크롤 기록 줄 수 (기본 10000) |
 | `term` | `string` | `TERM` 값 (기본 `xterm-256color`) |
 | `env` | `object` | 추가할 환경변수 |
 | `closeOnExit` | `close` \| `keep` | 프로세스 종료 시 탭 닫기 / 화면 유지 |
 
-`profiles.<id>` 에서만 사용하는 키:
+프로필 자체에 관한 키:
 
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `custom` | `boolean` | 직접 만든 프로필 |
 | `name` | `string` | 직접 만든 프로필의 이름 |
 | `commandline` | `string` | 직접 만든 프로필이 실행할 명령줄. `%SystemRoot%` 같은 환경변수 사용 가능. **적힌 그대로 실행되므로 출처를 모르는 설정 파일을 쓰지 않는다** |
-| `icon` | `string` | 이모지 또는 이미지 파일 경로 |
+| `icon` | `string` | `lucide:Rocket` 형식의 기본 제공 아이콘, 이모지, 또는 이미지 파일 경로 |
 | `tabTitle` | `string` | 탭에 표시할 이름 |
 | `tabColor` | `string` | 탭 배경색 (`#rrggbb`) |
 | `admin` | `boolean` | 관리자 권한의 새 창에서 열기 (UAC) |

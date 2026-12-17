@@ -1,19 +1,25 @@
 import type { Profile } from './bridge'
-import { scheme_names } from './terminal/theme'
+import { resolve_scheme_name } from './terminal/theme'
 
 export type Mode = 'tab' | 'split'
 export type CursorStyle = 'block' | 'bar' | 'underline'
 export type CloseOnExit = 'close' | 'keep'
 
-// 값이 없는 항목은 기본값(프로필 → defaults → 전체 설정)을 따른다
-export type ProfileOptions = {
+export type Appearance = {
+  fontFamily: string
+  fontSize: number
+  fontWeight: number
+  scheme: string
+  foreground?: string
+  background?: string
+  selectionBackground?: string
+  cursorStyle: CursorStyle
+}
+
+// 프로필에 값이 없는 모양 항목은 전체 설정을 따른다
+export type ProfileOptions = Partial<Appearance> & {
   cwd?: string
   inheritCwd?: boolean
-  fontFamily?: string
-  fontSize?: number
-  scheme?: string
-  cursorStyle?: CursorStyle
-  padding?: number
   scrollback?: number
   term?: string
   env?: Record<string, string>
@@ -29,17 +35,11 @@ export type ProfileSettings = ProfileOptions & {
   admin?: boolean
   hidden?: boolean
 }
-export type Settings = {
+export type Settings = Appearance & {
   defaultProfile: string
   startup: 'default' | 'none'
   copyOnSelect: boolean
   rightClickPaste: boolean
-  fontFamily: string
-  fontSize: number
-  cursorStyle: CursorStyle
-  padding: number
-  scheme: string
-  defaults: ProfileOptions
   profiles: Record<string, ProfileSettings>
 }
 
@@ -50,10 +50,9 @@ export const default_settings: Settings = {
   rightClickPaste: true,
   fontFamily: "Consolas, 'D2Coding', 'Malgun Gothic', monospace",
   fontSize: 14,
+  fontWeight: 400,
   cursorStyle: 'bar',
-  padding: 8,
   scheme: 'Campbell',
-  defaults: {},
   profiles: {},
 }
 
@@ -65,19 +64,30 @@ function clamp_number(value: unknown, min: number, max: number, fallback: number
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback
 }
 
+function normalize_appearance(r: Record<string, unknown>): Partial<Appearance> {
+  const out: Partial<Appearance> = {}
+  if (typeof r.fontFamily === 'string' && r.fontFamily) out.fontFamily = r.fontFamily
+  if (typeof r.fontSize === 'number') out.fontSize = clamp_number(r.fontSize, 8, 40, 14)
+  if (typeof r.fontWeight === 'number') out.fontWeight = clamp_number(r.fontWeight, 100, 900, 400)
+  const scheme = resolve_scheme_name(r.scheme)
+  if (scheme) out.scheme = scheme
+  for (const key of ['foreground', 'background', 'selectionBackground'] as const) {
+    const v = r[key]
+    if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) out[key] = v
+  }
+  if (r.cursorStyle === 'block' || r.cursorStyle === 'bar' || r.cursorStyle === 'underline') out.cursorStyle = r.cursorStyle
+  return out
+}
+
 function normalize_options(raw: unknown): ProfileOptions {
   const r = as_record(raw)
-  const out: ProfileOptions = {}
-  for (const key of ['cwd', 'fontFamily', 'term'] as const) {
+  const out: ProfileOptions = normalize_appearance(r)
+  for (const key of ['cwd', 'term'] as const) {
     const v = r[key]
     if (typeof v === 'string' && v) out[key] = v
   }
   if (typeof r.inheritCwd === 'boolean') out.inheritCwd = r.inheritCwd
-  if (typeof r.fontSize === 'number') out.fontSize = clamp_number(r.fontSize, 8, 40, 14)
-  if (typeof r.padding === 'number') out.padding = clamp_number(r.padding, 0, 40, 8)
   if (typeof r.scrollback === 'number') out.scrollback = Math.round(clamp_number(r.scrollback, 0, 200000, 10000))
-  if (scheme_names.includes(r.scheme as string)) out.scheme = r.scheme as string
-  if (r.cursorStyle === 'block' || r.cursorStyle === 'bar' || r.cursorStyle === 'underline') out.cursorStyle = r.cursorStyle
   if (r.closeOnExit === 'close' || r.closeOnExit === 'keep') out.closeOnExit = r.closeOnExit
   const env = Object.entries(as_record(r.env)).filter((e): e is [string, string] => !!e[0] && typeof e[1] === 'string')
   if (env.length) out.env = Object.fromEntries(env)
@@ -104,17 +114,14 @@ export function normalize_settings(raw: unknown): Settings {
   const d = default_settings
   const text = (v: unknown, fallback: string) => typeof v === 'string' && v ? v : fallback
   const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback
+  const { fontFamily, fontSize, fontWeight, scheme, cursorStyle } = d
   return {
+    fontFamily, fontSize, fontWeight, scheme, cursorStyle,
+    ...normalize_appearance(r),
     defaultProfile: text(r.defaultProfile, d.defaultProfile),
     startup: r.startup === 'none' ? 'none' : 'default',
     copyOnSelect: flag(r.copyOnSelect, d.copyOnSelect),
     rightClickPaste: flag(r.rightClickPaste, d.rightClickPaste),
-    fontFamily: text(r.fontFamily, d.fontFamily),
-    fontSize: clamp_number(r.fontSize, 8, 40, d.fontSize),
-    cursorStyle: r.cursorStyle === 'block' || r.cursorStyle === 'underline' ? r.cursorStyle : d.cursorStyle,
-    padding: clamp_number(r.padding, 0, 40, d.padding),
-    scheme: scheme_names.includes(r.scheme as string) ? r.scheme as string : d.scheme,
-    defaults: normalize_options(r.defaults),
     profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v)])),
   }
 }
@@ -126,22 +133,57 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
   return [...detected, ...custom]
 }
 
-export type TerminalOptions = {
-  fontFamily: string; fontSize: number; scheme: string; cursorStyle: CursorStyle; padding: number
+export type TerminalOptions = Appearance & {
   scrollback: number; closeOnExit: CloseOnExit; copyOnSelect: boolean; rightClickPaste: boolean
 }
 
-export function resolve_options(settings: Settings, profileId: string): TerminalOptions {
-  const merged = { ...settings.defaults, ...settings.profiles[profileId] }
+export function resolve_appearance(base: Appearance, ...layers: Partial<Appearance>[]): Appearance {
+  const merged: Partial<Appearance> = Object.assign({}, ...layers)
   return {
-    fontFamily: merged.fontFamily ?? settings.fontFamily,
-    fontSize: merged.fontSize ?? settings.fontSize,
-    scheme: merged.scheme ?? settings.scheme,
-    cursorStyle: merged.cursorStyle ?? settings.cursorStyle,
-    padding: merged.padding ?? settings.padding,
-    scrollback: merged.scrollback ?? 10000,
-    closeOnExit: merged.closeOnExit ?? 'close',
+    fontFamily: merged.fontFamily ?? base.fontFamily,
+    fontSize: merged.fontSize ?? base.fontSize,
+    fontWeight: merged.fontWeight ?? base.fontWeight,
+    scheme: merged.scheme ?? base.scheme,
+    foreground: merged.foreground ?? base.foreground,
+    background: merged.background ?? base.background,
+    selectionBackground: merged.selectionBackground ?? base.selectionBackground,
+    cursorStyle: merged.cursorStyle ?? base.cursorStyle,
+  }
+}
+
+export function resolve_options(settings: Settings, profileId: string): TerminalOptions {
+  const own = settings.profiles[profileId] ?? {}
+  return {
+    ...resolve_appearance(settings, own),
+    scrollback: own.scrollback ?? 10000,
+    closeOnExit: own.closeOnExit ?? 'close',
     copyOnSelect: settings.copyOnSelect,
     rightClickPaste: settings.rightClickPaste,
+  }
+}
+
+// 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
+const live_profile_keys = [
+  'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
+  'icon', 'tabTitle', 'tabColor',
+] as const
+
+export function merge_preview(saved: Settings, draft: Settings | null): Settings {
+  if (!draft) return saved
+  const clean = normalize_settings(draft)
+  const profiles: Record<string, ProfileSettings> = { ...saved.profiles }
+  for (const [id, edited] of Object.entries(clean.profiles)) {
+    if (edited.custom && !(id in saved.profiles)) continue
+    profiles[id] = {
+      ...saved.profiles[id],
+      ...Object.fromEntries(live_profile_keys.map(key => [key, edited[key]])),
+    }
+  }
+  return {
+    ...saved,
+    fontFamily: clean.fontFamily, fontSize: clean.fontSize, fontWeight: clean.fontWeight,
+    scheme: clean.scheme, cursorStyle: clean.cursorStyle,
+    foreground: clean.foreground, background: clean.background, selectionBackground: clean.selectionBackground,
+    profiles,
   }
 }

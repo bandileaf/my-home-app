@@ -93,8 +93,7 @@ fn read_text<'a>(layers: &[&'a Value], key: &str) -> Option<&'a str> {
 pub fn resolve_launch(settings: &Value, profile_id: &str) -> Result<Launch, String> {
     let null = Value::Null;
     let own = settings.get("profiles").and_then(|p| p.get(profile_id)).unwrap_or(&null);
-    let defaults = settings.get("defaults").unwrap_or(&null);
-    let layers = [own, defaults];
+    let layers = [own];
 
     let detected: Option<Profile> = profiles::detect_profiles().into_iter().find(|p| p.id == profile_id);
     let (path, args) = match detected {
@@ -119,12 +118,10 @@ pub fn resolve_launch(settings: &Value, profile_id: &str) -> Result<Launch, Stri
         "TERM".to_string(),
         read_text(&layers, "term").unwrap_or("xterm-256color").to_string(),
     )];
-    for layer in [defaults, own] {
-        if let Some(map) = layer.get("env").and_then(Value::as_object) {
-            for (key, value) in map {
-                if let Some(text) = value.as_str() {
-                    env.push((key.clone(), expand_env(text)));
-                }
+    if let Some(map) = own.get("env").and_then(Value::as_object) {
+        for (key, value) in map {
+            if let Some(text) = value.as_str() {
+                env.push((key.clone(), expand_env(text)));
             }
         }
     }

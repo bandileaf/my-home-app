@@ -53,3 +53,6 @@ export function watch_window(on_change: (maximized: boolean, monitors: number) =
   const listeners = [win.onResized(refresh), win.onFocusChanged(refresh)]
   return () => listeners.forEach(p => void p.then(unlisten => unlisten()))
 }
+
+export type FontFamily = { name: string; monospaced: boolean }
+export const list_fonts = () => invoke<FontFamily[]>('list_fonts')

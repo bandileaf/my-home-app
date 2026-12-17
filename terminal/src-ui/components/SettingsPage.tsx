@@ -1,14 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Brush, ChevronRight, Copy, FileJson, Layers, Menu, MousePointer2, Palette, Play, Plus, Search, Trash2 } from 'lucide-react'
-import { open_settings_file, pick_path, read_autostart, write_autostart, type Profile } from '../bridge'
-import { list_all_profiles, type CloseOnExit, type CursorStyle, type ProfileOptions, type ProfileSettings, type Settings } from '../settings'
-import { scheme_names, schemes } from '../terminal/theme'
+import { Brush, ChevronRight, Copy, FileJson, Menu, MousePointer2, Play, Plus, Search, Trash2 } from 'lucide-react'
+import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
+import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type ProfileOptions, type ProfileSettings, type Settings } from '../settings'
+import { AppearanceEditor } from './AppearanceEditor'
+import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
 
 type Props = {
   settings: Settings
   detected: Profile[]
   on_save: (next: Settings) => Promise<void>
+  on_preview: (draft: Settings | null) => void
 }
 
 type Item = { title: string; description: string; control: ReactNode }
@@ -18,9 +20,7 @@ const sections = [
   { name: '시작', icon: Play },
   { name: '상호 작용', icon: MousePointer2 },
   { name: '모양', icon: Brush },
-  { name: '색 구성표', icon: Palette },
 ]
-const defaults_page = 'profile:'
 const add_page = 'add'
 
 function Toggle({ value, on_change }: { value: boolean; on_change: (v: boolean) => void }) {
@@ -55,8 +55,13 @@ function number_or_unset(text: string): number | undefined {
   return text === '' ? undefined : Number(text)
 }
 
-export function SettingsPage({ settings, detected, on_save }: Props) {
+export function SettingsPage({ settings, detected, on_save, on_preview }: Props) {
   const [draft, setDraft] = useState(settings)
+  useEffect(() => { on_preview(draft) }, [draft, on_preview])
+  // 저장하지 않고 닫으면 화면을 저장된 값으로 되돌린다
+  useEffect(() => () => on_preview(null), [on_preview])
+  // Ctrl+= / Ctrl+- 로 바뀐 크기를 편집 중인 값에도 반영한다
+  useEffect(() => { setDraft(d => ({ ...d, fontSize: settings.fontSize })) }, [settings.fontSize])
   const [revision, setRevision] = useState(0)
   const [autostart, setAutostart] = useState(false)
   const [savedAutostart, setSavedAutostart] = useState(false)
@@ -65,6 +70,8 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
   const [query, setQuery] = useState('')
   const [compact, setCompact] = useState(false)
   const [message, setMessage] = useState('')
+  const [fonts, setFonts] = useState<FontFamily[]>([])
+  useEffect(() => { void list_fonts().then(setFonts, () => {}) }, [])
   const profiles = list_all_profiles(detected, draft)
   const [source, setSource] = useState(profiles[0]?.id ?? '')
 
@@ -124,20 +131,13 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
     setDraft(settings)
     setAutostart(savedAutostart)
     setRevision(n => n + 1)
-    if (page.startsWith('profile:') && page !== defaults_page && !list_all_profiles(detected, settings).some(p => `profile:${p.id}` === page)) go(sections[0].name)
+    if (page.startsWith('profile:') && !list_all_profiles(detected, settings).some(p => `profile:${p.id}` === page)) go(sections[0].name)
     setMessage('')
   }
 
   const browse = (kind: 'folder' | 'program' | 'image', apply: (path: string) => void) => () => {
     void pick_path(kind).then(path => { if (path) apply(path) }, e => setMessage(String(e)))
   }
-
-  const select_scheme = (value: string | undefined, apply: (v: string | undefined) => void, optional: boolean) => (
-    <select value={value ?? ''} onChange={e => apply(e.target.value || undefined)}>
-      {optional && <option value="">기본값 사용</option>}
-      {scheme_names.map(n => <option key={n}>{n}</option>)}
-    </select>
-  )
 
   const section_items: Record<string, Item[]> = {
     '시작': [
@@ -161,42 +161,16 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
       { title: '우클릭 붙여넣기', description: '선택한 내용이 없을 때 우클릭하면 붙여넣습니다.',
         control: <Toggle value={draft.rightClickPaste} on_change={v => patch({ rightClickPaste: v })} /> },
     ],
-    '모양': [
-      { title: '글꼴', description: '앞에서부터 설치된 글꼴을 사용합니다.',
-        control: <input type="text" value={draft.fontFamily} onChange={e => patch({ fontFamily: e.target.value })} /> },
-      { title: '글자 크기', description: '8 ~ 40',
-        control: <input type="number" min={8} max={40} value={draft.fontSize} onChange={e => patch({ fontSize: Number(e.target.value) })} /> },
-      { title: '커서 모양', description: '입력 위치에 표시되는 커서입니다.',
-        control: (
-          <select value={draft.cursorStyle} onChange={e => patch({ cursorStyle: e.target.value as CursorStyle })}>
-            <option value="bar">막대</option><option value="block">상자</option><option value="underline">밑줄</option>
-          </select>) },
-      { title: '여백', description: '터미널 안쪽 여백 (0 ~ 40px)',
-        control: <input type="number" min={0} max={40} value={draft.padding} onChange={e => patch({ padding: Number(e.target.value) })} /> },
-    ],
-    '색 구성표': [
-      { title: '색 구성표', description: '프로필에서 따로 정하지 않으면 이 색을 씁니다.',
-        control: (
-          <div className="scheme-picker">
-            {select_scheme(draft.scheme, v => patch({ scheme: v! }), false)}
-            <div className="swatches" style={{ background: schemes[draft.scheme].background }}>
-              {(['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'] as const).map(c =>
-                <i key={c} style={{ background: schemes[draft.scheme][c] }} />)}
-            </div>
-          </div>) },
-    ],
   }
 
   const editing = page.startsWith('profile:') ? page.slice(8) : null
-  const isDefaults = editing === ''
   const target = profiles.find(p => p.id === editing)
-  const own: ProfileSettings = editing ? draft.profiles[editing] ?? {} : draft.defaults
+  const own: ProfileSettings = editing ? draft.profiles[editing] ?? {} : {}
   const set_option = (change: ProfileOptions) => {
     if (editing) patch_profile(editing, change)
-    else patch({ defaults: { ...draft.defaults, ...change } })
   }
 
-  const cwd_item: Item = { title: '시작 디렉터리', description: '비워 두면 기본값(없으면 사용자 폴더)에서 시작합니다.',
+  const cwd_item: Item = { title: '시작 디렉터리', description: '비워 두면 사용자 폴더에서 시작합니다.',
     control: (
       <div className="field">
         <div className="field-row">
@@ -210,22 +184,7 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
         </label>
       </div>) }
 
-  const sub_items: Record<Exclude<Sub, ''>, Item[]> = {
-    '모양': [
-      { title: '글꼴', description: '비워 두면 기본값을 씁니다.',
-        control: <input type="text" value={own.fontFamily ?? ''} placeholder="기본값 사용" onChange={e => set_option({ fontFamily: e.target.value || undefined })} /> },
-      { title: '글자 크기', description: '비워 두면 기본값을 씁니다. (8 ~ 40)',
-        control: <input type="number" data-field="fontSize" value={own.fontSize ?? ''} placeholder="기본값 사용" onChange={e => set_option({ fontSize: number_or_unset(e.target.value) })} /> },
-      { title: '색 구성표', description: '이 프로필에만 적용됩니다.',
-        control: select_scheme(own.scheme, v => set_option({ scheme: v }), true) },
-      { title: '커서 모양', description: '이 프로필에만 적용됩니다.',
-        control: (
-          <select value={own.cursorStyle ?? ''} onChange={e => set_option({ cursorStyle: (e.target.value || undefined) as CursorStyle | undefined })}>
-            <option value="">기본값 사용</option><option value="bar">막대</option><option value="block">상자</option><option value="underline">밑줄</option>
-          </select>) },
-      { title: '여백', description: '비워 두면 기본값을 씁니다. (0 ~ 40px)',
-        control: <input type="number" value={own.padding ?? ''} placeholder="기본값 사용" onChange={e => set_option({ padding: number_or_unset(e.target.value) })} /> },
-    ],
+  const sub_items: Record<Exclude<Sub, '' | '모양'>, Item[]> = {
     '터미널 에뮬레이션': [
       { title: '스크롤 기록', description: '위로 올려 볼 수 있는 줄 수입니다. 비워 두면 10000',
         control: <input type="number" value={own.scrollback ?? ''} placeholder="10000" onChange={e => set_option({ scrollback: number_or_unset(e.target.value) })} /> },
@@ -254,13 +213,6 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
           <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
         </div>) }] : []),
     cwd_item,
-    { title: '아이콘', description: '이모지 또는 이미지 파일 위치입니다.',
-      control: (
-        <div className="field-row">
-          <ProfileIcon id={editing} icon={own.icon} size={20} />
-          <input type="text" data-field="icon" value={own.icon ?? ''} placeholder="예: 🚀" onChange={e => patch_profile(editing, { icon: e.target.value || undefined })} />
-          <button className="secondary" onClick={browse('image', path => patch_profile(editing, { icon: path }))}>찾아보기</button>
-        </div>) },
     { title: '탭 제목', description: '비워 두면 프로필 이름이 탭에 표시됩니다.',
       control: <input type="text" data-field="tabTitle" value={own.tabTitle ?? ''} placeholder="없음" onChange={e => patch_profile(editing, { tabTitle: e.target.value || undefined })} /> },
     { title: '탭 색', description: '이 프로필 탭의 배경색입니다.',
@@ -274,6 +226,22 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
     { title: '드롭다운에서 프로필 숨기기', description: '새 탭 메뉴에 나타나지 않습니다.',
       control: <Toggle value={!!own.hidden} on_change={v => patch_profile(editing, { hidden: v || undefined })} /> },
   ]
+
+  // 전체 설정의 "모양"
+  const global_appearance = (
+    <AppearanceEditor fonts={fonts} value={draft}
+      is_set={key => draft[key] !== default_settings[key]}
+      on_change={change => patch(change)}
+      on_reset={keys => patch(Object.fromEntries(keys.map(k => [k, default_settings[k]])))} />
+  )
+  // 프로필의 "모양": 자기 값이 없으면 전체 설정 값을 보여준다
+  const scoped_appearance = () => (
+    <AppearanceEditor key={`${editing}-${revision}`} fonts={fonts}
+      value={resolve_appearance(draft, own)}
+      is_set={key => own[key] !== undefined}
+      on_change={change => set_option(change)}
+      on_reset={keys => set_option(Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
+  )
 
   const needle = query.trim().toLowerCase()
   const found = Object.values(section_items).flat().filter(i => (i.title + i.description).toLowerCase().includes(needle))
@@ -304,23 +272,28 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
         <button className="primary action" onClick={() => { const p = profiles.find(p => p.id === source) ?? profiles[0]; if (p) add_profile(p) }}><Copy size={16} />중복</button>
       </>)
   } else if (editing !== null) {
-    const heading = isDefaults ? '기본값' : (custom ? own.name || '이름 없음' : target?.name)
+    const heading = custom ? own.name || '이름 없음' : target?.name
     body = sub ? (
       <>
         <h1><button className="crumb" onClick={() => setSub('')}>{heading}</button> <ChevronRight size={18} /> {sub}</h1>
-        {cards(sub_items[sub])}
+        {sub === '모양' ? scoped_appearance() : cards(sub_items[sub])}
       </>
     ) : (
       <>
         <h1>{heading}</h1>
-        {isDefaults && <p className="muted">모든 프로필에 적용됩니다. 프로필에서 따로 정한 값이 우선합니다.</p>}
-        {cards(isDefaults ? [cwd_item] : profile_items)}
+        {editing && target && <>
+          {cards(profile_items.slice(0, custom ? 3 : 2))}
+          <IconPicker key={`${editing}-${revision}`} profileId={editing} value={own.icon}
+            on_change={icon => patch_profile(editing, { icon })}
+            on_browse={browse('image', path => patch_profile(editing, { icon: path }))} />
+          {cards(profile_items.slice(custom ? 3 : 2))}
+        </>}
         <h2>추가 설정</h2>
         {links(['모양', '터미널 에뮬레이션', '고급'])}
         {custom && <button className="danger action" onClick={() => delete_profile(editing)}><Trash2 size={16} />프로필 삭제</button>}
       </>)
   } else {
-    body = <><h1>{page}</h1>{cards(section_items[page] ?? [])}</>
+    body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}</>
   }
 
   const nav_item = (key: string, label: string, icon: ReactNode) => (
@@ -344,7 +317,6 @@ export function SettingsPage({ settings, detected, on_save }: Props) {
           )}
           {sections.map(s => nav_item(s.name, s.name, <s.icon size={18} />))}
           {!compact && <div className="nav-group">프로필</div>}
-          {nav_item(defaults_page, '기본값', <Layers size={18} />)}
           {profiles.map(p => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} size={18} />))}
           {nav_item(add_page, '새 프로필 추가', <Plus size={18} />)}
         </nav>

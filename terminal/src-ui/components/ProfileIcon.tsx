@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SquareChevronRight, SquareTerminal } from 'lucide-react'
 import { read_icon } from '../bridge'
+import { icon_set, lucide_prefix } from './icon_set'
 
 const image_pattern = /\.(png|jpe?g|gif|ico|svg)$/i
 
@@ -15,6 +16,10 @@ export function ProfileIcon({ id, icon, size = 15 }: { id: string; icon?: string
     return () => { alive = false }
   }, [icon, isImage])
 
+  if (icon?.startsWith(lucide_prefix)) {
+    const Icon = icon_set[icon.slice(lucide_prefix.length)] ?? SquareTerminal
+    return <Icon size={size} data-icon={icon} />
+  }
   if (src) return <img className="profile-icon" src={src} width={size} height={size} alt="" />
   if (icon && !isImage) return <span className="profile-icon emoji" style={{ fontSize: size - 1 }}>{icon}</span>
   if (id === 'powershell' || id === 'pwsh') return <SquareChevronRight size={size} color="#4f9cf0" />

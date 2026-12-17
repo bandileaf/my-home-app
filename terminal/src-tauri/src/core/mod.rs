@@ -1,4 +1,5 @@
 pub mod elevation;
+pub mod fonts;
 pub mod launch;
 pub mod profiles;
 pub mod pty;

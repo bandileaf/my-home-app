@@ -6,6 +6,8 @@ import { ProfileIcon } from './ProfileIcon'
 
 export type TabInfo = { id: number; kind: 'terminal' | 'settings'; profileId: string; name: string }
 
+type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean }
+
 type Props = {
   tabs: TabInfo[]
   activeId: number
@@ -30,7 +32,93 @@ export function TitleBar(p: Props) {
   useEffect(() => watch_window((m, n) => { setMaximized(m); setMonitors(n) }), [])
   const menuRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const dragged = useRef<number | null>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const stopDrag = useRef<(() => void) | null>(null)
+  const suppressClick = useRef(false)
+  useEffect(() => () => stopDrag.current?.(), [])
+
+  const start_drag = (e: React.PointerEvent, id: number) => {
+    suppressClick.current = false
+    if (e.button !== 0 || (e.target as Element).closest('.tab-close') || stopDrag.current) return
+    const rects = [...stripRef.current!.querySelectorAll('.tab')].map(n => n.getBoundingClientRect())
+    const from = p.tabs.findIndex(t => t.id === id)
+    const self = rects[from]
+    const startX = e.clientX
+    let state: DragState | null = null
+    let timer = 0
+
+    const on_move = (ev: PointerEvent) => {
+      const raw = ev.clientX - startX
+      if (!state && Math.abs(raw) < 5) return
+      if (!state) p.on_select(id)
+      suppressClick.current = true
+      const dx = Math.min(Math.max(raw, rects[0].left - self.left), rects[rects.length - 1].right - self.right)
+      // 끄는 탭의 앞쪽 가장자리가 이웃 탭의 절반을 넘으면 자리를 바꾼다
+      let to = from
+      rects.forEach((r, i) => {
+        const middle = r.left + r.width / 2
+        if (i > from && self.right + dx > middle) to = Math.max(to, i)
+        if (i < from && self.left + dx < middle) to = Math.min(to, i)
+      })
+      state = { id, from, to, dx, width: self.width, settling: false }
+      setDrag(state)
+    }
+    const detach = () => {
+      window.removeEventListener('pointermove', on_move)
+      window.removeEventListener('pointerup', on_up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', on_key, true)
+    }
+    const finish = () => {
+      detach()
+      window.clearTimeout(timer)
+      stopDrag.current = null
+      setDrag(null)
+    }
+    const cancel = () => finish()
+    const on_key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      ev.stopPropagation()
+      finish()
+    }
+    const on_up = () => {
+      detach()
+      if (!state) { finish(); return }
+      const { to } = state
+      const passed = to > from ? rects.slice(from + 1, to + 1) : rects.slice(to, from)
+      const offset = passed.reduce((sum, r) => sum + r.width, 0) * Math.sign(to - from)
+      setDrag({ ...state, dx: offset, settling: true })
+      // 자리에 안착하는 애니메이션이 끝난 뒤 순서를 확정한다
+      timer = window.setTimeout(() => {
+        const target = p.tabs[to]
+        finish()
+        if (to !== from && target) p.on_move(id, target.id)
+      }, 180)
+    }
+    window.addEventListener('pointermove', on_move)
+    window.addEventListener('pointerup', on_up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', on_key, true)
+    stopDrag.current = finish
+  }
+
+  const tab_style = (tab: TabInfo, index: number): React.CSSProperties => {
+    const color = p.profileSettings[tab.profileId]?.tabColor
+    const style: React.CSSProperties = color ? { background: color } : {}
+    if (!drag) return style
+    if (tab.id === drag.id) {
+      return { ...style, transform: `translateX(${drag.dx}px)`, zIndex: 2, position: 'relative',
+        background: color ?? '#0c0c0c', transition: drag.settling ? 'transform 180ms ease' : 'none' }
+    }
+    let shift = 0
+    if (index > drag.from && index <= drag.to) shift = -drag.width
+    if (index < drag.from && index >= drag.to) shift = drag.width
+    return { ...style, transform: `translateX(${shift}px)`, transition: 'transform 180ms ease' }
+  }
 
   // ⌄ 버튼 바로 아래에 열고, 창 밖으로 나가면 안쪽으로 당긴다
   useLayoutEffect(() => {
@@ -65,17 +153,13 @@ export function TitleBar(p: Props) {
 
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <div className="tabstrip" data-tauri-drag-region>
+      <div className="tabstrip" data-tauri-drag-region ref={stripRef}>
         {p.mode === 'tab' && <>
-        {p.tabs.map(tab => (
+        {p.tabs.map((tab, index) => (
           <div key={tab.id} className={'tab' + (tab.id === p.activeId ? ' active' : '')}
-            style={p.profileSettings[tab.profileId]?.tabColor ? { background: p.profileSettings[tab.profileId].tabColor } : undefined}
-            draggable
-            onDragStart={e => { dragged.current = tab.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', '') }}
-            onDragOver={e => { if (dragged.current !== null) e.preventDefault() }}
-            onDrop={e => { e.preventDefault(); if (dragged.current !== null) p.on_move(dragged.current, tab.id) }}
-            onDragEnd={() => { dragged.current = null }}
-            onClick={() => p.on_select(tab.id)}
+            style={tab_style(tab, index)}
+            onPointerDown={e => start_drag(e, tab.id)}
+            onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
             {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} />}
             <span className="tab-name">{tab.name}</span>
