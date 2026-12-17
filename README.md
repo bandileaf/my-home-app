@@ -196,7 +196,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `custom` | `boolean` | 직접 만든 프로필 |
 | `name` | `string` | 직접 만든 프로필의 이름 |
 | `commandline` | `string` | 직접 만든 프로필이 실행할 명령줄. `%SystemRoot%` 같은 환경변수 사용 가능. **적힌 그대로 실행되므로 출처를 모르는 설정 파일을 쓰지 않는다** |
-| `icon` | `string` | `lucide:Rocket` 형식의 기본 제공 아이콘, 이모지, 또는 이미지 파일 경로 |
+| `icon` | `string` | `lucide:Rocket`, `segoe:Wifi`, `family:claude` 형식의 아이콘, 이모지, 또는 이미지 파일 경로 |
 | `tabTitle` | `string` | 탭에 표시할 이름 |
 | `tabColor` | `string` | 탭 배경색 (`#rrggbb`) |
 | `admin` | `boolean` | 관리자 권한의 새 창에서 열기 (UAC) |

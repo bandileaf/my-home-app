@@ -1,13 +1,24 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Undo2 } from 'lucide-react'
+import { family_prefix, family_set } from './family_set'
 import { format_icon_name, icon_set, lucide_prefix } from './icon_set'
+import { segoe_prefix, segoe_set } from './segoe_set'
 import { ProfileIcon } from './ProfileIcon'
 
-type Kind = 'none' | 'builtin' | 'emoji' | 'file'
+type SetKind = 'lucide' | 'segoe' | 'family'
+type Kind = 'none' | SetKind | 'emoji' | 'file'
+
+const icon_sets: Record<SetKind, { prefix: string; names: string[] }> = {
+  lucide: { prefix: lucide_prefix, names: Object.keys(icon_set) },
+  segoe: { prefix: segoe_prefix, names: Object.keys(segoe_set) },
+  family: { prefix: family_prefix, names: Object.keys(family_set) },
+}
 
 function detect_kind(icon: string | undefined): Kind {
   if (!icon) return 'none'
-  if (icon.startsWith(lucide_prefix)) return 'builtin'
+  for (const [kind, set] of Object.entries(icon_sets)) {
+    if (icon.startsWith(set.prefix)) return kind as SetKind
+  }
   return /\.(png|jpe?g|gif|ico|svg)$/i.test(icon) || /[\\/]/.test(icon) ? 'file' : 'emoji'
 }
 
@@ -25,11 +36,14 @@ export function IconPicker({ profileId, value, on_change, on_browse }: Props) {
   const [listOpen, setListOpen] = useState(false)
   const [index, setIndex] = useState(0)
 
-  const needle = query.replace(/\s/g, '').toLowerCase()
-  const names = Object.keys(icon_set).filter(n => n.toLowerCase().includes(needle))
+  // 찾아보기로 밖에서 값이 들어오면 종류를 맞춘다
+  const shown = value && detect_kind(value) !== kind ? detect_kind(value) : kind
+  const set = shown in icon_sets ? icon_sets[shown as SetKind] : null
+  const needle = query.replace(/[\s-]/g, '').toLowerCase()
+  const names = (set?.names ?? []).filter(n => n.replace(/-/g, '').toLowerCase().includes(needle))
   const pick = (name: string | undefined) => {
-    if (!name) return
-    on_change(lucide_prefix + name)
+    if (!name || !set) return
+    on_change(set.prefix + name)
     setListOpen(false)
     setQuery('')
   }
@@ -37,9 +51,6 @@ export function IconPicker({ profileId, value, on_change, on_browse }: Props) {
     setKind(next)
     if (next === 'none' || detect_kind(value) !== next) on_change(undefined)
   }
-  // 찾아보기로 밖에서 값이 들어오면 종류를 맞춘다
-  const shown = value && detect_kind(value) !== kind ? detect_kind(value) : kind
-
   return (
     <div className="card expander" data-card="icon">
       <div className="expander-head" onClick={() => setOpen(v => !v)}>
@@ -57,14 +68,16 @@ export function IconPicker({ profileId, value, on_change, on_browse }: Props) {
         <div className="expander-body icon-row">
           <select data-field="iconKind" value={shown} onChange={e => change_kind(e.target.value as Kind)}>
             <option value="none">없음</option>
-            <option value="builtin">기본 제공 아이콘</option>
+            <option value="lucide">Lucide icon</option>
+            <option value="segoe">Segoe Fluent Icon</option>
+            <option value="family">Family icon</option>
             <option value="emoji">이모지</option>
             <option value="file">파일</option>
           </select>
-          {shown === 'builtin' && (
+          {set && (
             <div className="combo">
               <input type="text" data-field="iconFilter" value={query}
-                placeholder={value ? format_icon_name(value.slice(lucide_prefix.length)) : '입력하여 아이콘 필터링'}
+                placeholder={value ? format_icon_name(value.slice(set.prefix.length)) : '입력하여 아이콘 필터링'}
                 onFocus={() => setListOpen(true)} onBlur={() => setListOpen(false)}
                 onClick={() => setListOpen(true)}
                 onChange={e => { setQuery(e.target.value); setIndex(0); setListOpen(true) }}
@@ -81,12 +94,11 @@ export function IconPicker({ profileId, value, on_change, on_browse }: Props) {
               {listOpen && (
                 <ul className="combo-list icon-grid">
                   {names.map((name, i) => {
-                    const Icon = icon_set[name]
                     return (
                       <li key={name} data-icon-name={name} title={format_icon_name(name)} className={i === index ? 'selected' : ''}
                         ref={i === index ? node => node?.scrollIntoView({ block: 'nearest' }) : undefined}
                         onMouseDown={e => e.preventDefault()} onClick={() => pick(name)}>
-                        <Icon size={32} />
+                        <ProfileIcon id={profileId} icon={set.prefix + name} size={32} />
                       </li>)
                   })}
                   {names.length === 0 && <li className="muted">일치하는 아이콘이 없습니다.</li>}

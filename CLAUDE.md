@@ -140,6 +140,8 @@ npm run build:exe    # exe만 빌드 → release/ 복사
 
 Use **lucide-react** only. No custom SVG icons.
 
+Exception: `terminal` 의 프로필 아이콘 선택기는 Segoe Fluent Icons (시스템 글꼴) 와 `terminal/src-ui/assets/icons/*.svg` (Family icon) 도 제공한다.
+
 ## Naming Conventions
 
 - Functions: `<verb>_<noun>` (e.g., `play_track`, `load_file`, `scan_subnet`)

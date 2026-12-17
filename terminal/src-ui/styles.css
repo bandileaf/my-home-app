@@ -164,3 +164,5 @@ button:hover { background: #3a3a3a; }
   .settings footer { flex-wrap: wrap; padding: 8px; }
   .json-link span { display: none; }
 }
+
+.profile-icon.segoe { display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; }
