@@ -28,18 +28,21 @@ fn count_monitors(window: tauri::WebviewWindow) -> Result<usize, String> {
     Ok(window.available_monitors().map_err(|e| e.to_string())?.len())
 }
 
-// 창 전체(바깥 크기)가 작업 영역 안에 들어오게 크기를 줄이고 위치를 당긴다
+// 창 전체(바깥 크기)가 작업 영역 안에 들어오게 크기를 줄이고 위치를 당긴다.
+// set_size 는 틀을 뺀 안쪽 크기를 받으므로, 바깥 크기가 넘친 만큼만 안쪽에서 뺀다
 fn clamp_into_area(window: &tauri::WebviewWindow, area: tauri::PhysicalRect<i32, u32>) -> Result<(), String> {
     let text = |e: tauri::Error| e.to_string();
-    let size = window.outer_size().map_err(text)?;
-    let width = size.width.min(area.size.width);
-    let height = size.height.min(area.size.height);
-    if width != size.width || height != size.height {
-        window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
+    let outer = window.outer_size().map_err(text)?;
+    let over_w = outer.width.saturating_sub(area.size.width);
+    let over_h = outer.height.saturating_sub(area.size.height);
+    if over_w > 0 || over_h > 0 {
+        let inner = window.inner_size().map_err(text)?;
+        window.set_size(tauri::PhysicalSize::new(inner.width.saturating_sub(over_w), inner.height.saturating_sub(over_h))).map_err(text)?;
     }
+    let size = window.outer_size().map_err(text)?;
     let pos = window.outer_position().map_err(text)?;
-    let max_x = area.position.x + (area.size.width - width) as i32;
-    let max_y = area.position.y + (area.size.height - height) as i32;
+    let max_x = area.position.x + area.size.width.saturating_sub(size.width) as i32;
+    let max_y = area.position.y + area.size.height.saturating_sub(size.height) as i32;
     let x = pos.x.clamp(area.position.x, max_x.max(area.position.x));
     let y = pos.y.clamp(area.position.y, max_y.max(area.position.y));
     if x != pos.x || y != pos.y {
@@ -63,30 +66,33 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String
     let from = *monitors[index].work_area();
     let to_monitor = &monitors[(index + 1) % monitors.len()];
     let to = *to_monitor.work_area();
-    let ratio = to_monitor.scale_factor() / monitors[index].scale_factor();
-
     let maximized = window.is_maximized().map_err(text)?;
     if maximized {
         window.unmaximize().map_err(text)?;
     }
+    // 안쪽 크기를 논리 크기로 저장해 두었다가 새 모니터의 배율로 다시 적용한다.
+    // (바깥 크기를 안쪽 크기로 넣거나 물리 픽셀을 그대로 옮기면 건널 때마다 크기가 달라진다)
+    let from_scale = monitors[index].scale_factor();
+    let logical = window.inner_size().map_err(text)?.to_logical::<f64>(from_scale);
     let position = window.outer_position().map_err(text)?;
-    let size = window.outer_size().map_err(text)?;
-    let width = ((size.width as f64 * ratio).round() as u32).min(to.size.width);
-    let height = ((size.height as f64 * ratio).round() as u32).min(to.size.height);
+    let old_size = window.outer_size().map_err(text)?;
     // 원래 모니터에서 창이 있던 상대 위치(0~1)를 새 모니터에도 같게 둔다
-    let place = |pos: i32, start: i32, old_span: u32, old_length: u32, new_start: i32, new_span: u32, length: u32| {
-        let room = old_span.saturating_sub(old_length).max(1) as f64;
-        let rate = ((pos - start) as f64 / room).clamp(0.0, 1.0);
-        new_start + (rate * new_span.saturating_sub(length) as f64) as i32
+    let rate = |pos: i32, start: i32, span: u32, length: u32| {
+        let room = span.saturating_sub(length).max(1) as f64;
+        ((pos - start) as f64 / room).clamp(0.0, 1.0)
     };
-    let x = place(position.x, from.position.x, from.size.width, size.width, to.position.x, to.size.width, width);
-    let y = place(position.y, from.position.y, from.size.height, size.height, to.position.y, to.size.height, height);
+    let rate_x = rate(position.x, from.position.x, from.size.width, old_size.width);
+    let rate_y = rate(position.y, from.position.y, from.size.height, old_size.height);
     // 먼저 새 모니터로 건너가면 Windows 가 배율에 맞춰 크기를 다시 바꾸므로, 그 뒤에 크기와 위치를 정한다
     window.set_position(tauri::PhysicalPosition::new(to.position.x + 20, to.position.y + 20)).map_err(text)?;
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    window.set_size(tauri::LogicalSize::new(logical.width, logical.height)).map_err(text)?;
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let size = window.outer_size().map_err(text)?;
+    let x = to.position.x + (rate_x * to.size.width.saturating_sub(size.width) as f64) as i32;
+    let y = to.position.y + (rate_y * to.size.height.saturating_sub(size.height) as f64) as i32;
     window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    std::thread::sleep(std::time::Duration::from_millis(100));
     clamp_into_area(&window, to)?;
     if maximized {
         window.maximize().map_err(text)?;
@@ -109,14 +115,11 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
     let target = under_cursor.or(window.primary_monitor().map_err(text)?).or_else(|| monitors.first().cloned());
     if let Some(monitor) = target {
         let area = *monitor.work_area();
+        window.set_position(tauri::PhysicalPosition::new(area.position.x + 20, area.position.y + 20)).map_err(text)?;
+        clamp_into_area(&window, area)?;
         let size = window.outer_size().map_err(text)?;
-        let width = size.width.min(area.size.width);
-        let height = size.height.min(area.size.height);
-        if width != size.width || height != size.height {
-            window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
-        }
-        let x = area.position.x + ((area.size.width - width) / 2) as i32;
-        let y = area.position.y + ((area.size.height - height) / 2) as i32;
+        let x = area.position.x + (area.size.width.saturating_sub(size.width) / 2) as i32;
+        let y = area.position.y + (area.size.height.saturating_sub(size.height) / 2) as i32;
         window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
     }
     window.show().map_err(text)?;
