@@ -28,7 +28,28 @@ fn count_monitors(window: tauri::WebviewWindow) -> Result<usize, String> {
     Ok(window.available_monitors().map_err(|e| e.to_string())?.len())
 }
 
-// 왼쪽부터 순서대로 다음 모니터로 옮긴다. 끝이면 처음으로 돌아온다
+// 창 전체(바깥 크기)가 작업 영역 안에 들어오게 크기를 줄이고 위치를 당긴다
+fn clamp_into_area(window: &tauri::WebviewWindow, area: tauri::PhysicalRect<i32, u32>) -> Result<(), String> {
+    let text = |e: tauri::Error| e.to_string();
+    let size = window.outer_size().map_err(text)?;
+    let width = size.width.min(area.size.width);
+    let height = size.height.min(area.size.height);
+    if width != size.width || height != size.height {
+        window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
+    }
+    let pos = window.outer_position().map_err(text)?;
+    let max_x = area.position.x + (area.size.width - width) as i32;
+    let max_y = area.position.y + (area.size.height - height) as i32;
+    let x = pos.x.clamp(area.position.x, max_x.max(area.position.x));
+    let y = pos.y.clamp(area.position.y, max_y.max(area.position.y));
+    if x != pos.x || y != pos.y {
+        window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
+    }
+    Ok(())
+}
+
+// 왼쪽부터 순서대로 다음 모니터로 옮긴다. 끝이면 처음으로 돌아온다.
+// 모니터마다 배율(DPI)이 달라서 크기를 배율 비로 환산하고, 크기를 먼저 맞춘 뒤 위치를 정한다
 #[tauri::command]
 async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String> {
     let text = |e: tauri::Error| e.to_string();
@@ -40,7 +61,9 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String
     let current = window.current_monitor().map_err(text)?.ok_or("no monitor")?;
     let index = monitors.iter().position(|m| m.position() == current.position()).unwrap_or(0);
     let from = *monitors[index].work_area();
-    let to = *monitors[(index + 1) % monitors.len()].work_area();
+    let to_monitor = &monitors[(index + 1) % monitors.len()];
+    let to = *to_monitor.work_area();
+    let ratio = to_monitor.scale_factor() / monitors[index].scale_factor();
 
     let maximized = window.is_maximized().map_err(text)?;
     if maximized {
@@ -48,23 +71,56 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String
     }
     let position = window.outer_position().map_err(text)?;
     let size = window.outer_size().map_err(text)?;
-    let width = size.width.min(to.size.width);
-    let height = size.height.min(to.size.height);
-    let place = |pos: i32, start: i32, old_span: u32, new_start: i32, new_span: u32, length: u32, old_length: u32| {
+    let width = ((size.width as f64 * ratio).round() as u32).min(to.size.width);
+    let height = ((size.height as f64 * ratio).round() as u32).min(to.size.height);
+    // 원래 모니터에서 창이 있던 상대 위치(0~1)를 새 모니터에도 같게 둔다
+    let place = |pos: i32, start: i32, old_span: u32, old_length: u32, new_start: i32, new_span: u32, length: u32| {
         let room = old_span.saturating_sub(old_length).max(1) as f64;
-        let ratio = ((pos - start) as f64 / room).clamp(0.0, 1.0);
-        new_start + (ratio * new_span.saturating_sub(length) as f64) as i32
+        let rate = ((pos - start) as f64 / room).clamp(0.0, 1.0);
+        new_start + (rate * new_span.saturating_sub(length) as f64) as i32
     };
-    let x = place(position.x, from.position.x, from.size.width, to.position.x, to.size.width, width, size.width);
-    let y = place(position.y, from.position.y, from.size.height, to.position.y, to.size.height, height, size.height);
+    let x = place(position.x, from.position.x, from.size.width, size.width, to.position.x, to.size.width, width);
+    let y = place(position.y, from.position.y, from.size.height, size.height, to.position.y, to.size.height, height);
+    // 먼저 새 모니터로 건너가면 Windows 가 배율에 맞춰 크기를 다시 바꾸므로, 그 뒤에 크기와 위치를 정한다
+    window.set_position(tauri::PhysicalPosition::new(to.position.x + 20, to.position.y + 20)).map_err(text)?;
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
     window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
-    if width != size.width || height != size.height {
-        window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
-    }
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    clamp_into_area(&window, to)?;
     if maximized {
         window.maximize().map_err(text)?;
     }
     Ok(())
+}
+
+// 처음 보일 때: 마우스가 있는 모니터(없으면 주 모니터)의 작업 영역 안에 들어오게 크기를 줄이고 가운데에 둔다
+#[tauri::command]
+fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    let text = |e: tauri::Error| e.to_string();
+    let cursor = window.cursor_position().ok();
+    let monitors = window.available_monitors().map_err(text)?;
+    let under_cursor = cursor.and_then(|c| {
+        monitors.iter().find(|m| {
+            let (p, s) = (m.position(), m.size());
+            c.x >= p.x as f64 && c.x < (p.x + s.width as i32) as f64 && c.y >= p.y as f64 && c.y < (p.y + s.height as i32) as f64
+        }).cloned()
+    });
+    let target = under_cursor.or(window.primary_monitor().map_err(text)?).or_else(|| monitors.first().cloned());
+    if let Some(monitor) = target {
+        let area = *monitor.work_area();
+        let size = window.outer_size().map_err(text)?;
+        let width = size.width.min(area.size.width);
+        let height = size.height.min(area.size.height);
+        if width != size.width || height != size.height {
+            window.set_size(tauri::PhysicalSize::new(width, height)).map_err(text)?;
+        }
+        let x = area.position.x + ((area.size.width - width) / 2) as i32;
+        let y = area.position.y + ((area.size.height - height) / 2) as i32;
+        window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
+    }
+    window.show().map_err(text)?;
+    window.set_focus().map_err(text)
 }
 
 #[tauri::command]
@@ -226,6 +282,7 @@ pub fn run() {
             count_monitors,
             list_fonts,
             move_to_next_monitor,
+            show_main_window,
         ])
         .setup(move |app| {
             // WebView2 는 권한이 다른 프로세스끼리 데이터 폴더를 같이 쓸 수 없다

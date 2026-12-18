@@ -30,7 +30,7 @@ export const minimize_window = () => getCurrentWindow().minimize()
 export const maximize_window = () => getCurrentWindow().toggleMaximize()
 export const close_window = () => getCurrentWindow().close()
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
-export const show_window = () => getCurrentWindow().show().then(() => getCurrentWindow().setFocus())
+export const show_window = () => invoke<void>('show_main_window')
 
 export type WindowInfo = { elevated: boolean; profile: string | null }
 export const read_window_info = () => invoke<WindowInfo>('read_window_info')
