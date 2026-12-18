@@ -166,6 +166,33 @@ fn kill_pty(id: u32, manager: State<'_, PtyManager>) {
     manager.kill_session(id)
 }
 
+/// 오른쪽 클릭 붙여넣기가 클립보드를 읽을 때 WebView2 가 묻는 "허용하시겠습니까" 창을 없앤다.
+/// 클립보드 읽기 요청만 자동 허용하고, 다른 권한은 기본 동작(묻기)을 그대로 둔다.
+#[cfg(windows)]
+fn allow_clipboard_read(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ,
+        COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+    };
+    use webview2_com::PermissionRequestedEventHandler;
+    let _ = window.with_webview(|webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let handler = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                if args.PermissionKind(&mut kind).is_ok() && kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                }
+            }
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_PermissionRequested(&handler, &mut token);
+    });
+}
+#[cfg(not(windows))]
+fn allow_clipboard_read(_window: &tauri::WebviewWindow) {}
+
 pub fn run() {
     let app_dir = system::resolve_app_dir();
     let log_path = app_dir.join("log").join("family_terminal.log");
@@ -216,6 +243,7 @@ pub fn run() {
                 .data_directory(data_dir)
                 .disable_drag_drop_handler()
                 .build()?;
+            allow_clipboard_read(&window);
             // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(30));
