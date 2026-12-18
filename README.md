@@ -170,7 +170,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `copyOnSelect` | `boolean` | `false` | 선택 시 자동 복사 |
 | `rightClickPaste` | `boolean` | `true` | 우클릭 붙여넣기 |
 | `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | `braille` | 작업 중일 때 탭 아이콘 옆에 보이는 애니메이션. 모든 프로필 공통. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다 |
-| `keybindings` | `{ [동작]: string }` | `{}` (동작별 기본 키) | 키 바인딩. 값은 `ctrl+alt+shift+<KeyboardEvent.code>` 형식(예: `alt+ArrowRight`), 빈 문자열이면 지정 안 함. Ctrl 또는 Alt 가 반드시 들어가야 하고, 앱 고정 단축키(`Ctrl+Shift+T` 등)와는 겹칠 수 없다. 설정의 `작업` 페이지에서 바꾼다. 동작: `nextTab`(다음 탭으로 이동, 기본 `ctrl+Tab`), `scrollBottom`(맨 아래로 스크롤, `ctrl+shift+End`), `clearBuffer`(화면 지우기, `ctrl+shift+KeyK`), `fontIncrease`(글꼴 크기 늘리기, `ctrl+Equal`), `fontDecrease`(줄이기, `ctrl+Minus`), `fontReset`(초기화, `ctrl+Digit0`) |
+| `keybindings` | `{ [동작]: string }` | `{}` (동작별 기본 키) | 키 바인딩. 값은 `ctrl+alt+shift+<KeyboardEvent.code>` 형식(예: `alt+ArrowRight`), 빈 문자열이면 지정 안 함. Ctrl 또는 Alt 가 반드시 들어가야 하고, 앱 고정 단축키(`Ctrl+Shift+T` 등)와는 겹칠 수 없다. 설정의 `작업` 페이지에서 바꾼다. 동작: `nextTab`(다음 탭으로 이동, 기본 `ctrl+Tab`), `scrollBottom`(맨 아래로 스크롤, `ctrl+shift+End`), `clearBuffer`(화면 지우기, `ctrl+shift+KeyK`), `fontIncrease`(글꼴 크기 늘리기, `ctrl+Equal`), `fontDecrease`(줄이기, `ctrl+Minus`), `fontReset`(초기화, `ctrl+Digit0`), `moveMonitor`(옆 모니터로 이동, 기본은 Windows 기능인 Win+Shift+방향키를 안내로만 표시하며 값은 저장하지 않는다. 다른 키를 지정하면 그 키로 앱이 직접 이동) |
 | `profileOrder` | `string[]` | `[]` | 프로필 순서(프로필 id 목록). 설정의 프로필 목록을 끌어서 바꾸며, 목록에 없는 프로필은 원래 순서대로 뒤에 붙는다 |
 | `busyTone` | `normal` \| `soft` \| `softer` | `soft` | 작업 중 표시 색의 진하기 |
 | `fontFamily` | `string` | `Consolas, ...` | 글꼴 |

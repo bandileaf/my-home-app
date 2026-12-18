@@ -232,7 +232,7 @@ button:hover { background: #3a3a3a; }
 .chord-row { display: flex; align-items: center; gap: 4px; }
 .chord-chip { min-width: 150px; padding: 7px 12px !important; border: 1px solid #4a4a4a !important; border-radius: 6px !important; background: #2f2f2f !important; color: #fff; font: inherit; font-size: 13px; text-align: center; }
 .chord-chip:hover { border-color: #6a6a6a !important; }
-.chord-chip.empty { color: #888; }
+.chord-chip.unset { color: #888; }
 .chord-chip.on { border-color: #ffae78 !important; color: #ffd2a8; background: #3a2f28 !important; }
 .chord-hint { color: #9a9a9a; text-align: right; }
 .chord-msg { color: #ff8a80; text-align: right; }
@@ -247,3 +247,5 @@ button:hover { background: #3a3a3a; }
 /* 설정 화면: 색·모양은 기본 그대로, 굵기만 얇게(thin) 하고 평소에는 숨긴다. TerminalPane 과 같은 규칙 */
 .settings section, .settings nav { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .settings section.bar-on, .settings nav.bar-on { scrollbar-color: auto; }
+.settings [data-field="keys-reset-all"] { margin: -6px 0 14px; display: inline-flex; align-items: center; }
+.settings [data-field="keys-reset-all"]:disabled { opacity: .45; }

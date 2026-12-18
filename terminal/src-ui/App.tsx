@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Settings as Gear, X } from 'lucide-react'
-import { close_window, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
+import { close_window, move_to_next_monitor, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
@@ -168,6 +168,7 @@ export function App() {
     else if (id === 'fontIncrease') zoom(settings.fontSize + 1)
     else if (id === 'fontDecrease') zoom(settings.fontSize - 1)
     else if (id === 'fontReset') zoom(default_settings.fontSize)
+    else if (id === 'moveMonitor') void move_to_next_monitor()
   }
 
   useEffect(() => {

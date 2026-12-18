@@ -3,7 +3,8 @@
 
 export type KeyInfo = Pick<KeyboardEvent, 'ctrlKey' | 'shiftKey' | 'altKey' | 'code'>
 
-export type ActionDef = { id: string; name: string; fallback: string }
+// os: true 는 기본 키를 Windows 가 직접 처리하는 동작이다. 기본값은 안내용으로만 보여 주고, 사용자가 다른 키를 지정하면 그 키로 앱이 직접 실행한다
+export type ActionDef = { id: string; name: string; fallback: string; os?: boolean }
 
 // 바꿀 수 있는 동작. 새 동작을 넣으려면 여기에 한 줄을 더하고 App.tsx 의 run_action 에 처리를 추가한다
 export const actions: ActionDef[] = [
@@ -13,6 +14,7 @@ export const actions: ActionDef[] = [
   { id: 'fontIncrease', name: '글꼴 크기 늘리기', fallback: 'ctrl+Equal' },
   { id: 'fontDecrease', name: '글꼴 크기 줄이기', fallback: 'ctrl+Minus' },
   { id: 'fontReset', name: '글꼴 크기 초기화', fallback: 'ctrl+Digit0' },
+  { id: 'moveMonitor', name: '옆 모니터로 이동', fallback: 'meta+shift+ArrowRight', os: true },
 ]
 
 // 현재 터미널에 보내는 동작 (나머지는 App 이 직접 처리한다)
@@ -61,6 +63,7 @@ export function format_chord(chord: string): string {
     if (part === 'ctrl') return 'Ctrl'
     if (part === 'alt') return 'Alt'
     if (part === 'shift') return 'Shift'
+    if (part === 'meta') return 'Win'
     if (key_labels[part]) return key_labels[part]
     if (/^Key[A-Z]$/.test(part)) return part.slice(3)
     if (/^Digit\d$/.test(part)) return part.slice(5)
