@@ -179,8 +179,7 @@ export function App() {
       const action = match_action(e, bindings)
       if (action) { run_action(action); return }
       if (e.shiftKey) {
-        if (e.code === 'KeyT') open_terminal()
-        else if (e.code === 'KeyW') close_tab(state.activeId)
+        if (e.code === 'KeyW') close_tab(state.activeId)
         else {
           const profile = visibleProfiles[Number(e.code.slice(5)) - 1]
           if (profile) open_terminal(profile.id)

@@ -171,7 +171,7 @@ export function TitleBar(p: Props) {
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>
           </div>
         ))}
-        <button className="strip-button" title="새 탭 (Ctrl+Shift+T)" onClick={() => p.on_new()}><Plus size={17} /></button>
+        <button className="strip-button" title="새 탭" onClick={() => p.on_new()}><Plus size={17} /></button>
         <div className="menu-anchor" ref={menuRef}>
           <button className="strip-button" title="새 탭 메뉴" onClick={() => setMenuOpen(v => !v)}><ChevronDown size={16} /></button>
         </div>

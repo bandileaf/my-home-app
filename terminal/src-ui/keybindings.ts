@@ -23,7 +23,6 @@ export const terminal_actions = ['scrollBottom', 'clearBuffer']
 
 // 바꿀 수 없는 앱/터미널 단축키. 여기에 있는 조합은 바인딩으로 지정할 수 없다
 export const fixed_shortcuts: { chord: string; name: string }[] = [
-  { chord: 'ctrl+shift+KeyT', name: '새 탭 열기' },
   { chord: 'ctrl+shift+KeyW', name: '현재 탭 닫기' },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ chord: `ctrl+shift+Digit${n}`, name: `${n}번째 프로필로 새 탭 열기` })),
   { chord: 'ctrl+KeyF', name: '찾기' },

@@ -196,7 +196,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
 
   const section_items: Record<string, Item[]> = {
     '시작': [
-      { title: '기본 프로필', description: "'+' 를 누르거나 Ctrl+Shift+T 로 열리는 프로필입니다.",
+      { title: '기본 프로필', description: "'+' 를 누르면 열리는 프로필입니다.",
         control: (
           <select value={draft.defaultProfile} onChange={e => patch({ defaultProfile: e.target.value })}>
             {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
