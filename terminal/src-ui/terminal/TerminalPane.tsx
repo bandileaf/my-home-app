@@ -55,6 +55,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
       scrollback: initial.scrollback,
       allowProposedApi: true,
       windowsPty: { backend: 'conpty' },
+      // 스크롤바 굵기: 기본 14px 의 2/3. 글자 영역이 차지하는 폭도 이 값을 따른다
+      overviewRuler: { width: 9 },
     })
     const fit = new FitAddon()
     const search = new SearchAddon()
@@ -85,6 +87,38 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
       }
     }
     host.addEventListener('mouseup', on_mouse_up)
+
+    // 스크롤바는 평소에 숨기고(xterm 은 마우스가 터미널 위에 있는 동안 계속 보여 준다), 다음 경우에만 잠시 보인다.
+    // 오른쪽 가장자리에 마우스가 있을 때, 휠을 굴릴 때, 글자가 넘쳐 화면이 스크롤될 때, 바를 끌 때
+    const pane = host.parentElement!
+    let barTimer = 0
+    let nearEdge = false
+    let dragging = false
+    const show_bar = (ms: number) => {
+      pane.classList.add('bar-on')
+      window.clearTimeout(barTimer)
+      barTimer = window.setTimeout(() => { if (!nearEdge && !dragging) pane.classList.remove('bar-on') }, ms)
+    }
+    const on_pane_move = (e: MouseEvent) => {
+      const near = e.clientX >= pane.getBoundingClientRect().right - 28
+      if (near === nearEdge) return
+      nearEdge = near
+      show_bar(near ? 1500 : 500)
+    }
+    const on_pane_leave = () => { nearEdge = false; show_bar(300) }
+    const on_pane_wheel = () => show_bar(1300)
+    const on_bar_down = (e: PointerEvent) => {
+      if (!(e.target as Element).closest('.scrollbar')) return
+      dragging = true
+      show_bar(1500)
+    }
+    const on_bar_up = () => { if (dragging) { dragging = false; show_bar(800) } }
+    pane.addEventListener('mousemove', on_pane_move)
+    pane.addEventListener('mouseleave', on_pane_leave)
+    pane.addEventListener('wheel', on_pane_wheel, { passive: true, capture: true })
+    pane.addEventListener('pointerdown', on_bar_down, true)
+    window.addEventListener('pointerup', on_bar_up)
+    term.onScroll(() => show_bar(1300))
 
     // 작업 중 판단: 입력/크기 변경 직후의 출력(에코, 다시 그리기)은 무시하고, 그 밖의 출력이 이어지면 작업 중으로 본다.
     // 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중, ✳ 로 시작하면 쉬는 중이다 (Claude)
@@ -158,6 +192,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
       window.clearTimeout(titleTimer)
       observer.disconnect()
       host.removeEventListener('mouseup', on_mouse_up)
+      window.clearTimeout(barTimer)
+      pane.removeEventListener('mousemove', on_pane_move)
+      pane.removeEventListener('mouseleave', on_pane_leave)
+      pane.removeEventListener('wheel', on_pane_wheel, true)
+      pane.removeEventListener('pointerdown', on_bar_down, true)
+      window.removeEventListener('pointerup', on_bar_up)
       if (id !== null) void kill_pty(id)
       term.dispose()
     }

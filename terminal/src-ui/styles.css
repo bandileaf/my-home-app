@@ -42,7 +42,8 @@ button:hover { background: #3a3a3a; }
 .hidden { visibility: hidden; }
 .pane-title { display: flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; padding: 0 8px; background: #1c1c1c; color: #999; font-size: 11px; user-select: none; }
 .pane.split.active .pane-title { color: #fff; }
-.pane-body { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; padding: 8px; }
+/* 오른쪽 여백은 3px 만 둔다: 스크롤바가 창 오른쪽 끝에 붙어 보이게 한다 */
+.pane-body { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; padding: 8px 3px 8px 8px; }
 .xterm-host { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .sash { position: absolute; z-index: 5; touch-action: none; }
 .sash:hover { background: #3b78ff80; }
@@ -238,3 +239,7 @@ button:hover { background: #3a3a3a; }
 .chord-ask { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 8px 10px; border: 1px solid #ffae78; border-radius: 6px; background: #3a2f2866; }
 .chord-ask small { color: #ffd2a8; text-align: right; }
 .chord-ask > div { display: flex; gap: 6px; }
+
+/* 스크롤바는 평소에 숨기고 .bar-on 일 때만 보인다 (TerminalPane 이 조건을 정한다) */
+.pane-body .xterm-scrollable-element > .scrollbar { opacity: 0 !important; pointer-events: none !important; transition: opacity 250ms linear !important; }
+.pane-body.bar-on .xterm-scrollable-element > .scrollbar { opacity: 1 !important; pointer-events: auto !important; }
