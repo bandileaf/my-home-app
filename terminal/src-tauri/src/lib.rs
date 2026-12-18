@@ -205,14 +205,22 @@ pub fn run() {
             let data_name = if elevation::is_elevated() { "webview-data-admin" } else { "webview-data" };
             let data_dir = app_dir.join(data_name);
             let _ = std::fs::create_dir_all(&data_dir);
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            // 어느 쪽으로 열지 정해질 때까지 창을 숨긴다 (관리자 프로필이면 이 창은 보이지 않고 닫힌다)
+            let window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family Terminal")
+                .visible(false)
+                .focused(false)
                 .inner_size(1100.0, 700.0)
                 .min_inner_size(520.0, 320.0)
                 .decorations(false)
                 .data_directory(data_dir)
                 .disable_drag_drop_handler()
                 .build()?;
+            // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                let _ = window.show();
+            });
             Ok(())
         })
         .build(tauri::generate_context!());

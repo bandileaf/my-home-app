@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Settings as Gear, X } from 'lucide-react'
-import { list_profiles, load_settings, open_elevated, read_window_info, save_settings, type Profile } from './bridge'
+import { close_window, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
@@ -97,7 +97,8 @@ export function App() {
     const profile = profiles.find(p => p.id === (profileId ?? settings.defaultProfile)) ?? visibleProfiles[0] ?? profiles[0]
     if (!profile) return
     if (settings.profiles[profile.id]?.admin && !elevated) {
-      void open_elevated(profile.id).catch(e => setError(String(e)))
+      // UAC 에서 '아니요' 하면 일반 권한 탭으로 연다
+      void open_elevated(profile.id).catch(() => setState(s => add_terminal(s, profile)))
       return
     }
     setState(s => add_terminal(s, profile))
@@ -136,11 +137,19 @@ export function App() {
       const all = list_all_profiles(found, saved)
       const asked = all.find(p => p.id === info.profile)
       const profile = asked ?? all.find(p => p.id === saved.defaultProfile) ?? found[0]
-      if (!profile || (!asked && saved.startup !== 'default')) return
+      if (!profile || (!asked && saved.startup !== 'default')) { void show_window(); return }
       if (saved.profiles[profile.id]?.admin && !info.elevated) {
-        void open_elevated(profile.id).catch(e => setError(String(e)))
-      } else setState(s => add_terminal(s, profile))
-    }, e => setError(String(e)))
+        // 창은 숨겨 둔 채로 관리자 창을 먼저 연다. 열리면 이 창은 한 번도 보이지 않고 닫힌다.
+        // UAC 에서 '아니요' 하면 일반 권한 탭으로 열고 그때 창을 보인다
+        void open_elevated(profile.id).then(() => close_window(), () => {
+          setState(s => add_terminal(s, profile))
+          void show_window()
+        })
+      } else {
+        setState(s => add_terminal(s, profile))
+        void show_window()
+      }
+    }, e => { setError(String(e)); void show_window() })
   }, [])
 
   useEffect(() => {
