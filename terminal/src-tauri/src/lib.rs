@@ -15,6 +15,31 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 struct SettingsPath(PathBuf);
+struct LogPath(PathBuf);
+
+// 창 이동 기록용: 이벤트가 이어지는 동안은 기다렸다가 멈춘 뒤 한 번만 남긴다
+#[derive(Default)]
+struct MoveTrace {
+    events: std::sync::atomic::AtomicU64,
+    app_move_at: std::sync::atomic::AtomicU64, // 앱이 마지막으로 옮긴 시각 (epoch ms)
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+// 창의 위치·크기·모니터·배율을 한 줄로 적는다
+fn describe_window(window: &tauri::WebviewWindow) -> String {
+    let pos = window.outer_position().map(|p| format!("{},{}", p.x, p.y)).unwrap_or_else(|_| "?".into());
+    let outer = window.outer_size().map(|s| format!("{}x{}", s.width, s.height)).unwrap_or_else(|_| "?".into());
+    let inner = window.inner_size().map(|s| format!("{}x{}", s.width, s.height)).unwrap_or_else(|_| "?".into());
+    let monitor = window.current_monitor().ok().flatten().map(|m| {
+        let w = m.work_area();
+        format!("모니터 위치 {},{} 배율 {} 작업영역 {},{} {}x{}", m.position().x, m.position().y, m.scale_factor(), w.position.x, w.position.y, w.size.width, w.size.height)
+    }).unwrap_or_else(|| "모니터 ?".into());
+    let maximized = window.is_maximized().unwrap_or(false);
+    format!("위치 {} 바깥 {} 안쪽 {} 최대화 {} | {}", pos, outer, inner, maximized, monitor)
+}
 
 #[tauri::command]
 async fn list_fonts() -> Result<Vec<core::fonts::FontFamily>, String> {
@@ -54,8 +79,9 @@ fn clamp_into_area(window: &tauri::WebviewWindow, area: tauri::PhysicalRect<i32,
 // 왼쪽부터 순서대로 다음 모니터로 옮긴다. 끝이면 처음으로 돌아온다.
 // 모니터마다 배율(DPI)이 달라서 크기를 배율 비로 환산하고, 크기를 먼저 맞춘 뒤 위치를 정한다
 #[tauri::command]
-async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String> {
+async fn move_to_next_monitor(window: tauri::WebviewWindow, log: State<'_, LogPath>, trace: State<'_, MoveTrace>) -> Result<(), String> {
     let text = |e: tauri::Error| e.to_string();
+    trace.app_move_at.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
     let mut monitors = window.available_monitors().map_err(text)?;
     if monitors.len() < 2 {
         return Ok(());
@@ -67,36 +93,44 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow) -> Result<(), String
     let to_monitor = &monitors[(index + 1) % monitors.len()];
     let to = *to_monitor.work_area();
     let maximized = window.is_maximized().map_err(text)?;
+    system::write_log(&log.0, &format!("[앱 이동] 시작: {}", describe_window(&window)));
     if maximized {
         window.unmaximize().map_err(text)?;
     }
-    // 안쪽 크기를 논리 크기로 저장해 두었다가 새 모니터의 배율로 다시 적용한다.
+    // 새 크기를 계산으로 먼저 구해서 처음부터 최종 위치로 보낸다 (중간에 다른 곳을 거치지 않는다).
+    // 안쪽 크기는 논리 크기로 옮기고, 틀 두께는 배율 비로 환산한다
     // (바깥 크기를 안쪽 크기로 넣거나 물리 픽셀을 그대로 옮기면 건널 때마다 크기가 달라진다)
     let from_scale = monitors[index].scale_factor();
-    let logical = window.inner_size().map_err(text)?.to_logical::<f64>(from_scale);
+    let ratio = to_monitor.scale_factor() / from_scale;
+    let inner = window.inner_size().map_err(text)?;
     let position = window.outer_position().map_err(text)?;
     let old_size = window.outer_size().map_err(text)?;
+    let frame_w = (old_size.width.saturating_sub(inner.width) as f64 * ratio).round() as u32;
+    let frame_h = (old_size.height.saturating_sub(inner.height) as f64 * ratio).round() as u32;
+    let mut inner_w = (inner.width as f64 * ratio).round() as u32;
+    let mut inner_h = (inner.height as f64 * ratio).round() as u32;
+    // 새 모니터 작업 영역보다 크면 넘치는 만큼만 안쪽에서 줄인다
+    inner_w = inner_w.min(to.size.width.saturating_sub(frame_w));
+    inner_h = inner_h.min(to.size.height.saturating_sub(frame_h));
+    let (outer_w, outer_h) = (inner_w + frame_w, inner_h + frame_h);
     // 원래 모니터에서 창이 있던 상대 위치(0~1)를 새 모니터에도 같게 둔다
     let rate = |pos: i32, start: i32, span: u32, length: u32| {
         let room = span.saturating_sub(length).max(1) as f64;
         ((pos - start) as f64 / room).clamp(0.0, 1.0)
     };
-    let rate_x = rate(position.x, from.position.x, from.size.width, old_size.width);
-    let rate_y = rate(position.y, from.position.y, from.size.height, old_size.height);
-    // 먼저 새 모니터로 건너가면 Windows 가 배율에 맞춰 크기를 다시 바꾸므로, 그 뒤에 크기와 위치를 정한다
-    window.set_position(tauri::PhysicalPosition::new(to.position.x + 20, to.position.y + 20)).map_err(text)?;
-    std::thread::sleep(std::time::Duration::from_millis(150));
-    window.set_size(tauri::LogicalSize::new(logical.width, logical.height)).map_err(text)?;
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    let size = window.outer_size().map_err(text)?;
-    let x = to.position.x + (rate_x * to.size.width.saturating_sub(size.width) as f64) as i32;
-    let y = to.position.y + (rate_y * to.size.height.saturating_sub(size.height) as f64) as i32;
+    let x = to.position.x + (rate(position.x, from.position.x, from.size.width, old_size.width) * to.size.width.saturating_sub(outer_w) as f64) as i32;
+    let y = to.position.y + (rate(position.y, from.position.y, from.size.height, old_size.height) * to.size.height.saturating_sub(outer_h) as f64) as i32;
+    system::write_log(&log.0, &format!("[앱 이동] 계산 목표: 위치 {},{} 바깥 {}x{} 안쪽 {}x{} (배율 비 {:.3}, 틀 {}x{})", x, y, outer_w, outer_h, inner_w, inner_h, ratio, frame_w, frame_h));
     window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    window.set_size(tauri::PhysicalSize::new(inner_w, inner_h)).map_err(text)?;
+    // 계산이 어긋났을 때만 바로잡는다
+    std::thread::sleep(std::time::Duration::from_millis(80));
     clamp_into_area(&window, to)?;
+    system::write_log(&log.0, &format!("[앱 이동] 끝: {}", describe_window(&window)));
     if maximized {
         window.maximize().map_err(text)?;
     }
+    trace.app_move_at.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
@@ -268,6 +302,29 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(PtyManager::default())
         .manage(SettingsPath(app_dir.join("terminal-settings.json")))
+        .manage(LogPath(log_path.clone()))
+        .manage(MoveTrace::default())
+        .on_window_event(|window, event| {
+            use std::sync::atomic::Ordering;
+            if !matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                return;
+            }
+            let Some(webview) = window.app_handle().get_webview_window(window.label()) else { return };
+            let trace = window.app_handle().state::<MoveTrace>();
+            let seen = trace.events.fetch_add(1, Ordering::SeqCst) + 1;
+            let handle = window.app_handle().clone();
+            // 끌거나 크기를 바꾸는 동안은 이벤트가 계속 오므로, 0.4초 동안 더 오지 않으면 멈춘 것으로 보고 한 번만 남긴다
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                let trace = handle.state::<MoveTrace>();
+                if trace.events.load(Ordering::SeqCst) != seen {
+                    return;
+                }
+                let by_app = now_ms().saturating_sub(trace.app_move_at.load(Ordering::Relaxed)) < 2500;
+                let cause = if by_app { "앱 이동 결과" } else { "Windows 키·끌기 등" };
+                system::write_log(&handle.state::<LogPath>().0, &format!("[창 위치 확정/{}] {}", cause, describe_window(&webview)));
+            });
+        })
         .invoke_handler(tauri::generate_handler![
             list_profiles,
             spawn_pty,
