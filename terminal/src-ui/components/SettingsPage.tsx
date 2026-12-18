@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Brush, ChevronRight, Copy, FileJson, Menu, MousePointer2, Play, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, Copy, FileJson, Menu, Plus, Search, Trash2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
 import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
+import { ChordEditor } from './ChordEditor'
+import { actions, resolve_bindings } from '../keybindings'
 
 type Props = {
   settings: Settings
@@ -14,13 +16,25 @@ type Props = {
   on_preview: (draft: Settings | null) => void
 }
 
+const action_help: Record<string, string> = {
+  nextTab: '바로 오른쪽 탭으로 이동합니다. 마지막 탭에서는 첫 번째 탭으로 돌아갑니다.',
+  scrollBottom: '위로 올려 본 화면을 가장 아래(현재 위치)로 내립니다.',
+  clearBuffer: '지금 줄만 남기고 화면과 위로 쌓인 기록을 모두 지웁니다.',
+  fontIncrease: '터미널 글꼴을 1pt씩 키웁니다. 모든 탭에 적용되고 저장됩니다.',
+  fontDecrease: '터미널 글꼴을 1pt씩 줄입니다. 모든 탭에 적용되고 저장됩니다.',
+  fontReset: '터미널 글꼴 크기를 기본값으로 되돌립니다.',
+}
+
 type Item = { title: string; description: string; control: ReactNode }
 type Sub = '' | '모양' | '터미널 에뮬레이션' | '고급'
 
+// Windows Terminal 설정과 같은 Segoe Fluent 아이콘
+const glyph = (code: string) => <span className="profile-icon segoe" style={{ fontSize: 18, width: 18, height: 18 }}>{code}</span>
 const sections = [
-  { name: '시작', icon: Play },
-  { name: '상호 작용', icon: MousePointer2 },
-  { name: '모양', icon: Brush },
+  { name: '시작', icon: glyph('\uE755') },
+  { name: '상호 작용', icon: glyph('\uE7C9') },
+  { name: '모양', icon: glyph('\uE771') },
+  { name: '작업', icon: glyph('\uE765') },
 ]
 const add_page = 'add'
 
@@ -182,6 +196,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
             <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
           </select>) },
     ],
+    // 키 조합은 다른 설정과 같이 저장 버튼을 눌러야 적용된다
+    '작업': actions.map(a => ({
+      title: a.name,
+      description: action_help[a.id] ?? '',
+      control: <ChordEditor key={`${a.id}-${revision}`} action={a} bindings={resolve_bindings(draft.keybindings)} on_change={next => patch({ keybindings: next })} />,
+    })),
   }
 
   const editing = page.startsWith('profile:') ? page.slice(8) : null
@@ -218,7 +238,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       { title: '프로세스가 종료될 때', description: '명령이 끝났을 때 탭을 어떻게 할지 정합니다.',
         control: (
           <select data-field="closeOnExit" value={own.closeOnExit ?? ''} onChange={e => set_option({ closeOnExit: (e.target.value || undefined) as CloseOnExit | undefined })}>
-            <option value="">기본값 사용</option><option value="close">탭 닫기</option><option value="keep">화면 유지</option>
+            <option value="">기본값 사용 (정상 종료일 때만 닫기)</option><option value="auto">정상 종료일 때만 닫기</option><option value="close">항상 탭 닫기</option><option value="keep">항상 화면 유지</option>
           </select>) },
     ],
   }
@@ -414,7 +434,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
               <Search size={15} />
             </div>
           )}
-          {sections.map(s => nav_item(s.name, s.name, <s.icon size={18} />))}
+          {sections.map(s => nav_item(s.name, s.name, s.icon))}
           {!compact && <div className="nav-group">프로필</div>}
           {profiles.map((p, i) => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} admin={draft.profiles[p.id]?.admin} size={18} />, i))}
           {nav_item(add_page, '새 프로필 추가', <Plus size={18} />)}

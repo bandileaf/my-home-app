@@ -7,7 +7,8 @@ import { ProfileIcon } from './components/ProfileIcon'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
-import { is_app_shortcut } from './shortcuts'
+import { is_app_shortcut, set_user_chords } from './shortcuts'
+import { match_action, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
 import { build_layout, create_weights, is_leading, move_sash, type Rect, type Sash, type Side } from './terminal/layout'
@@ -72,6 +73,8 @@ export function App() {
   const [loaded, setLoaded] = useState(false)
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
+  // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
+  const [termCommand, setTermCommand] = useState({ seq: 0, id: '' })
   const [palette, setPalette] = useState(false)
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
@@ -152,11 +155,29 @@ export function App() {
     }, e => { setError(String(e)); void show_window() })
   }, [])
 
+  // 사용자가 지정한 키 조합 (저장된 설정 기준)
+  const bindings = resolve_bindings(settings.keybindings)
+  const run_action = (id: string) => {
+    if (id === 'nextTab') {
+      setState(s => {
+        if (s.tabs.length < 2) return s
+        const at = s.tabs.findIndex(t => t.id === s.activeId)
+        return { ...s, activeId: s.tabs[(at + 1) % s.tabs.length].id }
+      })
+    } else if (terminal_actions.includes(id)) setTermCommand(c => ({ seq: c.seq + 1, id }))
+    else if (id === 'fontIncrease') zoom(settings.fontSize + 1)
+    else if (id === 'fontDecrease') zoom(settings.fontSize - 1)
+    else if (id === 'fontReset') zoom(default_settings.fontSize)
+  }
+
   useEffect(() => {
+    set_user_chords(Object.values(bindings).filter(Boolean))
     const on_key = (e: KeyboardEvent) => {
       if (!is_app_shortcut(e)) return
       e.preventDefault()
       if (e.repeat) return
+      const action = match_action(e, bindings)
+      if (action) { run_action(action); return }
       if (e.shiftKey) {
         if (e.code === 'KeyT') open_terminal()
         else if (e.code === 'KeyW') close_tab(state.activeId)
@@ -167,9 +188,6 @@ export function App() {
         }
       } else if (e.code === 'KeyF') setSearchRequest(n => n + 1)
       else if (e.code === 'Comma') open_settings()
-      else if (e.code === 'Equal') zoom(settings.fontSize + 1)
-      else if (e.code === 'Minus') zoom(settings.fontSize - 1)
-      else if (e.code === 'Digit0') zoom(default_settings.fontSize)
     }
     window.addEventListener('keydown', on_key, true)
     return () => window.removeEventListener('keydown', on_key, true)
@@ -254,6 +272,7 @@ export function App() {
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !palette && !about}
                 searchRequest={searchRequest}
+                command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
                 on_title={title => setTitles(s => s[tab.id] === title ? s : { ...s, [tab.id]: title.trim() })} />

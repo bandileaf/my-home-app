@@ -1,9 +1,10 @@
 import type { Profile } from './bridge'
+import { actions, is_valid_chord } from './keybindings'
 import { resolve_scheme_name } from './terminal/theme'
 
 export type Mode = 'tab' | 'split'
 export type CursorStyle = 'block' | 'bar' | 'underline'
-export type CloseOnExit = 'close' | 'keep'
+export type CloseOnExit = 'close' | 'keep' | 'auto'
 
 export type Appearance = {
   fontFamily: string
@@ -49,6 +50,7 @@ export type Settings = Appearance & {
   busyStyle: BusyStyle
   busyTone: BusyTone
   profileOrder: string[]
+  keybindings: Record<string, string>
   profiles: Record<string, ProfileSettings>
 }
 
@@ -60,6 +62,7 @@ export const default_settings: Settings = {
   busyStyle: 'braille',
   busyTone: 'soft',
   profileOrder: [],
+  keybindings: {},
   fontFamily: "Consolas, 'D2Coding', 'Malgun Gothic', monospace",
   fontSize: 14,
   fontWeight: 400,
@@ -100,7 +103,7 @@ function normalize_options(raw: unknown): ProfileOptions {
   }
   if (typeof r.inheritCwd === 'boolean') out.inheritCwd = r.inheritCwd
   if (typeof r.scrollback === 'number') out.scrollback = Math.round(clamp_number(r.scrollback, 0, 200000, 10000))
-  if (r.closeOnExit === 'close' || r.closeOnExit === 'keep') out.closeOnExit = r.closeOnExit
+  if (r.closeOnExit === 'close' || r.closeOnExit === 'keep' || r.closeOnExit === 'auto') out.closeOnExit = r.closeOnExit
   const env = Object.entries(as_record(r.env)).filter((e): e is [string, string] => !!e[0] && typeof e[1] === 'string')
   if (env.length) out.env = Object.fromEntries(env)
   return out
@@ -116,6 +119,16 @@ function normalize_profile(raw: unknown): ProfileSettings {
   if (typeof r.tabColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.tabColor)) out.tabColor = r.tabColor
   for (const key of ['custom', 'admin', 'hidden', 'followTitle'] as const) {
     if (r[key] === true) out[key] = true
+  }
+  return out
+}
+
+// 알려진 동작만, 빈 문자열(지정 안 함)이거나 쓸 수 있는 조합일 때만 남긴다
+function normalize_keybindings(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const a of actions) {
+    const v = as_record(value)[a.id]
+    if (v === '' || (typeof v === 'string' && is_valid_chord(v))) out[a.id] = v
   }
   return out
 }
@@ -137,6 +150,7 @@ export function normalize_settings(raw: unknown): Settings {
     busyStyle: busy_styles.find(v => v === r.busyStyle) ?? d.busyStyle,
     busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
+    keybindings: normalize_keybindings(r.keybindings),
     profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v)])),
   }
 }
@@ -174,7 +188,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
   return {
     ...resolve_appearance(settings, own),
     scrollback: own.scrollback ?? 10000,
-    closeOnExit: own.closeOnExit ?? 'close',
+    closeOnExit: own.closeOnExit ?? 'auto',
     copyOnSelect: settings.copyOnSelect,
     rightClickPaste: settings.rightClickPaste,
   }

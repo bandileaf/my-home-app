@@ -40,7 +40,7 @@ export function ProfileIcon({ id, icon, size = 15, admin = false }: { id: string
     return <SquareTerminal size={size} />
   }
   if (src) return <img className="profile-icon" src={src} width={size} height={size} alt="" />
-  if (icon && !isImage) return <span className="profile-icon emoji" style={{ fontSize: size - 1 }}>{icon}</span>
+  if (icon && !isImage) return <span className="profile-icon emoji" style={{ fontSize: size - 1, width: size, height: size }}>{icon}</span>
   if (id === 'powershell' || id === 'pwsh') return <SquareChevronRight size={size} color={admin ? admin_red : '#4f9cf0'} data-admin={admin || undefined} />
   return <SquareTerminal size={size} color={admin ? admin_red : undefined} data-admin={admin || undefined} />
 }

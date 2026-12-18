@@ -14,6 +14,7 @@ type Props = {
   settings: TerminalOptions
   focused: boolean
   searchRequest: number
+  command: { seq: number; id: string }
   on_exit: () => void
   on_title: (title: string) => void
   on_busy: (busy: boolean) => void
@@ -28,7 +29,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, command, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -37,6 +38,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
   const latest = useRef({ settings, on_exit, on_title, on_busy })
   latest.current = { settings, on_exit, on_title, on_busy }
   const seenRequest = useRef(searchRequest)
+  const seenCommand = useRef(command.seq)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -121,8 +123,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     const ready = spawn_pty(profileId, term.cols, term.rows, event => {
       if (disposed) return
       if (event.kind === 'data') { note_output(); term.write(decode_base64(event.data)) }
-      else if (latest.current.settings.closeOnExit === 'keep') term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
-      else latest.current.on_exit()
+      else {
+        // 정상 종료(코드 0)가 아니면 탭을 남겨서, 실행에 실패한 이유를 읽을 수 있게 한다
+        const mode = latest.current.settings.closeOnExit
+        if (mode === 'keep' || (mode === 'auto' && event.code !== 0)) term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
+        else latest.current.on_exit()
+      }
     })
     ready.then(value => {
       id = value
@@ -181,6 +187,16 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     setSearching(true)
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
+
+  // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
+  useEffect(() => {
+    if (command.seq === seenCommand.current) return
+    seenCommand.current = command.seq
+    const term = termRef.current
+    if (!focused || !term) return
+    if (command.id === 'scrollBottom') term.scrollToBottom()
+    else if (command.id === 'clearBuffer') term.clear()
+  }, [command, focused])
 
   const close_search = () => {
     setSearching(false)
