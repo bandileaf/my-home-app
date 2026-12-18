@@ -48,6 +48,7 @@ export type Settings = Appearance & {
   rightClickPaste: boolean
   busyStyle: BusyStyle
   busyTone: BusyTone
+  profileOrder: string[]
   profiles: Record<string, ProfileSettings>
 }
 
@@ -58,6 +59,7 @@ export const default_settings: Settings = {
   rightClickPaste: true,
   busyStyle: 'braille',
   busyTone: 'soft',
+  profileOrder: [],
   fontFamily: "Consolas, 'D2Coding', 'Malgun Gothic', monospace",
   fontSize: 14,
   fontWeight: 400,
@@ -134,6 +136,7 @@ export function normalize_settings(raw: unknown): Settings {
     rightClickPaste: flag(r.rightClickPaste, d.rightClickPaste),
     busyStyle: busy_styles.find(v => v === r.busyStyle) ?? d.busyStyle,
     busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
+    profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
     profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v)])),
   }
 }
@@ -142,7 +145,10 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
   const custom = Object.entries(settings.profiles)
     .filter(([id, p]) => p.custom && !detected.some(d => d.id === id))
     .map(([id, p]) => ({ id, name: p.name || id }))
-  return [...detected, ...custom]
+  const all = [...detected, ...custom]
+  // 저장된 순서가 먼저, 순서에 없는 프로필(새로 생긴 것)은 원래 순서대로 뒤에 붙는다
+  const rank = (id: string) => { const i = settings.profileOrder.indexOf(id); return i < 0 ? Infinity : i }
+  return all.map((p, i) => ({ p, i })).sort((a, b) => (rank(a.p.id) - rank(b.p.id)) || (a.i - b.i)).map(x => x.p)
 }
 
 export type TerminalOptions = Appearance & {
@@ -195,7 +201,7 @@ export function merge_preview(saved: Settings, draft: Settings | null): Settings
     ...saved,
     fontFamily: clean.fontFamily, fontSize: clean.fontSize, fontWeight: clean.fontWeight,
     scheme: clean.scheme, cursorStyle: clean.cursorStyle,
-    busyStyle: clean.busyStyle, busyTone: clean.busyTone,
+    busyStyle: clean.busyStyle, busyTone: clean.busyTone, profileOrder: clean.profileOrder,
     foreground: clean.foreground, background: clean.background, selectionBackground: clean.selectionBackground,
     profiles,
   }

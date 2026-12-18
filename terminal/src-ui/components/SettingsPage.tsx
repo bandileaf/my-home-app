@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Brush, ChevronRight, Copy, FileJson, Menu, MousePointer2, Play, Plus, Search, Trash2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
 import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
@@ -71,6 +71,11 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   const [query, setQuery] = useState('')
   const [compact, setCompact] = useState(false)
   const [message, setMessage] = useState('')
+  type NavDrag = { id: string; from: number; to: number; dy: number; shift: number; settling: boolean }
+  const [navDrag, setNavDrag] = useState<NavDrag | null>(null)
+  const stopNavDrag = useRef<(() => void) | null>(null)
+  const suppressClick = useRef(false)
+  useEffect(() => () => stopNavDrag.current?.(), [])
   const [fonts, setFonts] = useState<FontFamily[]>([])
   useEffect(() => { void list_fonts().then(setFonts, () => {}) }, [])
   const profiles = list_all_profiles(detected, draft)
@@ -314,13 +319,89 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
     body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}</>
   }
 
-  const nav_item = (key: string, label: string, icon: ReactNode) => (
-    <button key={key} title={label} data-page={key}
+  // 왼쪽 메뉴의 프로필 항목을 끌어서 순서를 바꾼다 (탭 이동과 같은 방식: 끌려 다니다가 이웃의 절반을 넘으면 자리가 바뀐다)
+  const start_nav_drag = (e: React.PointerEvent, id: string) => {
+    suppressClick.current = false
+    if (e.button !== 0 || stopNavDrag.current) return
+    const rects = [...(e.currentTarget.parentElement?.querySelectorAll('.nav-item[data-profile]') ?? [])].map(n => n.getBoundingClientRect())
+    const from = profiles.findIndex(p => p.id === id)
+    const self = rects[from]
+    if (!self || rects.length < 2) return
+    const gap = rects[1].top - rects[0].bottom
+    const shift = self.height + gap
+    const startY = e.clientY
+    let state: NavDrag | null = null
+    let timer = 0
+    const on_move = (ev: PointerEvent) => {
+      const raw = ev.clientY - startY
+      if (!state && Math.abs(raw) < 5) return
+      suppressClick.current = true
+      const dy = Math.min(Math.max(raw, rects[0].top - self.top), rects[rects.length - 1].bottom - self.bottom)
+      let to = from
+      rects.forEach((r, i) => {
+        const middle = r.top + r.height / 2
+        if (i > from && self.bottom + dy > middle) to = Math.max(to, i)
+        if (i < from && self.top + dy < middle) to = Math.min(to, i)
+      })
+      state = { id, from, to, dy, shift, settling: false }
+      setNavDrag(state)
+    }
+    const detach = () => {
+      window.removeEventListener('pointermove', on_move)
+      window.removeEventListener('pointerup', on_up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', on_key, true)
+    }
+    const finish = () => { detach(); window.clearTimeout(timer); stopNavDrag.current = null; setNavDrag(null) }
+    const cancel = () => finish()
+    const on_key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish() } }
+    const on_up = () => {
+      detach()
+      if (!state) { finish(); return }
+      const { to } = state
+      const settle = to > from ? rects[to].bottom - self.bottom : to < from ? rects[to].top - self.top : 0
+      setNavDrag({ ...state, dy: settle, settling: true })
+      timer = window.setTimeout(() => {
+        finish()
+        if (to !== from) {
+          const ids = profiles.map(p => p.id)
+          ids.splice(to, 0, ids.splice(from, 1)[0])
+          patch({ profileOrder: ids })
+        }
+      }, 180)
+    }
+    window.addEventListener('pointermove', on_move)
+    window.addEventListener('pointerup', on_up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', on_key, true)
+    stopNavDrag.current = finish
+  }
+
+  const nav_item = (key: string, label: string, icon: ReactNode, profileIndex = -1) => {
+    let style: React.CSSProperties | undefined
+    if (navDrag && profileIndex >= 0) {
+      if (profiles[profileIndex].id === navDrag.id) {
+        style = { transform: `translateY(${navDrag.dy}px)`, zIndex: 2, position: 'relative', background: '#3a3a3a',
+          transition: navDrag.settling ? 'transform 180ms ease' : 'none' }
+      } else {
+        let move = 0
+        if (profileIndex > navDrag.from && profileIndex <= navDrag.to) move = -navDrag.shift
+        if (profileIndex < navDrag.from && profileIndex >= navDrag.to) move = navDrag.shift
+        style = { transform: `translateY(${move}px)`, transition: 'transform 180ms ease' }
+      }
+    }
+    return (
+    <button key={key} title={label} data-page={key} style={style}
+      data-profile={profileIndex >= 0 ? profiles[profileIndex].id : undefined}
+      onPointerDown={profileIndex >= 0 ? e => start_nav_drag(e, profiles[profileIndex].id) : undefined}
       className={'nav-item' + (!needle && key === page ? ' on' : '')}
-      onClick={() => go(key)}>
+      onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } go(key) }}>
       {icon}{!compact && <span>{label}</span>}
     </button>
-  )
+    )
+  }
 
   return (
     <div className={'settings' + (compact ? ' compact' : '')}>
@@ -335,7 +416,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
           )}
           {sections.map(s => nav_item(s.name, s.name, <s.icon size={18} />))}
           {!compact && <div className="nav-group">프로필</div>}
-          {profiles.map(p => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} admin={draft.profiles[p.id]?.admin} size={18} />))}
+          {profiles.map((p, i) => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} admin={draft.profiles[p.id]?.admin} size={18} />, i))}
           {nav_item(add_page, '새 프로필 추가', <Plus size={18} />)}
         </nav>
         <section>{body}</section>

@@ -170,6 +170,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `copyOnSelect` | `boolean` | `false` | 선택 시 자동 복사 |
 | `rightClickPaste` | `boolean` | `true` | 우클릭 붙여넣기 |
 | `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | `braille` | 작업 중일 때 탭 아이콘 옆에 보이는 애니메이션. 모든 프로필 공통. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다 |
+| `profileOrder` | `string[]` | `[]` | 프로필 순서(프로필 id 목록). 설정의 프로필 목록을 끌어서 바꾸며, 목록에 없는 프로필은 원래 순서대로 뒤에 붙는다 |
 | `busyTone` | `normal` \| `soft` \| `softer` | `soft` | 작업 중 표시 색의 진하기 |
 | `fontFamily` | `string` | `Consolas, ...` | 글꼴 |
 | `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시 |
