@@ -76,10 +76,10 @@ fn clamp_into_area(window: &tauri::WebviewWindow, area: tauri::PhysicalRect<i32,
     Ok(())
 }
 
-// 왼쪽부터 순서대로 다음 모니터로 옮긴다. 끝이면 처음으로 돌아온다.
+// 왼쪽부터 순서대로 step 칸 옆 모니터로 옮긴다 (1: 다음, -1: 이전). 끝이면 반대편 끝으로 돌아온다.
 // 모니터마다 배율(DPI)이 달라서 크기를 배율 비로 환산하고, 크기를 먼저 맞춘 뒤 위치를 정한다
 #[tauri::command]
-async fn move_to_next_monitor(window: tauri::WebviewWindow, log: State<'_, LogPath>, trace: State<'_, MoveTrace>) -> Result<(), String> {
+async fn move_to_monitor(window: tauri::WebviewWindow, step: i32, log: State<'_, LogPath>, trace: State<'_, MoveTrace>) -> Result<(), String> {
     let text = |e: tauri::Error| e.to_string();
     trace.app_move_at.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
     let mut monitors = window.available_monitors().map_err(text)?;
@@ -90,10 +90,10 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow, log: State<'_, LogPa
     let current = window.current_monitor().map_err(text)?.ok_or("no monitor")?;
     let index = monitors.iter().position(|m| m.position() == current.position()).unwrap_or(0);
     let from = *monitors[index].work_area();
-    let to_monitor = &monitors[(index + 1) % monitors.len()];
+    let to_monitor = &monitors[(index as i32 + step).rem_euclid(monitors.len() as i32) as usize];
     let to = *to_monitor.work_area();
     let maximized = window.is_maximized().map_err(text)?;
-    system::write_log(&log.0, &format!("[앱 이동] 시작: {}", describe_window(&window)));
+    system::write_log(&log.0, &format!("[앱 이동] 시작({}): {}", if step >= 0 { "다음" } else { "이전" }, describe_window(&window)));
     if maximized {
         window.unmaximize().map_err(text)?;
     }
@@ -340,7 +340,7 @@ pub fn run() {
             read_icon,
             count_monitors,
             list_fonts,
-            move_to_next_monitor,
+            move_to_monitor,
             show_main_window,
         ])
         .setup(move |app| {

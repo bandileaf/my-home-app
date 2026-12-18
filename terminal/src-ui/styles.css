@@ -247,5 +247,5 @@ button:hover { background: #3a3a3a; }
 /* 설정 화면: 색·모양은 기본 그대로, 굵기만 얇게(thin) 하고 평소에는 숨긴다. TerminalPane 과 같은 규칙 */
 .settings section, .settings nav { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .settings section.bar-on, .settings nav.bar-on { scrollbar-color: auto; }
-.settings [data-field="keys-reset-all"] { margin: -6px 0 14px; display: inline-flex; align-items: center; }
+.settings [data-field="keys-reset-all"] { margin: 14px 0 6px; display: inline-flex; align-items: center; }
 .settings [data-field="keys-reset-all"]:disabled { opacity: .45; }

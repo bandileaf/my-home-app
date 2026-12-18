@@ -14,7 +14,8 @@ export const actions: ActionDef[] = [
   { id: 'fontIncrease', name: '글꼴 크기 늘리기', fallback: 'ctrl+Equal' },
   { id: 'fontDecrease', name: '글꼴 크기 줄이기', fallback: 'ctrl+Minus' },
   { id: 'fontReset', name: '글꼴 크기 초기화', fallback: 'ctrl+Digit0' },
-  { id: 'moveMonitor', name: '옆 모니터로 이동', fallback: 'meta+shift+ArrowRight', os: true },
+  { id: 'nextMonitor', name: '다음 모니터로 이동', fallback: 'meta+shift+ArrowRight', os: true },
+  { id: 'prevMonitor', name: '이전 모니터로 이동', fallback: 'meta+shift+ArrowLeft', os: true },
 ]
 
 // 현재 터미널에 보내는 동작 (나머지는 App 이 직접 처리한다)

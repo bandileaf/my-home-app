@@ -46,7 +46,8 @@ export async function pick_path(kind: 'folder' | 'program' | 'image'): Promise<s
 }
 
 export const count_monitors = () => invoke<number>('count_monitors')
-export const move_to_next_monitor = () => invoke<void>('move_to_next_monitor')
+/** step: 1 은 다음 모니터, -1 은 이전 모니터 */
+export const move_to_monitor = (step: number) => invoke<void>('move_to_monitor', { step })
 
 export function watch_window(on_change: (maximized: boolean, monitors: number) => void): () => void {
   const win = getCurrentWindow()

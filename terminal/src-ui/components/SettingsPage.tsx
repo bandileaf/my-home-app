@@ -23,7 +23,8 @@ const action_help: Record<string, string> = {
   fontIncrease: '터미널 글꼴을 1pt씩 키웁니다. 모든 탭에 적용되고 저장됩니다.',
   fontDecrease: '터미널 글꼴을 1pt씩 줄입니다. 모든 탭에 적용되고 저장됩니다.',
   fontReset: '터미널 글꼴 크기를 기본값으로 되돌립니다.',
-  moveMonitor: '창을 다음 모니터로 옮깁니다(제목 줄의 버튼과 같습니다). 기본 키 Win + Shift + →(Windows 기능)는 앱이 바꿀 수 없어 안내로만 표시합니다. 다른 키를 지정하면 그 키로 앱이 직접 옮기며, 그래도 Win + Shift + 방향키는 Windows 에서 계속 동작합니다.',
+  nextMonitor: '창을 다음 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
+  prevMonitor: '창을 이전 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
 }
 
 type Item = { title: string; description: string; control: ReactNode }
@@ -377,7 +378,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         title="모든 동작의 키를 기본값으로 되돌립니다 (저장 전까지는 취소할 수 있습니다)"
         onClick={() => { patch({ keybindings: {} }); setRevision(r => r + 1) }}><Undo2 size={16} />모두 기본값으로 되돌리기</button>
     )
-    body = <><h1>{page}</h1>{reset_all}{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}</>
+    body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}{reset_all}</>
   }
 
   // 왼쪽 메뉴의 프로필 항목을 끌어서 순서를 바꾼다 (탭 이동과 같은 방식: 끌려 다니다가 이웃의 절반을 넘으면 자리가 바뀐다)

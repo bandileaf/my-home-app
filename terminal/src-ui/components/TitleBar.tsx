@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppWindow, ArrowRightLeft, ChevronDown, Command, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
-import { close_window, maximize_window, minimize_window, move_to_next_monitor, watch_window, type Profile } from '../bridge'
+import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
@@ -186,8 +186,8 @@ export function TitleBar(p: Props) {
           <button title="Tab 모드"
             onMouseDown={e => e.preventDefault()} onClick={() => p.on_mode('tab')}><AppWindow size={16} /></button>
         )}
-        <button title={monitors < 2 ? '옆 모니터로 이동 (모니터 1개)' : '옆 모니터로 이동'} data-action="monitor" disabled={monitors < 2}
-          onMouseDown={e => e.preventDefault()} onClick={() => void move_to_next_monitor()}><ArrowRightLeft size={16} /></button>
+        <button title={monitors < 2 ? '다음 모니터로 이동 (모니터 1개)' : '다음 모니터로 이동'} data-action="monitor" disabled={monitors < 2}
+          onMouseDown={e => e.preventDefault()} onClick={() => void move_to_monitor(1)}><ArrowRightLeft size={16} /></button>
       </div>
       <div className="window-buttons">
         <button title="최소화" onClick={() => void minimize_window()}><Minus size={16} /></button>
