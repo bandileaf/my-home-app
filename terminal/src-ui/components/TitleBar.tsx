@@ -161,7 +161,7 @@ export function TitleBar(p: Props) {
             onPointerDown={e => start_drag(e, tab.id)}
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} />}
+            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
             <span className="tab-name">{tab.name}</span>
             <button className="tab-close" title="닫기 (Ctrl+Shift+W)"
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>
@@ -195,7 +195,7 @@ export function TitleBar(p: Props) {
         <div className="menu" ref={listRef}>
           {p.profiles.map((profile, i) => (
             <button key={profile.id} data-profile={profile.id} onClick={pick(() => p.on_new(profile.id))}>
-              <ProfileIcon id={profile.id} icon={p.profileSettings[profile.id]?.icon} size={17} /><span>{profile.name}</span>
+              <ProfileIcon id={profile.id} icon={p.profileSettings[profile.id]?.icon} admin={p.profileSettings[profile.id]?.admin} size={17} /><span>{profile.name}</span>
               {i < 9 && <kbd>Ctrl+Shift+{i + 1}</kbd>}
             </button>
           ))}

@@ -15,6 +15,7 @@ type Props = {
   focused: boolean
   searchRequest: number
   on_exit: () => void
+  on_title: (title: string) => void
 }
 
 function decode_base64(data: string): Uint8Array {
@@ -26,14 +27,14 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit, on_title }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const latest = useRef({ settings, on_exit })
-  latest.current = { settings, on_exit }
+  const latest = useRef({ settings, on_exit, on_title })
+  latest.current = { settings, on_exit, on_title }
   const seenRequest = useRef(searchRequest)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -98,6 +99,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
     // 입력 순서가 바뀌지 않도록 하나씩 보낸다
+    term.onTitleChange(title => latest.current.on_title(title))
     term.onData(data => {
       queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(() => {})
     })

@@ -75,6 +75,7 @@ export function App() {
   const [error, setError] = useState('')
   const [mode, setMode] = useState<Mode>('tab')
   const [preview, setPreview] = useState<Settings | null>(null)
+  const [titles, setTitles] = useState<Record<number, string>>({})
   const shown = merge_preview(settings, preview)
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
@@ -171,7 +172,7 @@ export function App() {
 
   const terminals = state.tabs.filter(t => t.kind === 'terminal')
   const titled = state.tabs.map(t => t.kind === 'terminal'
-    ? { ...t, name: shown.profiles[t.profileId]?.tabTitle || profiles.find(p => p.id === t.profileId)?.name || t.name }
+    ? { ...t, name: shown.profiles[t.profileId]?.tabTitle || (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
   const split = mode === 'split' && state.tabs.length >= 1
@@ -233,13 +234,14 @@ export function App() {
               onPointerDownCapture={() => setState(s => s.activeId === tab.id ? s : { ...s, activeId: tab.id })}>
               {split && (
                 <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} size={13} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
+                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
                 </div>
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !palette && !about}
                 searchRequest={searchRequest}
-                on_exit={() => close_tab(tab.id)} />
+                on_exit={() => close_tab(tab.id)}
+                on_title={title => setTitles(s => s[tab.id] === title ? s : { ...s, [tab.id]: title.trim() })} />
             </div>
           )
         })}
@@ -277,7 +279,7 @@ export function App() {
         const tab = titled.find(t => t.id === cellDrag.drag!.id)
         return tab && (
           <div className="drag-ghost" style={{ left: cellDrag.drag!.x + 12, top: cellDrag.drag!.y + 10 }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} />}
+            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
             <span>{tab.name}</span>
           </div>
         )
