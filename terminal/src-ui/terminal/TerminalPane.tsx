@@ -95,6 +95,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
     let nearEdge = false
     let dragging = false
     const show_bar = (ms: number) => {
+      // 위로 쌓인 줄이 없으면(화면이 다 차지 않았으면) 스크롤할 것이 없으므로 보이지 않는다
+      if (term.buffer.active.baseY === 0) { pane.classList.remove('bar-on'); return }
       pane.classList.add('bar-on')
       window.clearTimeout(barTimer)
       barTimer = window.setTimeout(() => { if (!nearEdge && !dragging) pane.classList.remove('bar-on') }, ms)

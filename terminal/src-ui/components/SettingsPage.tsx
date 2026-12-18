@@ -90,6 +90,39 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   const stopNavDrag = useRef<(() => void) | null>(null)
   const suppressClick = useRef(false)
   useEffect(() => () => stopNavDrag.current?.(), [])
+
+  // 스크롤바는 평소에 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보인다 (터미널 화면과 같은 방식)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = rootRef.current!
+    const timers = new Map<Element, number>()
+    const near = new Set<Element>()
+    const show = (el: Element, ms: number) => {
+      el.classList.add('bar-on')
+      window.clearTimeout(timers.get(el))
+      timers.set(el, window.setTimeout(() => { if (!near.has(el)) el.classList.remove('bar-on') }, ms))
+    }
+    const scroller = (t: EventTarget | null) => (t as Element | null)?.closest?.('.settings section, .settings nav') ?? null
+    const on_scroll = (e: Event) => { const el = scroller(e.target); if (el) show(el, 1300) }
+    const on_wheel = (e: WheelEvent) => { const el = scroller(e.target); if (el) show(el, 1300) }
+    const on_move = (e: MouseEvent) => {
+      const el = scroller(e.target)
+      for (const o of [...near]) if (o !== el) { near.delete(o); show(o, 300) }
+      if (!el) return
+      const is_near = e.clientX >= el.getBoundingClientRect().right - 28
+      if (is_near && !near.has(el)) { near.add(el); show(el, 1500) }
+      else if (!is_near && near.has(el)) { near.delete(el); show(el, 500) }
+    }
+    root.addEventListener('scroll', on_scroll, true)
+    root.addEventListener('wheel', on_wheel, { passive: true, capture: true })
+    root.addEventListener('mousemove', on_move)
+    return () => {
+      root.removeEventListener('scroll', on_scroll, true)
+      root.removeEventListener('wheel', on_wheel, true)
+      root.removeEventListener('mousemove', on_move)
+      timers.forEach(t => window.clearTimeout(t))
+    }
+  }, [])
   const [fonts, setFonts] = useState<FontFamily[]>([])
   useEffect(() => { void list_fonts().then(setFonts, () => {}) }, [])
   const profiles = list_all_profiles(detected, draft)
@@ -424,7 +457,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   }
 
   return (
-    <div className={'settings' + (compact ? ' compact' : '')}>
+    <div ref={rootRef} className={'settings' + (compact ? ' compact' : '')}>
       <div className="settings-main">
         <nav>
           <button className="nav-toggle" title="메뉴" onClick={() => setCompact(v => !v)}><Menu size={20} /></button>
