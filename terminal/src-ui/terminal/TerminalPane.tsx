@@ -6,7 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { kill_pty, open_link, resize_pty, spawn_pty, write_pty } from '../bridge'
 import type { TerminalOptions } from '../settings'
-import { is_app_shortcut } from '../shortcuts'
+import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
 import { resolve_theme } from './appearance'
 
 type Props = {
@@ -221,6 +221,14 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
   useEffect(() => {
     if (focused && !searching) termRef.current?.focus()
   }, [focused, searching])
+
+  // 단독 키(End 등)를 가로챌지 정하는 데 쓴다: 이 터미널이 위로 스크롤되어 있는가
+  useEffect(() => {
+    if (!focused) return
+    const probe = () => { const b = termRef.current?.buffer.active; return !!b && b.viewportY < b.baseY }
+    set_scrolled_up(probe)
+    return () => set_scrolled_up(() => false)
+  }, [focused])
 
   useEffect(() => {
     if (searchRequest === seenRequest.current) return

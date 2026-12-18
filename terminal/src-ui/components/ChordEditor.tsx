@@ -32,7 +32,7 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
       }
       const next = read_chord(e)
       if (!next) return // Ctrl, Alt, Shift 만 누른 상태: 다음 키를 기다린다
-      if (!is_valid_chord(next)) { setMessage('Ctrl 또는 Alt 와 함께 눌러 주세요.'); return }
+      if (!is_valid_chord(next)) { setMessage('Ctrl 또는 Alt 와 함께 눌러 주세요. (End, Home, Page Up/Down, F1~F12 는 단독 가능)'); return }
       const result = assign_chord(bindings, action.id, next)
       if (result.ok) { setMessage(''); setPending(null); stop(); on_change(result.bindings); return }
       if (result.conflict.kind === 'fixed') {
@@ -72,7 +72,7 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
             onClick={() => { setMessage(''); setPending(null); on_change({ ...bindings, [action.id]: '' }) }}><X size={14} /></button>
         )}
       </div>
-      {capturing && !message && <small className="chord-hint">Ctrl 또는 Alt 와 함께 누르세요. Esc 취소, Backspace 지정 해제</small>}
+      {capturing && !message && <small className="chord-hint">Ctrl 또는 Alt 와 함께 누르세요. Esc 취소, Backspace 해제</small>}
       {message && <small className="chord-msg">{message}</small>}
       {pending && (
         <div className="chord-ask" data-field="chord-conflict">

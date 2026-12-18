@@ -18,7 +18,7 @@ type Props = {
 
 const action_help: Record<string, string> = {
   nextTab: '바로 오른쪽 탭으로 이동합니다. 마지막 탭에서는 첫 번째 탭으로 돌아갑니다.',
-  scrollBottom: '위로 올려 본 화면을 가장 아래(현재 위치)로 내립니다.',
+  scrollBottom: '위로 올려 본 화면을 가장 아래로 내립니다. 단독 키는 위로 올렸을 때만 동작하고, 아니면 프로그램에 전달됩니다.',
   clearBuffer: '지금 줄만 남기고 화면과 위로 쌓인 기록을 모두 지웁니다.',
   fontIncrease: '터미널 글꼴을 1pt씩 키웁니다. 모든 탭에 적용되고 저장됩니다.',
   fontDecrease: '터미널 글꼴을 1pt씩 줄입니다. 모든 탭에 적용되고 저장됩니다.',

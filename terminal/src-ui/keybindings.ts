@@ -9,8 +9,8 @@ export type ActionDef = { id: string; name: string; fallback: string; os?: boole
 // 바꿀 수 있는 동작. 새 동작을 넣으려면 여기에 한 줄을 더하고 App.tsx 의 run_action 에 처리를 추가한다
 export const actions: ActionDef[] = [
   { id: 'nextTab', name: '다음 탭으로 이동', fallback: 'ctrl+Tab' },
-  { id: 'scrollBottom', name: '맨 아래로 스크롤', fallback: 'ctrl+shift+End' },
-  { id: 'clearBuffer', name: '화면 지우기', fallback: 'ctrl+shift+KeyK' },
+  { id: 'scrollBottom', name: '맨 아래로 스크롤', fallback: 'End' },
+  { id: 'clearBuffer', name: '화면 지우기', fallback: 'alt+Delete' },
   { id: 'fontIncrease', name: '글꼴 크기 늘리기', fallback: 'ctrl+Equal' },
   { id: 'fontDecrease', name: '글꼴 크기 줄이기', fallback: 'ctrl+Minus' },
   { id: 'fontReset', name: '글꼴 크기 초기화', fallback: 'ctrl+Digit0' },
@@ -41,20 +41,36 @@ export function read_chord(e: KeyInfo): string | null {
   return [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.code].filter(Boolean).join('+')
 }
 
-/** 바인딩으로 쓸 수 있는 조합인지: Ctrl 또는 Alt 가 있어야 한다 (글자만 누르는 키는 터미널 입력을 가로챈다) */
+// 단독으로 지정할 수 있는 키 (글자 키는 터미널 입력을 가로채므로 제외)
+const bare_keys = /^(End|Home|PageUp|PageDown|F([1-9]|1[0-2]))$/
+
+/** 바인딩으로 쓸 수 있는 조합인지: Ctrl 또는 Alt 가 있어야 한다. 단, End·Home·Page Up/Down·F1~F12 는 단독으로도 된다 */
 export function is_valid_chord(chord: string): boolean {
   const parts = chord.split('+')
   const key = parts[parts.length - 1]
   const mods = parts.slice(0, -1)
   if (!/^[A-Za-z0-9]+$/.test(key) || modifier_codes.test(key)) return false
   if (mods.some(m => !['ctrl', 'alt', 'shift'].includes(m)) || new Set(mods).size !== mods.length) return false
+  if (mods.length === 0) return bare_keys.test(key)
   return mods.includes('ctrl') || mods.includes('alt')
 }
+
+/** 단독 키(Ctrl/Alt 없음)인지. 이런 키는 터미널 입력과 겹치므로 필요할 때만 가로챈다 */
+export function is_bare_chord(chord: string): boolean {
+  return !!chord && !/(^|\+)(ctrl|alt)\+/.test(chord)
+}
+
+// 같은 키로 보는 조합: Ctrl + + (Shift 를 누른 =, 숫자패드 +)와 Ctrl + - (숫자패드 -)
+const aliases: Record<string, string> = {
+  'ctrl+shift+Equal': 'ctrl+Equal', 'ctrl+NumpadAdd': 'ctrl+Equal', 'ctrl+shift+NumpadAdd': 'ctrl+Equal',
+  'ctrl+NumpadSubtract': 'ctrl+Minus', 'ctrl+shift+NumpadSubtract': 'ctrl+Minus',
+}
+export const canonical_chord = (chord: string) => aliases[chord] ?? chord
 
 const key_labels: Record<string, string> = {
   ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
   Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`',
-  BracketLeft: '[', BracketRight: ']', Equal: '=', Minus: '-', Space: 'Space',
+  BracketLeft: '[', BracketRight: ']', Equal: '+', Minus: '-', Space: 'Space',
   PageUp: 'Page Up', PageDown: 'Page Down',
 }
 
@@ -113,5 +129,6 @@ export function assign_chord(bindings: Bindings, id: string, chord: string, stea
 export function match_action(e: KeyInfo, bindings: Bindings): string | null {
   const chord = read_chord(e)
   if (!chord) return null
-  return Object.keys(bindings).find(id => bindings[id] === chord) ?? null
+  return Object.keys(bindings).find(id => bindings[id] === chord)
+    ?? Object.keys(bindings).find(id => bindings[id] === canonical_chord(chord)) ?? null
 }
