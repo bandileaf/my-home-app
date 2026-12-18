@@ -195,7 +195,10 @@ button:hover { background: #3a3a3a; }
 .busy-pulse i { width: 6px; height: 6px; border-radius: 50%; background: var(--o); }
 .busy-pulse i::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--o); animation: busy-ping 1.2s ease-out infinite; }
 @keyframes busy-ping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
-.busy-braille b { font: 700 15px/1 Consolas, 'Cascadia Mono', monospace; color: var(--o); }
+.braille-dots { display: grid; grid-template-columns: repeat(2, 2.4px); grid-template-rows: repeat(3, 2.6px); gap: 1.6px 2.4px; }
+.braille-dots { transform: translateY(.5px); } /* 아이콘 모양의 세로 중심에 맞춘다 */
+.braille-dots i { border-radius: 50%; }
+.braille-dots i.on { background: var(--o); }
 .busy-bars { display: flex; gap: 2px; align-items: flex-end; justify-content: center; padding-bottom: 1px; box-sizing: border-box; }
 .busy-bars i { width: 3px; height: 14px; background: var(--o); border-radius: 1px; transform-origin: bottom; animation: busy-eq .9s ease-in-out infinite; }
 .busy-bars i:nth-child(2) { animation-delay: .2s; } .busy-bars i:nth-child(3) { animation-delay: .4s; }
@@ -215,4 +218,10 @@ button:hover { background: #3a3a3a; }
 .busy-picker { display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; }
 .busy-picker button { height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: #2f3136; border-radius: 6px; color: #aaa; font-size: 12px; }
 .busy-picker button.selected { border-color: #ffae78; background: #3a2f28; color: #fff; }
-.tab .busy, .pane-title .busy { margin-left: -2px; }
+/* 작업 중이 아닐 때도 같은 칸을 차지해 글자가 밀리지 않는다 */
+/* 칸보다 큰 16px 틀이 들어와도 칸이 늘어나지 않게 트랙을 칸 크기로 고정한다 (아니면 틀이 왼쪽 위에 붙는다) */
+.busy-slot { width: 14px; height: 14px; flex: none; display: grid; grid-template: 100% / 100%; place-items: center; }
+/* 아이콘과의 간격 1px, 이름과의 간격 2px (탭 gap 8px, 제목줄 gap 6px 기준) */
+.tab .busy-slot { margin: 0 -6px 0 -7px; }
+.pane-title .busy-slot { margin: 0 -4px 0 -5px; }
+.busy-slot .busy { transform: scale(.85); }
