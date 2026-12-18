@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AppWindow, ArrowRightLeft, ChevronDown, Command, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
+import { AppWindow, ArrowRightLeft, ChevronDown, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
@@ -25,7 +25,6 @@ type Props = {
   on_new: (profileId?: string) => void
   on_mode: (mode: Mode) => void
   on_settings: () => void
-  on_palette: () => void
   on_about: () => void
 }
 
@@ -206,7 +205,6 @@ export function TitleBar(p: Props) {
           ))}
           <hr />
           <button onClick={pick(p.on_settings)}><Gear size={17} /><span>설정</span><kbd>Ctrl+,</kbd></button>
-          <button onClick={pick(p.on_palette)}><Command size={17} /><span>명령 팔레트</span><kbd>Ctrl+Shift+P</kbd></button>
           <button onClick={pick(p.on_about)}><Info size={17} /><span>정보</span></button>
         </div>
       )}

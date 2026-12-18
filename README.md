@@ -152,10 +152,9 @@ npm run build:exe   # → release/family_terminal.exe
 | 셸을 골라 새 탭 | `Ctrl+Shift+1` ~ `9` |
 | 탭 닫기 | `Ctrl+Shift+W` |
 | 설정 | `Ctrl+,` |
-| 명령 팔레트 | `Ctrl+Shift+P` |
 | 찾기 | `Ctrl+F` |
 | 복사 / 붙여넣기 | `Ctrl+C`(선택 시) / `Ctrl+V`, 우클릭 |
-| 글자 크기 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
+| 글자 크기 | `Ctrl + +` / `Ctrl + -` / `Ctrl+0` |
 
 ### terminal-settings.json
 

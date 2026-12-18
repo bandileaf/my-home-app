@@ -25,7 +25,6 @@ export const terminal_actions = ['scrollBottom', 'clearBuffer']
 export const fixed_shortcuts: { chord: string; name: string }[] = [
   { chord: 'ctrl+shift+KeyT', name: '새 탭 열기' },
   { chord: 'ctrl+shift+KeyW', name: '현재 탭 닫기' },
-  { chord: 'ctrl+shift+KeyP', name: '명령 팔레트' },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ chord: `ctrl+shift+Digit${n}`, name: `${n}번째 프로필로 새 탭 열기` })),
   { chord: 'ctrl+KeyF', name: '찾기' },
   { chord: 'ctrl+Comma', name: '설정 열기' },

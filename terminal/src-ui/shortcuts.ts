@@ -21,6 +21,6 @@ export function is_app_shortcut(e: KeyInfo): boolean {
     if (hit) return is_bare_chord(hit) ? scrolled_up() : true
   }
   if (!e.ctrlKey || e.altKey) return false
-  if (e.shiftKey) return /^(KeyT|KeyW|KeyP|Digit[1-9])$/.test(e.code)
+  if (e.shiftKey) return /^(KeyT|KeyW|Digit[1-9])$/.test(e.code)
   return ['KeyF', 'Comma'].includes(e.code)
 }

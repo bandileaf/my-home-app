@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Settings as Gear, X } from 'lucide-react'
 import { close_window, move_to_monitor, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
-import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { SettingsPage } from './components/SettingsPage'
@@ -75,7 +74,6 @@ export function App() {
   const [searchRequest, setSearchRequest] = useState(0)
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
   const [termCommand, setTermCommand] = useState({ seq: 0, id: '' })
-  const [palette, setPalette] = useState(false)
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<Mode>('tab')
@@ -183,7 +181,6 @@ export function App() {
       if (e.shiftKey) {
         if (e.code === 'KeyT') open_terminal()
         else if (e.code === 'KeyW') close_tab(state.activeId)
-        else if (e.code === 'KeyP') setPalette(v => !v)
         else {
           const profile = visibleProfiles[Number(e.code.slice(5)) - 1]
           if (profile) open_terminal(profile.id)
@@ -235,16 +232,6 @@ export function App() {
     target.addEventListener('lostpointercapture', on_end)
   }
 
-  const commands: PaletteCommand[] = [
-    ...(split ? [] : visibleProfiles.map(p => ({ name: `새 탭: ${p.name}`, run: () => open_terminal(p.id) }))),
-    ...(split ? [{ name: 'Tab 모드', run: () => set_mode('tab') }]
-      : state.tabs.length >= 1 ? [{ name: 'Split 모드', run: () => set_mode('split') }] : []),
-    { name: '현재 탭 닫기', run: () => close_tab(state.activeId) },
-    { name: '찾기', run: () => setSearchRequest(n => n + 1) },
-    { name: '설정 열기', run: open_settings },
-    { name: '정보', run: () => setAbout(true) },
-  ]
-
   return (
     <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}>
       <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
@@ -252,7 +239,7 @@ export function App() {
         on_close={close_tab}
         on_move={(from, to) => setState(s => move_tab(s, from, to))}
         on_new={open_terminal} on_mode={set_mode}
-        on_settings={open_settings} on_palette={() => setPalette(true)} on_about={() => setAbout(true)} />
+        on_settings={open_settings} on_about={() => setAbout(true)} />
       {error && <div className="error-bar" onClick={() => setError('')}>{error}</div>}
       <main className="stage" ref={stageRef}>
         {loaded && state.tabs.length === 0 && <div className="empty">열린 탭이 없습니다. + 를 누르세요.</div>}
@@ -272,7 +259,7 @@ export function App() {
                 </div>
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
-                focused={visible && isActive && !palette && !about}
+                focused={visible && isActive && !about}
                 searchRequest={searchRequest}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
@@ -320,7 +307,6 @@ export function App() {
           </div>
         )
       })()}
-      {palette && <CommandPalette commands={commands} on_close={() => setPalette(false)} />}
       {about && (
         <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) setAbout(false) }}>
           <div className="about">
