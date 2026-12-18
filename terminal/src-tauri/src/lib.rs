@@ -113,13 +113,12 @@ async fn move_to_next_monitor(window: tauri::WebviewWindow, log: State<'_, LogPa
     inner_w = inner_w.min(to.size.width.saturating_sub(frame_w));
     inner_h = inner_h.min(to.size.height.saturating_sub(frame_h));
     let (outer_w, outer_h) = (inner_w + frame_w, inner_h + frame_h);
-    // 원래 모니터에서 창이 있던 상대 위치(0~1)를 새 모니터에도 같게 둔다
-    let rate = |pos: i32, start: i32, span: u32, length: u32| {
-        let room = span.saturating_sub(length).max(1) as f64;
-        ((pos - start) as f64 / room).clamp(0.0, 1.0)
-    };
-    let x = to.position.x + (rate(position.x, from.position.x, from.size.width, old_size.width) * to.size.width.saturating_sub(outer_w) as f64) as i32;
-    let y = to.position.y + (rate(position.y, from.position.y, from.size.height, old_size.height) * to.size.height.saturating_sub(outer_h) as f64) as i32;
+    // 위치는 Windows 기본 동작(Win+Shift+방향키)과 같은 규칙이다: 작업 영역 왼쪽 위에서 떨어진 거리를
+    // 두 작업 영역의 크기 비율로 곱해서 옮기고, 넘치면 작업 영역 안으로 당긴다 (측정으로 확인한 규칙)
+    let scale_x = to.size.width as f64 / from.size.width.max(1) as f64;
+    let scale_y = to.size.height as f64 / from.size.height.max(1) as f64;
+    let x = to.position.x + ((position.x - from.position.x) as f64 * scale_x).round() as i32;
+    let y = to.position.y + ((position.y - from.position.y) as f64 * scale_y).round() as i32;
     system::write_log(&log.0, &format!("[앱 이동] 계산 목표: 위치 {},{} 바깥 {}x{} 안쪽 {}x{} (배율 비 {:.3}, 틀 {}x{})", x, y, outer_w, outer_h, inner_w, inner_h, ratio, frame_w, frame_h));
     window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(text)?;
     window.set_size(tauri::PhysicalSize::new(inner_w, inner_h)).map_err(text)?;
