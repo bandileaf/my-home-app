@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppWindow, ArrowRightLeft, ChevronDown, Command, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_next_monitor, watch_window, type Profile } from '../bridge'
-import type { Mode, ProfileSettings } from '../settings'
+import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
+import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 
 export type TabInfo = { id: number; kind: 'terminal' | 'settings'; profileId: string; name: string }
@@ -15,6 +16,9 @@ type Props = {
   canSplit: boolean
   profiles: Profile[]
   profileSettings: Record<string, ProfileSettings>
+  busy: Record<number, boolean>
+  busyStyle: BusyStyle
+  busyTone: BusyTone
   on_select: (id: number) => void
   on_close: (id: number) => void
   on_move: (from: number, to: number) => void
@@ -112,7 +116,7 @@ export function TitleBar(p: Props) {
     if (!drag) return style
     if (tab.id === drag.id) {
       return { ...style, transform: `translateX(${drag.dx}px)`, zIndex: 2, position: 'relative',
-        background: color ?? '#0c0c0c', transition: drag.settling ? 'transform 180ms ease' : 'none' }
+        background: color ?? 'var(--active-bg, #0c0c0c)', transition: drag.settling ? 'transform 180ms ease' : 'none' }
     }
     let shift = 0
     if (index > drag.from && index <= drag.to) shift = -drag.width
@@ -156,12 +160,13 @@ export function TitleBar(p: Props) {
       <div className="tabstrip" data-tauri-drag-region ref={stripRef}>
         {p.mode === 'tab' && <>
         {p.tabs.map((tab, index) => (
-          <div key={tab.id} className={'tab' + (tab.id === p.activeId ? ' active' : '')}
+          <div key={tab.id} className={'tab' + (tab.id === p.activeId ? ' active' : '') + (p.profileSettings[tab.profileId]?.tabColor ? ' colored' : '')}
             style={tab_style(tab, index)}
             onPointerDown={e => start_drag(e, tab.id)}
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
             {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
+            {p.busy[tab.id] && <BusyIndicator style={p.busyStyle} tone={p.busyTone} />}
             <span className="tab-name">{tab.name}</span>
             <button className="tab-close" title="닫기 (Ctrl+Shift+W)"
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>

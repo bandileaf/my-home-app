@@ -16,6 +16,7 @@ type Props = {
   searchRequest: number
   on_exit: () => void
   on_title: (title: string) => void
+  on_busy: (busy: boolean) => void
 }
 
 function decode_base64(data: string): Uint8Array {
@@ -27,14 +28,14 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit, on_title }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const latest = useRef({ settings, on_exit, on_title })
-  latest.current = { settings, on_exit, on_title }
+  const latest = useRef({ settings, on_exit, on_title, on_busy })
+  latest.current = { settings, on_exit, on_title, on_busy }
   const seenRequest = useRef(searchRequest)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -83,12 +84,43 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     }
     host.addEventListener('mouseup', on_mouse_up)
 
+    // 작업 중 판단: 입력/크기 변경 직후의 출력(에코, 다시 그리기)은 무시하고, 그 밖의 출력이 이어지면 작업 중으로 본다.
+    // 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중, ✳ 로 시작하면 쉬는 중이다 (Claude)
+    let ignoreUntil = performance.now() + 2000
+    let activity = false
+    let titleMode: 'busy' | 'idle' | null = null
+    let shown = false
+    let activityTimer = 0
+    let titleTimer = 0
+    const refresh_busy = () => {
+      const next = titleMode === 'busy' || (titleMode !== 'idle' && activity)
+      if (next === shown) return
+      shown = next
+      latest.current.on_busy(next)
+    }
+    const note_output = () => {
+      if (performance.now() < ignoreUntil) return
+      activity = true
+      window.clearTimeout(activityTimer)
+      activityTimer = window.setTimeout(() => { activity = false; refresh_busy() }, 3000)
+      refresh_busy()
+    }
+    const note_title = (title: string) => {
+      const first = title.codePointAt(0) ?? 0
+      window.clearTimeout(titleTimer)
+      if (first >= 0x2800 && first <= 0x28ff) {
+        titleMode = 'busy'
+        titleTimer = window.setTimeout(() => { titleMode = null; refresh_busy() }, 4000)
+      } else titleMode = first === 0x2733 ? 'idle' : null
+      refresh_busy()
+    }
+
     let id: number | null = null
     let disposed = false
     let queue = Promise.resolve()
     const ready = spawn_pty(profileId, term.cols, term.rows, event => {
       if (disposed) return
-      if (event.kind === 'data') term.write(decode_base64(event.data))
+      if (event.kind === 'data') { note_output(); term.write(decode_base64(event.data)) }
       else if (latest.current.settings.closeOnExit === 'keep') term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
       else latest.current.on_exit()
     })
@@ -99,11 +131,13 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
     // 입력 순서가 바뀌지 않도록 하나씩 보낸다
-    term.onTitleChange(title => latest.current.on_title(title))
+    term.onTitleChange(title => { latest.current.on_title(title); note_title(title) })
     term.onData(data => {
+      ignoreUntil = performance.now() + 400
       queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(() => {})
     })
     term.onResize(({ cols, rows }) => {
+      ignoreUntil = performance.now() + 600
       if (id !== null) void resize_pty(id, cols, rows).catch(() => {})
     })
 
@@ -114,6 +148,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, on_e
 
     return () => {
       disposed = true
+      window.clearTimeout(activityTimer)
+      window.clearTimeout(titleTimer)
       observer.disconnect()
       host.removeEventListener('mouseup', on_mouse_up)
       if (id !== null) void kill_pty(id)

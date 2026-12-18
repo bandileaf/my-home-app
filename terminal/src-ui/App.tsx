@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Settings as Gear, X } from 'lucide-react'
 import { list_profiles, load_settings, open_elevated, read_window_info, save_settings, type Profile } from './bridge'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
+import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
 import { is_app_shortcut } from './shortcuts'
+import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
 import { build_layout, create_weights, is_leading, move_sash, type Rect, type Sash, type Side } from './terminal/layout'
 import { measure_zone, sides, use_cell_drag } from './terminal/use_cell_drag'
@@ -76,6 +78,7 @@ export function App() {
   const [mode, setMode] = useState<Mode>('tab')
   const [preview, setPreview] = useState<Settings | null>(null)
   const [titles, setTitles] = useState<Record<number, string>>({})
+  const [busy, setBusy] = useState<Record<number, boolean>>({})
   const shown = merge_preview(settings, preview)
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
@@ -176,6 +179,8 @@ export function App() {
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
   const split = mode === 'split' && state.tabs.length >= 1
+  // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
+  const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'
   const showSettings = !split && active?.kind === 'settings'
   const current = weights.total === state.tabs.length ? weights : create_weights(state.tabs.length)
   const layout = build_layout(current)
@@ -212,8 +217,8 @@ export function App() {
   ]
 
   return (
-    <div className="app">
-      <TitleBar tabs={titled} profileSettings={shown.profiles} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
+    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}>
+      <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
         on_move={(from, to) => setState(s => move_tab(s, from, to))}
@@ -234,13 +239,14 @@ export function App() {
               onPointerDownCapture={() => setState(s => s.activeId === tab.id ? s : { ...s, activeId: tab.id })}>
               {split && (
                 <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
+                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} />{busy[tab.id] && <BusyIndicator style={shown.busyStyle} tone={shown.busyTone} />}<span>{titled.find(t => t.id === tab.id)?.name}</span>
                 </div>
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !palette && !about}
                 searchRequest={searchRequest}
                 on_exit={() => close_tab(tab.id)}
+                on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
                 on_title={title => setTitles(s => s[tab.id] === title ? s : { ...s, [tab.id]: title.trim() })} />
             </div>
           )

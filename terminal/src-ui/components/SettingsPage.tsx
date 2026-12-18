@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Brush, ChevronRight, Copy, FileJson, Menu, MousePointer2, Play, Plus, Search, Trash2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type ProfileOptions, type ProfileSettings, type Settings } from '../settings'
+import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
@@ -160,6 +161,21 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         control: <Toggle value={draft.copyOnSelect} on_change={v => patch({ copyOnSelect: v })} /> },
       { title: '우클릭 붙여넣기', description: '선택한 내용이 없을 때 우클릭하면 붙여넣습니다.',
         control: <Toggle value={draft.rightClickPaste} on_change={v => patch({ rightClickPaste: v })} /> },
+      { title: '작업 중 표시', description: '프로그램이 작업 중일 때 탭 아이콘 옆에 보여 줄 애니메이션입니다. 모든 프로필에 같이 적용됩니다.',
+        control: (
+          <div className="busy-picker">
+            {busy_styles.map(name => (
+              <button key={name} data-busy-style={name} title={busy_labels[name]} className={draft.busyStyle === name ? 'selected' : ''}
+                onClick={() => patch({ busyStyle: name })}>
+                {name === 'off' ? '끔' : <BusyIndicator style={name} tone={draft.busyTone} />}
+              </button>
+            ))}
+          </div>) },
+      { title: '작업 중 표시 색 강도', description: '애니메이션 색의 진하기입니다.',
+        control: (
+          <select data-field="busyTone" value={draft.busyTone} onChange={e => patch({ busyTone: e.target.value as BusyTone })}>
+            <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
+          </select>) },
     ],
   }
 

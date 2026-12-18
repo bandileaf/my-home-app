@@ -9,7 +9,12 @@ button:hover { background: #3a3a3a; }
 .tabstrip { display: flex; align-items: center; align-self: stretch; flex: 1; min-width: 0; padding: 6px 0 0 6px; }
 .tab { display: flex; align-items: center; gap: 8px; align-self: stretch; flex: 0 1 230px; min-width: 56px; padding: 0 6px 0 10px; border-radius: 8px 8px 0 0; cursor: default; }
 .tab:hover { background: #383838; }
-.tab.active { background: #0c0c0c; }
+.tab { position: relative; }
+.tab.active { background: var(--active-bg, #0c0c0c); color: #fff; font-weight: 600; }
+/* 색을 칠한 탭: 비활성은 흐리게, 활성은 선명하게 하고 아래를 터미널과 이어 붙인다 */
+.tab.colored { opacity: .75; color: #9c9c9c; }
+.tab.colored.active { opacity: 1; color: #fff; }
+.tab.colored.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--active-bg, #0c0c0c); }
 .tab svg { flex-shrink: 0; }
 .tab-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .tab-close { flex-shrink: 0; }
@@ -175,3 +180,39 @@ button:hover { background: #3a3a3a; }
 
 .drop-zone { position: absolute; z-index: 9; pointer-events: none; border: 2px dashed #6ea0ff; border-radius: 8px; background: #3b78ff14; transition: background 120ms ease; }
 .drop-zone.over { border-style: solid; background: #3b78ff66; }
+
+/* 작업 중 표시 (탭 아이콘 옆 16px) */
+.busy { --o: #ffae78; --o2: #ffd2a8; --o3: #f08a5a; width: 16px; height: 16px; flex: none; position: relative; display: grid; place-items: center; }
+.busy.busy-tone-normal { --o: #ff8a3d; --o2: #ffc067; --o3: #e5481a; }
+.busy.busy-tone-soft { --o: #ffae78; --o2: #ffd2a8; --o3: #f08a5a; }
+.busy.busy-tone-softer { --o: #ffc9a3; --o2: #ffe1c6; --o3: #f5a984; }
+@keyframes busy-spin { to { transform: rotate(360deg); } }
+.busy-ring i { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid #ffffff1f; border-top-color: var(--o); border-radius: 50%; animation: busy-spin .8s linear infinite; }
+.busy-wave { display: flex; gap: 2px; align-items: center; justify-content: center; }
+.busy-wave i { width: 4px; height: 4px; border-radius: 50%; background: var(--o); animation: busy-wave 1s ease-in-out infinite; }
+.busy-wave i:nth-child(2) { animation-delay: .15s; } .busy-wave i:nth-child(3) { animation-delay: .3s; }
+@keyframes busy-wave { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
+.busy-pulse i { width: 6px; height: 6px; border-radius: 50%; background: var(--o); }
+.busy-pulse i::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--o); animation: busy-ping 1.2s ease-out infinite; }
+@keyframes busy-ping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+.busy-braille b { font: 700 15px/1 Consolas, 'Cascadia Mono', monospace; color: var(--o); }
+.busy-bars { display: flex; gap: 2px; align-items: flex-end; justify-content: center; padding-bottom: 1px; box-sizing: border-box; }
+.busy-bars i { width: 3px; height: 14px; background: var(--o); border-radius: 1px; transform-origin: bottom; animation: busy-eq .9s ease-in-out infinite; }
+.busy-bars i:nth-child(2) { animation-delay: .2s; } .busy-bars i:nth-child(3) { animation-delay: .4s; }
+@keyframes busy-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.busy-orbit i { position: absolute; inset: 1px; border-radius: 50%; border: 1.5px solid #ffffff1c; }
+.busy-orbit u { position: absolute; inset: 0; animation: busy-spin 1s linear infinite; }
+.busy-orbit u::before { content: ""; position: absolute; left: 50%; top: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--o); box-shadow: 0 0 6px var(--o); }
+.busy-prompt i { font: 700 12px/1 Consolas, 'Cascadia Mono', monospace; color: var(--o); font-style: normal; letter-spacing: -1px; white-space: nowrap; }
+.busy-prompt i::after { content: "_"; animation: busy-blink 1s steps(1) infinite; }
+@keyframes busy-blink { 50% { opacity: 0; } }
+.busy-breathe i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--o2), var(--o) 60%, var(--o3)); animation: busy-breathe 1.6s ease-in-out infinite; }
+@keyframes busy-breathe { 0%, 100% { transform: scale(.55); opacity: .6; } 50% { transform: scale(1); opacity: 1; } }
+.busy-grid { display: grid; grid-template-columns: repeat(2, 6px); grid-auto-rows: 6px; gap: 2px; align-content: center; justify-content: center; }
+.busy-grid i { width: 6px; height: 6px; background: var(--o); border-radius: 1.5px; opacity: .25; animation: busy-cell 1.2s ease-in-out infinite; }
+.busy-grid i:nth-child(2) { animation-delay: .3s; } .busy-grid i:nth-child(4) { animation-delay: .6s; } .busy-grid i:nth-child(3) { animation-delay: .9s; }
+@keyframes busy-cell { 0%, 100% { opacity: .25; transform: scale(.8); } 25% { opacity: 1; transform: scale(1); } }
+.busy-picker { display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; }
+.busy-picker button { height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: #2f3136; border-radius: 6px; color: #aaa; font-size: 12px; }
+.busy-picker button.selected { border-color: #ffae78; background: #3a2f28; color: #fff; }
+.tab .busy, .pane-title .busy { margin-left: -2px; }

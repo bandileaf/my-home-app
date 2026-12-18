@@ -36,11 +36,18 @@ export type ProfileSettings = ProfileOptions & {
   admin?: boolean
   hidden?: boolean
 }
+export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
+export type BusyStyle = typeof busy_styles[number]
+export const busy_tones = ['normal', 'soft', 'softer'] as const
+export type BusyTone = typeof busy_tones[number]
+
 export type Settings = Appearance & {
   defaultProfile: string
   startup: 'default' | 'none'
   copyOnSelect: boolean
   rightClickPaste: boolean
+  busyStyle: BusyStyle
+  busyTone: BusyTone
   profiles: Record<string, ProfileSettings>
 }
 
@@ -49,6 +56,8 @@ export const default_settings: Settings = {
   startup: 'default',
   copyOnSelect: false,
   rightClickPaste: true,
+  busyStyle: 'braille',
+  busyTone: 'soft',
   fontFamily: "Consolas, 'D2Coding', 'Malgun Gothic', monospace",
   fontSize: 14,
   fontWeight: 400,
@@ -123,6 +132,8 @@ export function normalize_settings(raw: unknown): Settings {
     startup: r.startup === 'none' ? 'none' : 'default',
     copyOnSelect: flag(r.copyOnSelect, d.copyOnSelect),
     rightClickPaste: flag(r.rightClickPaste, d.rightClickPaste),
+    busyStyle: busy_styles.find(v => v === r.busyStyle) ?? d.busyStyle,
+    busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v)])),
   }
 }
@@ -184,6 +195,7 @@ export function merge_preview(saved: Settings, draft: Settings | null): Settings
     ...saved,
     fontFamily: clean.fontFamily, fontSize: clean.fontSize, fontWeight: clean.fontWeight,
     scheme: clean.scheme, cursorStyle: clean.cursorStyle,
+    busyStyle: clean.busyStyle, busyTone: clean.busyTone,
     foreground: clean.foreground, background: clean.background, selectionBackground: clean.selectionBackground,
     profiles,
   }
