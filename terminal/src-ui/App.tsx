@@ -299,7 +299,7 @@ export function App() {
 
   const terminals = state.tabs.filter(t => t.kind === 'terminal')
   const titled = state.tabs.map(t => t.kind === 'terminal'
-    ? { ...t, name: shown.profiles[t.profileId]?.tabTitle || (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
+    ? { ...t, name: (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
   const split = mode === 'split' && state.tabs.length >= 1

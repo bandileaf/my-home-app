@@ -289,9 +289,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
           <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
         </div>) }] : []),
     cwd_item,
-    { title: '탭 제목', description: '비워 두면 프로필 이름이 탭에 표시됩니다.',
-      control: <input type="text" data-field="tabTitle" value={own.tabTitle ?? ''} placeholder="없음" onChange={e => patch_profile(editing, { tabTitle: e.target.value || undefined })} /> },
-    { title: '프로그램이 보낸 제목 따르기', description: '켜면 실행 중인 프로그램(예: Claude)이 정한 제목이 탭에 표시됩니다. 위의 탭 제목을 정해 두었으면 그 이름이 우선합니다.',
+    { title: '프로그램이 보낸 제목 따르기', description: '켜면 실행 중인 프로그램(예: Claude)이 정한 제목이 탭에 표시됩니다.',
       control: <Toggle field="followTitle" value={!!own.followTitle} on_change={v => patch_profile(editing, { followTitle: v || undefined })} /> },
     { title: '탭 색', description: '이 프로필 탭의 배경색입니다.',
       control: (

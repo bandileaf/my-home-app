@@ -31,7 +31,6 @@ export type ProfileSettings = ProfileOptions & {
   name?: string
   commandline?: string
   icon?: string
-  tabTitle?: string
   followTitle?: boolean
   tabColor?: string
   admin?: boolean
@@ -116,7 +115,7 @@ function normalize_options(raw: unknown): ProfileOptions {
 function normalize_profile(raw: unknown): ProfileSettings {
   const r = as_record(raw)
   const out: ProfileSettings = normalize_options(raw)
-  for (const key of ['name', 'commandline', 'icon', 'tabTitle'] as const) {
+  for (const key of ['name', 'commandline', 'icon'] as const) {
     const v = r[key]
     if (typeof v === 'string' && v) out[key] = v
   }
@@ -203,7 +202,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 // 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'tabTitle', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette',
+  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {
