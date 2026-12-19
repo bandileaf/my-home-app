@@ -287,7 +287,9 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         <div className="field-row">
           <input type="text" data-field="commandline" value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
           <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
-        </div>) }] : []),
+        </div>) },
+      { title: '인자', description: '명령줄이 길 때 나눠 적는 칸입니다. 명령줄 뒤에 이어 붙어 실행됩니다.',
+        control: <input type="text" data-field="arguments" value={own.arguments ?? ''} placeholder="없음" onChange={e => patch_profile(editing, { arguments: e.target.value || undefined })} /> }] : []),
     cwd_item,
     { title: '프로그램이 보낸 제목 따르기', description: '켜면 실행 중인 프로그램(예: Claude)이 정한 제목이 탭에 표시됩니다.',
       control: <Toggle field="followTitle" value={!!own.followTitle} on_change={v => patch_profile(editing, { followTitle: v || undefined })} /> },

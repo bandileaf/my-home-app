@@ -30,6 +30,7 @@ export type ProfileSettings = ProfileOptions & {
   custom?: boolean
   name?: string
   commandline?: string
+  arguments?: string
   icon?: string
   followTitle?: boolean
   tabColor?: string
@@ -115,7 +116,7 @@ function normalize_options(raw: unknown): ProfileOptions {
 function normalize_profile(raw: unknown): ProfileSettings {
   const r = as_record(raw)
   const out: ProfileSettings = normalize_options(raw)
-  for (const key of ['name', 'commandline', 'icon'] as const) {
+  for (const key of ['name', 'commandline', 'arguments', 'icon'] as const) {
     const v = r[key]
     if (typeof v === 'string' && v) out[key] = v
   }

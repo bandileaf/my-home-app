@@ -86,6 +86,12 @@ fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
     Ok((program, words))
 }
 
+// 프로필의 '인자' 칸. 명령줄이 길어서 나눠 적은 것이라 명령줄 뒤에 그대로 이어 붙는다.
+// 나중에 ${PATH} 같은 치환을 넣을 때 이 함수만 고치면 된다
+fn parse_arguments(text: &str) -> Vec<String> {
+    split_words(&expand_env(text.trim()))
+}
+
 fn read_text<'a>(layers: &[&'a Value], key: &str) -> Option<&'a str> {
     layers.iter().find_map(|v| v.get(key)?.as_str().filter(|s| !s.is_empty()))
 }
@@ -99,7 +105,9 @@ pub fn resolve_launch(settings: &Value, profile_id: &str) -> Result<Launch, Stri
     let (path, args) = match detected {
         Some(p) => (p.path, p.args),
         None if own.get("custom").and_then(Value::as_bool) == Some(true) => {
-            parse_commandline(read_text(&[own], "commandline").unwrap_or(""))?
+            let (program, mut args) = parse_commandline(read_text(&[own], "commandline").unwrap_or(""))?;
+            args.extend(parse_arguments(read_text(&[own], "arguments").unwrap_or("")));
+            (program, args)
         }
         None => return Err(format!("unknown profile: {}", profile_id)),
     };
@@ -137,6 +145,20 @@ mod tests {
         let (program, args) = parse_commandline(r#"cmd /k "C:\my dir\a b" x"#).unwrap();
         assert_eq!(program, "cmd");
         assert_eq!(args, ["/k", r"C:\my dir\a b", "x"]);
+    }
+
+    #[test]
+    fn parses_separate_arguments() {
+        assert_eq!(parse_arguments(r#"rudi109@mini -p 22 "a b""#), ["rudi109@mini", "-p", "22", "a b"]);
+        assert!(parse_arguments("  ").is_empty());
+    }
+
+    #[test]
+    fn appends_arguments_after_commandline() {
+        let settings = serde_json::json!({ "profiles": { "p": { "custom": true, "commandline": "ssh -v", "arguments": "rudi109@mini -p 22" } } });
+        let launch = resolve_launch(&settings, "p").unwrap();
+        assert_eq!(launch.path, "ssh");
+        assert_eq!(launch.args, ["-v", "rudi109@mini", "-p", "22"]);
     }
 
     #[test]
