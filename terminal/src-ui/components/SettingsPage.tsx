@@ -282,14 +282,15 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   const profile_items: Item[] = !editing || !target ? [] : [
     { title: '이름', description: '드롭다운에 표시되는 프로필의 이름입니다.',
       control: <input type="text" data-field="name" disabled={!custom} value={custom ? own.name ?? '' : target.name} onChange={e => patch_profile(editing, { name: e.target.value })} /> },
-    ...(custom ? [{ title: '명령줄', description: '프로필에서 실행할 프로그램과 인자입니다. 예: cmd /k C:\\DEV\\run.bat',
+    ...(custom ? [{ title: '명령줄', description: '프로필에서 실행할 프로그램과 인자입니다. 예: cmd /k C:\\DEV\\run.bat. 길면 아래 칸에 인자를 나눠 적을 수 있고, 명령줄 뒤에 이어 붙어 실행됩니다.',
       control: (
-        <div className="field-row">
-          <input type="text" data-field="commandline" value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
-          <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
-        </div>) },
-      { title: '인자', description: '명령줄이 길 때 나눠 적는 칸입니다. 명령줄 뒤에 이어 붙어 실행됩니다.',
-        control: <input type="text" data-field="arguments" value={own.arguments ?? ''} placeholder="없음" onChange={e => patch_profile(editing, { arguments: e.target.value || undefined })} /> }] : []),
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 520, maxWidth: '100%' }}>
+          <div className="field-row">
+            <input type="text" data-field="commandline" style={{ flex: 1 }} value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
+            <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
+          </div>
+          <input type="text" data-field="arguments" style={{ width: '100%' }} value={own.arguments ?? ''} placeholder="인자" onChange={e => patch_profile(editing, { arguments: e.target.value || undefined })} />
+        </div>) }] : []),
     cwd_item,
     { title: '프로그램이 보낸 제목 따르기', description: '켜면 실행 중인 프로그램(예: Claude)이 정한 제목이 탭에 표시됩니다.',
       control: <Toggle field="followTitle" value={!!own.followTitle} on_change={v => patch_profile(editing, { followTitle: v || undefined })} /> },
