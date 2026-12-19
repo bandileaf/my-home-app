@@ -301,11 +301,11 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         </div>) },
     { title: '이 프로필을 관리자 권한으로 실행', description: '열 때 Windows 확인 창이 뜨고, 관리자 권한의 새 터미널 창에서 열립니다. 이미 관리자 창이면 그 창에서 열립니다.',
       control: <Toggle field="admin" value={!!own.admin} on_change={v => patch_profile(editing, { admin: v || undefined })} /> },
-    { title: '명령 팔레트 사용 (Alt+Space)', description: '끄면 이 프로필에서는 앱이 이 키를 쓰지 않고, 실행 중인 프로그램에 그대로 전달합니다. (키 설정에서 바꾼 키도 같습니다)',
-      control: <Toggle field="palette" value={own.palette !== false} on_change={v => patch_profile(editing, { palette: v ? undefined : false })} /> },
-    { title: '빠른 팔레트 (Ctrl+Space)', description: '이 키로 바로 열 모드를 고릅니다. 사용 안 함이면 앱이 이 키를 쓰지 않고 프로그램에 그대로 전달합니다.',
+    { title: '명령 팔레트 사용 (Alt+Space)', description: '기본은 꺼짐입니다. 꺼 두면 이 프로필에서는 앱이 이 키를 쓰지 않고, 실행 중인 프로그램에 그대로 전달합니다. (키 설정에서 바꾼 키도 같습니다)',
+      control: <Toggle field="palette" value={own.palette === true} on_change={v => patch_profile(editing, { palette: v ? true : undefined })} /> },
+    { title: '빠른 팔레트 (Ctrl+Space)', description: '이 키로 바로 열 모드를 고릅니다. 기본은 사용 안 함이며, 이때 앱이 이 키를 쓰지 않고 프로그램에 그대로 전달합니다.',
       control: (
-        <select data-field="quickPalette" value={own.quickPalette ?? 'completion'} onChange={e => patch_profile(editing, { quickPalette: e.target.value === 'completion' ? undefined : e.target.value as QuickPalette })}>
+        <select data-field="quickPalette" value={own.quickPalette ?? 'off'} onChange={e => patch_profile(editing, { quickPalette: e.target.value === 'off' ? undefined : e.target.value as QuickPalette })}>
           <option value="off">사용 안 함</option><option value="completion">자동완성 (Completion)</option><option value="history">History</option><option value="open">Open</option><option value="find">Find</option>
         </select>) },
     { title: '드롭다운에서 프로필 숨기기', description: '새 탭 메뉴에 나타나지 않습니다.',

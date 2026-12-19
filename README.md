@@ -190,8 +190,8 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `term` | `string` | `TERM` 값 (기본 `xterm-256color`) |
 | `env` | `object` | 추가할 환경변수 |
 | `closeOnExit` | `auto` \| `close` \| `keep` | 프로세스 종료 시 동작. 기본 `auto` 는 정상 종료(코드 0)면 탭을 닫고 오류로 끝나면 화면을 남긴다. `close` 항상 닫기, `keep` 항상 유지 |
-| `palette` | `false` | 명령 팔레트(`commandPalette` 키, 기본 `alt+Space`) 사용 여부. `false` 면 이 프로필에서는 앱이 그 키를 쓰지 않고 실행 중인 프로그램에 그대로 전달한다 (`alt+Space` 는 터미널 표준대로 `ESC`+`Space` 로 전달). 없으면 사용 |
-| `quickPalette` | `off` \| `completion` \| `history` \| `open` \| `find` | 빠른 팔레트(`quickPalette` 키, 기본 `ctrl+Space`)로 바로 열 모드. `off` 면 위와 같이 키를 프로그램에 돌려준다. 기본 `completion` (`find` 는 이미 화면에 있는 단어를 걸러 입력 줄에 넣는다) |
+| `palette` | `true` | 명령 팔레트(`commandPalette` 키, 기본 `alt+Space`) 사용 여부. 기본은 사용 안 함이며, 이때는 이 프로필에서 앱이 그 키를 쓰지 않고 실행 중인 프로그램에 그대로 전달한다 (`alt+Space` 는 터미널 표준대로 `ESC`+`Space` 로 전달). `true` 면 사용 |
+| `quickPalette` | `off` \| `completion` \| `history` \| `open` \| `find` | 빠른 팔레트(`quickPalette` 키, 기본 `ctrl+Space`)로 바로 열 모드. 기본 `off`(사용 안 함)이며 이때는 위와 같이 키를 프로그램에 돌려준다. `find` 는 이미 화면에 있는 단어를 걸러 입력 줄에 넣는다 |
 
 프로필 자체에 관한 키:
 

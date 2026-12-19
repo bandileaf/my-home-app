@@ -208,8 +208,8 @@ export function App() {
   const altSpaceUsed = Object.values(bindings).includes('alt+Space')
   useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
   // 포커스된 터미널의 프로필이 끈 팔레트 키는 앱이 쓰지 않고 프로그램에 돌려준다
-  const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] : undefined
-  const releasedActions = [...(activeOptions?.palette === false ? ['commandPalette'] : []), ...(activeOptions?.quickPalette === 'off' ? ['quickPalette'] : [])]
+  const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] ?? {} : undefined
+  const releasedActions = !activeOptions ? [] : [...(activeOptions.palette !== true ? ['commandPalette'] : []), ...((activeOptions.quickPalette ?? 'off') === 'off' ? ['quickPalette'] : [])]
   const releasedChords = releasedActions.map(id => bindings[id]).filter(Boolean)
   set_released_chords(releasedChords)
   const run_action = (id: string) => {

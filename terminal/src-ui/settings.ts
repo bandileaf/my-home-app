@@ -36,8 +36,8 @@ export type ProfileSettings = ProfileOptions & {
   tabColor?: string
   admin?: boolean
   hidden?: boolean
-  palette?: false // false 면 이 프로필에서는 명령 팔레트 키를 앱이 쓰지 않고 프로그램에 넘긴다
-  quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 completion
+  palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
+  quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
 }
 export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
 export type QuickPalette = typeof quick_palettes[number]
@@ -124,8 +124,8 @@ function normalize_profile(raw: unknown): ProfileSettings {
   for (const key of ['custom', 'admin', 'hidden', 'followTitle'] as const) {
     if (r[key] === true) out[key] = true
   }
-  if (r.palette === false) out.palette = false
-  if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'completion') out.quickPalette = r.quickPalette as QuickPalette
+  if (r.palette === true) out.palette = true
+  if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
 }
 
