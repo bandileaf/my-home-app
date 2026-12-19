@@ -60,8 +60,13 @@ export function on_markdown_changed(handler: (path: string) => void): () => void
 
 /** 창에 파일을 끌어다 놓으면 그 경로들을 알린다 */
 export function on_files_dropped(handler: (paths: string[]) => void): () => void {
-  const un = getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'drop') handler(e.payload.paths) })
-  return () => void un.then(f => f())
+  const un = getCurrentWebview().onDragDropEvent(e => {
+    // 드롭이 안 될 때 원인을 가리려고 'over' 를 뺀 모든 이벤트를 로그에 남긴다
+    if (e.payload.type !== 'over') write_client_log(`[드롭] ${e.payload.type}${e.payload.type === 'drop' || e.payload.type === 'enter' ? ' ' + JSON.stringify(e.payload.paths) : ''}`)
+    if (e.payload.type === 'drop') handler(e.payload.paths)
+  })
+  un.then(() => write_client_log('[드롭] 이벤트 수신 등록됨'), err => write_client_log(`[드롭] 이벤트 수신 등록 실패: ${err}`))
+  return () => void un.then(f => f(), () => {})
 }
 
 export const count_monitors = () => invoke<number>('count_monitors')
