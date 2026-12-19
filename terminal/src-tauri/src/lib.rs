@@ -48,6 +48,12 @@ async fn list_fonts() -> Result<Vec<core::fonts::FontFamily>, String> {
         .map_err(|e| e.to_string())
 }
 
+// 화면(프런트엔드)에서 로그에 한 줄을 남긴다
+#[tauri::command]
+fn write_client_log(message: String, log: State<'_, LogPath>) {
+    system::write_log(&log.0, &format!("[화면] {}", message));
+}
+
 #[tauri::command]
 fn count_monitors(window: tauri::WebviewWindow) -> Result<usize, String> {
     Ok(window.available_monitors().map_err(|e| e.to_string())?.len())
@@ -341,6 +347,7 @@ pub fn run() {
             count_monitors,
             list_fonts,
             move_to_monitor,
+            write_client_log,
             show_main_window,
         ])
         .setup(move |app| {

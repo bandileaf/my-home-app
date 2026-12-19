@@ -5,7 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
-import { kill_pty, open_link, resize_pty, spawn_pty, write_pty } from '../bridge'
+import { kill_pty, open_link, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
 import { resolve_theme } from './appearance'
@@ -69,9 +69,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
     // 그래픽 가속을 쓸 수 없거나 도중에 잃으면 기본(DOM) 방식으로 돌아간다
     try {
       const webgl = new WebglAddon()
-      webgl.onContextLoss(() => webgl.dispose())
+      webgl.onContextLoss(() => { webgl.dispose(); write_client_log('WebGL 컨텍스트를 잃어 DOM 방식으로 돌아감') })
       term.loadAddon(webgl)
-    } catch { /* DOM 방식으로 계속 */ }
+      write_client_log(`렌더러: WebGL 사용 (화면 배율 ${window.devicePixelRatio}, 글꼴 ${initial.fontFamily} ${initial.fontSize}pt)`)
+    } catch (e) {
+      write_client_log(`렌더러: WebGL 실패, DOM 방식 사용 (${e instanceof Error ? e.message : String(e)})`)
+    }
     fit.fit()
     termRef.current = term
     fitRef.current = fit
