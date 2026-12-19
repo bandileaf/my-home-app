@@ -303,7 +303,7 @@ button:hover { background: #3a3a3a; }
 .markdown-body.bar-on { scrollbar-color: auto; }
 
 /* 명령 팔레트 */
-.palette-float { position: absolute; left: 0; right: 0; z-index: 20; width: min(560px, calc(100% - 24px)); margin: 0 auto; }
+.palette-float { position: absolute; z-index: 20; }
 .palette-slot { width: 250px; margin-right: 6px; }
 .palette { position: relative; }
 .palette-field { position: relative; height: 32px; display: flex; align-items: center; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0008; overflow: hidden; }

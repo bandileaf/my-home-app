@@ -54,7 +54,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   const seenRequest = useRef(searchRequest)
   const seenCommand = useRef(command.seq)
   const seenPalette = useRef(paletteRequest)
-  const [palette, setPalette] = useState<{ top: number; drop: 'down' | 'up' } | null>(null)
+  const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up' } | null>(null)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<{ current: number; total: number } | null>(null)
@@ -278,9 +278,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const body = host?.parentElement
     if (!host || !term || !screen || !body) return
     const area = screen.getBoundingClientRect(), whole = body.getBoundingClientRect()
-    const cursorTop = area.top - whole.top + term.buffer.active.cursorY * (area.height / term.rows)
-    const top = Math.max(6, cursorTop - 42)
-    setPalette({ top, drop: top > whole.height / 2 ? 'up' : 'down' })
+    // 입력 커서가 있는 칸에 상자의 왼쪽 끝을 맞추고, 커서 줄과 세로 가운데를 맞춘다
+    const cell = { w: area.width / term.cols, h: area.height / term.rows }
+    const width = Math.min(560, whole.width - 12)
+    const left = Math.min(Math.max(6, area.left - whole.left + term.buffer.active.cursorX * cell.w), whole.width - width - 6)
+    const top = Math.max(4, area.top - whole.top + term.buffer.active.cursorY * cell.h + cell.h / 2 - 16)
+    setPalette({ left, top, width, drop: top > whole.height / 2 ? 'up' : 'down' })
   }, [paletteRequest, focused])
 
   // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
@@ -335,7 +338,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       style={{ background: resolve_theme(settings).background }}>
       <div className="xterm-host" ref={hostRef} />
       {palette && (
-        <div className="palette-float" style={{ top: palette.top }}>
+        <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
           <CommandPalette drop={palette.drop} on_close={() => setPalette(null)}
             on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
         </div>
