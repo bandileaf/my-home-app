@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -267,7 +267,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
 
-  // Ctrl+. : 커서(입력 줄) 바로 위에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
+  // Ctrl+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
     seenPalette.current = paletteRequest
