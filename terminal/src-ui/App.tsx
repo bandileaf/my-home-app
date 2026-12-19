@@ -8,6 +8,7 @@ import { MarkdownPane } from './markdown/MarkdownPane'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
+import { read_history } from './history'
 import { is_app_shortcut, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
@@ -188,6 +189,11 @@ export function App() {
   const lastTerminal = useRef(0)
   const activeTab = state.tabs.find(t => t.id === state.activeId)
   if (activeTab?.kind === 'terminal') lastTerminal.current = activeTab.id
+  // 문서 탭에서 연 팔레트의 History 는 마지막으로 쓰던 터미널 탭의 프로파일 기록을 쓴다
+  const read_last_history = () => {
+    const tab = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
+    return tab ? read_history(tab.profileId) : []
+  }
   const insert_into_terminal = (text: string) => {
     const target = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
     if (!target) { setError('열린 터미널이 없습니다'); return }
@@ -380,7 +386,7 @@ export function App() {
               </div>
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} on_palette_pick={insert_into_terminal} pinned={mdPinned} on_pin={toggle_md_pin}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} on_palette_pick={insert_into_terminal} get_history={read_last_history} pinned={mdPinned} on_pin={toggle_md_pin}
               findOptions={findOptions} on_find_options={update_find_options} />
           </div>
         ))}

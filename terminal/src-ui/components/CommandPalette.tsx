@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { File as FileIcon, Folder, TextCursorInput, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
+import { File as FileIcon, Folder, History as HistoryIcon, TextCursorInput, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
 import { list_commands, list_dir, type DirEntry } from '../bridge'
 
 // 명령 팔레트: 입력칸에 '>' 를 치면 명령 목록이 펼쳐지고, 고르면 그 글자가 압축되어 아이콘이 된다.
@@ -7,6 +7,7 @@ import { list_commands, list_dir, type DirEntry } from '../bridge'
 export type PaletteCommand = { id: string; name: string; icon: LucideIcon }
 export const palette_commands: PaletteCommand[] = [
   { id: 'completion', name: 'Completion', icon: TextCursorInput },
+  { id: 'history', name: 'History', icon: HistoryIcon },
 ]
 
 type Listing = { head: string; quoted: boolean; dir: string; prefix: string; items: DirEntry[] }
@@ -14,6 +15,7 @@ type Listing = { head: string; quoted: boolean; dir: string; prefix: string; ite
 type Props = {
   drop: 'down' | 'up'
   get_cwd?: () => Promise<string | null>
+  get_history?: () => string[]
   on_pick: (text: string) => void
   on_close: () => void
 }
@@ -82,7 +84,7 @@ function compose_line(head: string, quoted: boolean, dir: string, name: string, 
   return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
-export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
+export function CommandPalette({ drop, get_cwd, get_history, on_pick, on_close }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
   const [mode, setMode] = useState<PaletteCommand | null>(null)
@@ -97,6 +99,11 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
   useEffect(() => { void get_cwd?.().then(v => { cwd.current = v }, () => {}).then(() => setCwdLoaded(true)) }, [])
 
   useEffect(() => { inputRef.current?.focus() }, [])
+
+  // History: 열 때의 기록(최근 순)에서 입력한 글자가 들어간 것만 보여 준다
+  const [past] = useState(() => get_history?.() ?? [])
+  const needle = value.trim().toLowerCase()
+  const past_found = mode?.id === 'history' ? past.filter(c => c.toLowerCase().includes(needle)) : []
 
   const rest = value.startsWith('>') ? value.slice(1).trim().toLowerCase() : null
   const menu = mode || rest === null ? [] : palette_commands.filter(c => c.name.toLowerCase().includes(rest))
@@ -154,6 +161,9 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
     inputRef.current?.focus()
   }
 
+  // 고른 기록으로 입력칸을 채운다 (고쳐서 쓸 수 있다)
+  const fill_history = (command: string) => { setValue(command); setAt(-1); inputRef.current?.focus() }
+
   const complete = () => {
     const { head, token } = split_line(value)
     if (/^[A-Za-z]:$/.test(token)) { setValue(head + token + '\\'); return }
@@ -179,15 +189,22 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
       }
       return
     }
+    const history = mode.id === 'history'
+    const count = history ? past_found.length : listing?.items.length ?? 0
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (!listing) return
-      const n = listing.items.length
-      setAt(a => e.key === 'ArrowDown' ? (a + 1) % n : a < 0 ? n - 1 : (a - 1 + n) % n)
-    } else if (e.key === 'Tab') { e.preventDefault(); complete() }
-    else if (e.key === 'Enter') {
+      if (count) setAt(a => e.key === 'ArrowDown' ? (a + 1) % count : a < 0 ? count - 1 : (a - 1 + count) % count)
+    } else if (e.key === 'Tab') {
       e.preventDefault()
-      if (listing && at >= 0) take(listing, listing.items[at])
+      if (!history) complete()
+      else if (at >= 0) fill_history(past_found[at])
+      else if (count === 1) fill_history(past_found[0])
+      else if (count > 1) setAt(0)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (history && at >= 0) fill_history(past_found[at])
+      else if (history) { if (value.trim()) on_pick(value.trim()) }
+      else if (listing && at >= 0) take(listing, listing.items[at])
       else if (value.trim()) on_pick(normalize_line(value.trim()))
     } else if (e.key === 'Backspace' && value === '') {
       e.preventDefault()
@@ -203,16 +220,21 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
       <div className="palette-field">
         {Icon && <span className="palette-icon" key={mode.id}><Icon size={16} /></span>}
         {morph && <span className="palette-morph" key={morph} onAnimationEnd={() => setMorph('')}>{morph}</span>}
-        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
-          onChange={e => { setValue(e.target.value); setSelected(0) }} onKeyDown={on_key} />
+        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
+          onChange={e => { setValue(e.target.value); setSelected(0); setAt(-1) }} onKeyDown={on_key} />
       </div>
-      {(menu.length > 0 || listing) && (
+      {(menu.length > 0 || listing || past_found.length > 0) && (
         <div className={'palette-list ' + drop} onMouseDown={e => e.preventDefault()}
           ref={el => el?.querySelector('.on')?.scrollIntoView({ block: 'nearest' })}>
           {menu.map((c, i) => (
             <div key={c.id} className={'palette-item' + (i === Math.min(selected, menu.length - 1) ? ' on' : '')}
               onMouseEnter={() => setSelected(i)} onClick={() => choose(c)}>
               <c.icon size={15} /><span>{c.name}</span>
+            </div>
+          ))}
+          {past_found.map((command, i) => (
+            <div key={command} className={'palette-item' + (i === at ? ' on' : '')} onClick={() => fill_history(command)}>
+              <TerminalIcon size={15} /><span>{command}</span>
             </div>
           ))}
           {mode && listing && listing.items.map((item, i) => (

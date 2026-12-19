@@ -5,6 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
+import { add_history, parse_command_line, read_history } from '../history'
 import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
@@ -203,9 +204,27 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       else void resize_pty(value, term.cols, term.rows).catch(() => {})
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
+    // Enter 를 누르는 순간 화면의 입력 줄에서 명령을 읽어 기록한다. 프롬프트를 알아볼 수 있을 때만 (CLI 안의 대화는 기록하지 않는다)
+    const record_command = () => {
+      const buf = term.buffer.active
+      if (buf.type !== 'normal') return
+      let top = buf.baseY + buf.cursorY
+      while (top > 0 && buf.getLine(top)?.isWrapped) top--
+      let text = ''
+      for (let y = top; y < buf.length; y++) {
+        const row = buf.getLine(y)
+        if (!row || (y > top && !row.isWrapped)) break
+        const next = buf.getLine(y + 1)
+        text += row.translateToString(!next?.isWrapped)
+      }
+      const command = parse_command_line(text)
+      if (command) add_history(profileId, command)
+    }
+
     // 입력 순서가 바뀌지 않도록 하나씩 보낸다
     term.onTitleChange(title => { latest.current.on_title(title); note_title(title) })
     term.onData(data => {
+      if (data === '\r') record_command()
       ignoreUntil = performance.now() + 400
       queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(() => {})
     })
@@ -354,7 +373,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       <div className="xterm-host" ref={hostRef} />
       {palette && (
         <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
-          <CommandPalette drop={palette.drop} get_cwd={find_cwd} on_close={() => setPalette(null)}
+          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} on_close={() => setPalette(null)}
             on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
         </div>
       )}
