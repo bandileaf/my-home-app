@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_window_info, save_settings, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -197,6 +197,9 @@ export function App() {
 
   // 사용자가 지정한 키 조합 (저장된 설정 기준)
   const bindings = resolve_bindings(settings.keybindings)
+  // 앱이 Alt+Space 를 쓰는 동안에는 Windows 창 시스템 메뉴가 열리지 않게 한다
+  const altSpaceUsed = Object.values(bindings).includes('alt+Space')
+  useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
   const run_action = (id: string) => {
     if (id === 'nextTab') {
       setState(s => {
@@ -212,6 +215,13 @@ export function App() {
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
   }
+  // Alt+Space 는 화면이 키 입력으로 받지 못하고 Rust 가 이벤트로 알려 준다. 그 키에 묶인 동작을 실행한다
+  const altSpaceRun = useRef<() => void>(() => {})
+  altSpaceRun.current = () => {
+    const bound = Object.entries(bindings).find(([, chord]) => chord === 'alt+Space')
+    if (bound) run_action(bound[0])
+  }
+  useEffect(() => on_alt_space(() => altSpaceRun.current()), [])
 
   useEffect(() => {
     set_user_chords(Object.values(bindings).filter(Boolean))

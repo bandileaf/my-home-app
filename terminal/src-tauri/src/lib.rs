@@ -409,6 +409,44 @@ fn forward_dropped_files(window: &tauri::WebviewWindow, app: AppHandle) {
 #[cfg(not(windows))]
 fn forward_dropped_files(_window: &tauri::WebviewWindow, _app: AppHandle) {}
 
+// Alt+Space 는 Windows 가 창 시스템 메뉴(이전 크기로/이동/닫기...)를 여는 키다. 앱이 이 키를 쓰는 동안에는 그 메뉴를 막는다.
+// 화면이 키 바인딩을 보고 켜고 끈다. 창 프로시저에서 읽어야 해서 프로세스 전체 플래그로 둔다
+static ALT_SPACE_FOR_APP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+// 창 프로시저에서 화면으로 알리기 위한 핸들 (WebView2 는 Alt+Space 키 입력을 화면에 주지 않고 Windows 가 시스템 메뉴로 처리한다)
+static ALT_SPACE_NOTIFY: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+#[tauri::command]
+fn set_alt_space_captured(on: bool) {
+    ALT_SPACE_FOR_APP.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(windows)]
+fn block_system_menu_key(window: &tauri::WebviewWindow, app: AppHandle) {
+    let _ = ALT_SPACE_NOTIFY.set(app);
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    const WM_SYSCOMMAND: u32 = 0x0112;
+    const SC_KEYMENU: usize = 0xF100;
+
+    unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        // 키보드로 연 시스템 메뉴(SC_KEYMENU)이고 lParam 이 공백(' ')이면 Alt+Space
+        if msg == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_KEYMENU && lparam == 0x20
+            && ALT_SPACE_FOR_APP.load(std::sync::atomic::Ordering::Relaxed) {
+            use tauri::Emitter;
+            if let Some(app) = ALT_SPACE_NOTIFY.get() { let _ = app.emit("alt-space", ()); }
+            return 0;
+        }
+        DefSubclassProc(hwnd, msg, wparam, lparam)
+    }
+
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe { SetWindowSubclass(hwnd.0 as HWND, Some(proc), 1, 0); }
+    }
+}
+#[cfg(not(windows))]
+fn block_system_menu_key(_window: &tauri::WebviewWindow, _app: AppHandle) {}
+
 pub fn run() {
     let app_dir = system::resolve_app_dir();
     let log_path = app_dir.join("log").join("family_terminal.log");
@@ -465,6 +503,7 @@ pub fn run() {
             read_icon,
             list_dir,
             list_commands,
+            set_alt_space_captured,
             read_pty_cwd,
             count_monitors,
             list_fonts,
@@ -494,6 +533,7 @@ pub fn run() {
                 .build()?;
             allow_clipboard_read(&window);
             forward_dropped_files(&window, app.handle().clone());
+            block_system_menu_key(&window, app.handle().clone());
             // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(30));

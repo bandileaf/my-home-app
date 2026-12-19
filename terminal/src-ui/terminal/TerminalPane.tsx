@@ -282,7 +282,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return ptyRef.current === null ? null : read_pty_cwd(ptyRef.current)
   }
 
-  // Ctrl+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
+  // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
     seenPalette.current = paletteRequest

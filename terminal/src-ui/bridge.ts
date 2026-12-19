@@ -49,6 +49,14 @@ export async function pick_path(kind: 'folder' | 'program' | 'image'): Promise<s
 // 마크다운 열람: 파일 읽기·변경 감시·문서 옆 이미지
 export type DirEntry = { name: string; isDir: boolean; cmd?: boolean }
 export const list_commands = (prefix: string) => invoke<string[]>('list_commands', { prefix })
+export const set_alt_space_captured = (on: boolean) => invoke<void>('set_alt_space_captured', { on })
+// Alt+Space 는 화면(WebView2)이 키 입력으로 받지 못하므로 Rust 가 이벤트로 알려 준다
+export function on_alt_space(handler: () => void): () => void {
+  let stop: (() => void) | null = null
+  let gone = false
+  void listen('alt-space', handler).then(un => { if (gone) un(); else stop = un })
+  return () => { gone = true; stop?.() }
+}
 export const read_pty_cwd = (id: number) => invoke<string | null>('read_pty_cwd', { id })
 export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })

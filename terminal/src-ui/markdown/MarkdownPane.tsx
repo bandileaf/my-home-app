@@ -224,7 +224,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
 
-  // Ctrl+Space : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
+  // Alt+Space : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
     seenPalette.current = paletteRequest
