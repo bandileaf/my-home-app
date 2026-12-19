@@ -174,7 +174,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `fontFamily` | `string` | `Consolas, ...` | 글꼴 |
 | `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시 |
 | `cursorStyle` | `bar` \| `block` \| `underline` | `bar` | 커서 모양 |
-| `scheme` | `string` | `Campbell` | 색 구성표 (`CGA`, `Campbell`, `Campbell Powershell`, `Dark+`, `Dimidium`, `IBM 5153`, `One Half Dark`, `One Half Light`, `Ottosson`, `Solarized Dark`, `Solarized Light`, `Tango Dark`, `Tango Light`, `Vintage`) |
+| `scheme` | `string` | `VS Code` | 색 구성표 (`VS Code`, `CGA`, `Campbell`, `Campbell Powershell`, `Dark+`, `Dimidium`, `IBM 5153`, `One Half Dark`, `One Half Light`, `Ottosson`, `Solarized Dark`, `Solarized Light`, `Tango Dark`, `Tango Light`, `Vintage`) |
 | `foreground` `background` `selectionBackground` | `string` | 없음 | 색 구성표의 전경 / 배경 / 선택 배경을 재정의 (`#rrggbb`) |
 | `fontWeight` | `number` | `400` | 글꼴 두께 (100~900) |
 | `profiles` | `object` | `{}` | 프로필 id 별 설정 |

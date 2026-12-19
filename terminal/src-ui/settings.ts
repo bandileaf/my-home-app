@@ -67,7 +67,7 @@ export const default_settings: Settings = {
   fontSize: 14,
   fontWeight: 400,
   cursorStyle: 'bar',
-  scheme: 'Campbell',
+  scheme: 'VS Code',
   profiles: {},
 }
 
