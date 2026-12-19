@@ -312,6 +312,31 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return ptyRef.current === null ? null : read_pty_cwd(ptyRef.current)
   }
 
+  // 터미널 화면 전체(스크롤백 포함)의 단어. 아래쪽(최근 출력)이 앞이고 같은 단어는 한 번만 담는다 (명령 팔레트 Find 용)
+  const read_words = (): string[] => {
+    const term = termRef.current
+    if (!term) return []
+    const buf = term.buffer.active
+    const seen = new Set<string>()
+    const words: string[] = []
+    let y = buf.length - 1
+    while (y >= 0 && words.length < 5000) {
+      // 줄바꿈으로 끊어진 긴 줄은 이어 붙여서 읽는다
+      let top = y
+      while (top > 0 && buf.getLine(top)?.isWrapped) top--
+      let text = ''
+      for (let r = top; r <= y; r++) text += buf.getLine(r)?.translateToString(r === y) ?? ''
+      for (const raw of text.split(/\s+/).reverse()) {
+        const word = raw.replace(/^[\s"'`([{<,;:.!?]+/, '').replace(/[\s"'`)\]}>,;:.!?]+$/, '')
+        if (word.length < 2 || seen.has(word)) continue
+        seen.add(word)
+        words.push(word)
+      }
+      y = top - 1
+    }
+    return words
+  }
+
   // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
@@ -384,7 +409,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       <div className="xterm-host" ref={hostRef} />
       {palette && (
         <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
-          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)}
+          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} get_words={read_words}
             on_open={path => { setPalette(null); on_open_file(path) }} on_close={() => setPalette(null)}
             on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
         </div>

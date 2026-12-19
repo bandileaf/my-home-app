@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { File as FileIcon, FileText, Folder, History as HistoryIcon, TextCursorInput, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
+import { File as FileIcon, FileText, Folder, History as HistoryIcon, TextCursorInput, TextSearch, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
 import { list_commands, list_dir, list_markdown, type DirEntry, type MarkdownFile } from '../bridge'
 
 // 명령 팔레트: 입력칸에 '>' 를 치면 명령 목록이 펼쳐지고, 고르면 그 글자가 압축되어 아이콘이 된다.
@@ -9,6 +9,7 @@ export const palette_commands: PaletteCommand[] = [
   { id: 'completion', name: 'Completion', icon: TextCursorInput },
   { id: 'history', name: 'History', icon: HistoryIcon },
   { id: 'open', name: 'Open', icon: FileText },
+  { id: 'find', name: 'Find', icon: TextSearch },
 ]
 
 type Listing = { head: string; quoted: boolean; dir: string; prefix: string; items: DirEntry[] }
@@ -17,6 +18,7 @@ type Props = {
   drop: 'down' | 'up'
   get_cwd?: () => Promise<string | null>
   get_history?: () => string[]
+  get_words?: () => string[]
   on_open?: (path: string) => void
   on_pick: (text: string) => void
   on_close: () => void
@@ -96,7 +98,7 @@ function compose_line(head: string, quoted: boolean, dir: string, name: string, 
   return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
-export function CommandPalette({ drop, get_cwd, get_history, on_open, on_pick, on_close }: Props) {
+export function CommandPalette({ drop, get_cwd, get_history, get_words, on_open, on_pick, on_close }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
   const [mode, setMode] = useState<PaletteCommand | null>(null)
@@ -122,10 +124,13 @@ export function CommandPalette({ drop, get_cwd, get_history, on_open, on_pick, o
     void get_cwd?.().then(dir => dir ? list_markdown(dir) : [], () => []).then(setDocs, () => setDocs([]))
   }, [mode, cwdLoaded])
   const docs_found = mode?.id === 'open' ? docs.filter(d => d.rel.toLowerCase().includes(needle)) : []
+  // Find: 터미널 화면의 단어(최근 출력이 먼저) 중 입력한 글자가 들어간 것만 보여 준다. 터미널에서 열었을 때만 쓸 수 있다
+  const [words] = useState(() => get_words?.() ?? [])
+  const words_found = mode?.id === 'find' ? words.filter(w => w.toLowerCase().includes(needle)).slice(0, 300) : []
   const past_found = mode?.id === 'history' ? past.filter(c => c.toLowerCase().includes(needle)) : []
 
   const rest = value.startsWith('>') ? value.slice(1).trim().toLowerCase() : null
-  const menu = mode || rest === null ? [] : palette_commands.filter(c => c.name.toLowerCase().includes(rest))
+  const menu = mode || rest === null ? [] : palette_commands.filter(c => (c.id !== 'find' || get_words) && c.name.toLowerCase().includes(rest))
 
   // 완성 모드: 입력칸을 명령줄로 보고 커서가 있는 마지막 낱말을 완성한다. 입력할 때마다 후보를 보여 주고 이어 쓰는 글자로 범위를 줄인다.
 // 처음에는 아무것도 고르지 않는다
@@ -210,20 +215,23 @@ export function CommandPalette({ drop, get_cwd, get_history, on_open, on_pick, o
     }
     const history = mode.id === 'history'
     const open = mode.id === 'open'
-    const count = history ? past_found.length : open ? docs_found.length : listing?.items.length ?? 0
+    const find = mode.id === 'find'
+    const count = history ? past_found.length : find ? words_found.length : open ? docs_found.length : listing?.items.length ?? 0
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (count) setAt(a => e.key === 'ArrowDown' ? (a + 1) % count : a < 0 ? count - 1 : (a - 1 + count) % count)
     } else if (e.key === 'Tab') {
       e.preventDefault()
-      if (open) { if (at >= 0) fill_history(docs_found[at].rel) }
+      if (find) { if (at >= 0) fill_history(words_found[at]); else if (count === 1) fill_history(words_found[0]); else if (count > 1) setAt(0) }
+      else if (open) { if (at >= 0) fill_history(docs_found[at].rel) }
       else if (!history) complete()
       else if (at >= 0) fill_history(past_found[at])
       else if (count === 1) fill_history(past_found[0])
       else if (count > 1) setAt(0)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (open) { const doc = docs_found[at >= 0 ? at : 0]; if (doc) on_open?.(doc.path) }
+      if (find) { const word = at >= 0 ? words_found[at] : value.trim(); if (word) on_pick(word) }
+      else if (open) { const doc = docs_found[at >= 0 ? at : 0]; if (doc) on_open?.(doc.path) }
       else if (history && at >= 0) fill_history(past_found[at])
       else if (history) { if (value.trim()) on_pick(value.trim()) }
       else if (listing && at >= 0) take(listing, listing.items[at])
@@ -242,16 +250,21 @@ export function CommandPalette({ drop, get_cwd, get_history, on_open, on_pick, o
       <div className="palette-field">
         {Icon && <span className="palette-icon" key={mode.id}><Icon size={16} /></span>}
         {morph && <span className="palette-morph" key={morph} onAnimationEnd={() => setMorph('')}>{morph}</span>}
-        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'open' ? 'Open markdown  (Enter to open)' : mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
+        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'find' ? 'Words on screen  (Enter to insert)' : mode?.id === 'open' ? 'Open markdown  (Enter to open)' : mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
           onChange={e => { setValue(e.target.value); setSelected(0); setAt(-1) }} onKeyDown={on_key} />
       </div>
-      {(menu.length > 0 || listing || past_found.length > 0 || docs_found.length > 0) && (
+      {(menu.length > 0 || listing || past_found.length > 0 || docs_found.length > 0 || words_found.length > 0) && (
         <div className={'palette-list ' + drop} onMouseDown={e => e.preventDefault()}
           ref={el => el?.querySelector('.on')?.scrollIntoView({ block: 'nearest' })}>
           {menu.map((c, i) => (
             <div key={c.id} className={'palette-item' + (i === Math.min(selected, menu.length - 1) ? ' on' : '')}
               onMouseEnter={() => setSelected(i)} onClick={() => choose(c)}>
               <c.icon size={15} /><span>{c.name}</span>
+            </div>
+          ))}
+          {words_found.map((word, i) => (
+            <div key={word} className={'palette-item' + (i === at ? ' on' : '')} onClick={() => on_pick(word)}>
+              <TextSearch size={15} /><span>{word}</span>
             </div>
           ))}
           {docs_found.map((doc, i) => (
