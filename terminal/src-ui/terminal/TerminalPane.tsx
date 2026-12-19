@@ -27,6 +27,7 @@ type Props = {
   focused: boolean
   searchRequest: number
   paletteRequest: number
+  paletteQuick: boolean
   on_open_file: (path: string) => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
@@ -45,7 +46,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -57,7 +58,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   const seenCommand = useRef(command.seq)
   const ptyRef = useRef<number | null>(null)
   const seenPalette = useRef(paletteRequest)
-  const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up' } | null>(null)
+  const typedFrom = useRef<{ y: number; x: number } | null>(null)
+  const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up'; typed?: string } | null>(null)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<{ current: number; total: number } | null>(null)
@@ -208,18 +210,18 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     // 명령 기록: 줄을 칠 때 처음 키를 누른 순간의 커서 위치(= 프롬프트가 끝나는 곳)를 기억해 두고,
     // Enter 를 누르면 거기서부터 줄 끝까지를 명령으로 저장한다. 프롬프트 모양과 상관없어서 ssh 안에서도 된다.
     // 화살표로 불러온 명령이나 Tab 완성도 화면에 보이는 최종 글자가 저장된다
-    let typingFrom: { y: number; x: number } | null = null
+    const anchor = typedFrom // 빠른 팔레트가 이미 친 글자를 읽을 수 있게 밖에 둔다
     const note_typing = (data: string) => {
-      if (typingFrom) return
+      if (anchor.current) return
       const user_key = data === '\t' || data === '\x7f' || data === '\x1b[A' || data === '\x1b[B' || data === '\x1bOA' || data === '\x1bOB'
         || (data.codePointAt(0)! >= 0x20 && data[0] !== '\x1b')
       if (!user_key) return
       const buf = term.buffer.active
-      if (buf.type === 'normal') typingFrom = { y: buf.baseY + buf.cursorY, x: buf.cursorX }
+      if (buf.type === 'normal') anchor.current = { y: buf.baseY + buf.cursorY, x: buf.cursorX }
     }
     const record_command = () => {
-      const from = typingFrom
-      typingFrom = null
+      const from = anchor.current
+      anchor.current = null
       const buf = term.buffer.active
       if (!from || buf.type !== 'normal') return
       let text = ''
@@ -337,6 +339,22 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return words
   }
 
+  // 지금 줄에 이미 쳐 둔 글자: 입력을 시작한 자리에서 커서까지 (빠른 팔레트가 이어서 완성하려고 읽는다)
+  const read_typed = (): string => {
+    const term = termRef.current, from = typedFrom.current
+    if (!term || !from) return ''
+    const buf = term.buffer.active
+    const end = buf.baseY + buf.cursorY
+    if (buf.type !== 'normal' || end < from.y) return ''
+    let text = ''
+    for (let y = from.y; y <= end; y++) {
+      const row = buf.getLine(y)
+      if (!row) break
+      text += row.translateToString(false, y === from.y ? from.x : 0, y === end ? buf.cursorX : undefined)
+    }
+    return text.trimEnd()
+  }
+
   // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
@@ -353,7 +371,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const width = Math.min(560, whole.width - 12)
     const left = Math.min(Math.max(6, area.left - whole.left + term.buffer.active.cursorX * cell.w), whole.width - width - 6)
     const top = Math.max(4, area.top - whole.top + term.buffer.active.cursorY * cell.h + cell.h / 2 - 16)
-    setPalette({ left, top, width, drop: top > whole.height / 2 ? 'up' : 'down' })
+    setPalette({ left, top, width, drop: top > whole.height / 2 ? 'up' : 'down', typed: paletteQuick ? read_typed() : undefined })
   }, [paletteRequest, focused])
 
   // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
@@ -409,9 +427,9 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       <div className="xterm-host" ref={hostRef} />
       {palette && (
         <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
-          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} get_words={read_words}
+          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} get_words={read_words} quick={palette.typed}
             on_open={path => { setPalette(null); on_open_file(path) }} on_close={() => setPalette(null)}
-            on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
+            on_pick={text => { termRef.current?.input('\x7f'.repeat([...(palette.typed ?? '')].length) + text, true); setPalette(null) }} />
         </div>
       )}
       {searching && (

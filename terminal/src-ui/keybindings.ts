@@ -15,6 +15,7 @@ export const actions: ActionDef[] = [
   { id: 'fontDecrease', name: '글꼴 크기 줄이기', fallback: 'ctrl+Minus' },
   { id: 'fontReset', name: '글꼴 크기 초기화', fallback: 'ctrl+Digit0' },
   { id: 'commandPalette', name: '명령 팔레트 열기', fallback: 'alt+Space' },
+  { id: 'quickPalette', name: '빠른 팔레트 열기 (자동 완성)', fallback: 'ctrl+Space' },
   { id: 'nextMonitor', name: '다음 모니터로 이동', fallback: 'meta+shift+ArrowRight', os: true },
   { id: 'prevMonitor', name: '이전 모니터로 이동', fallback: 'meta+shift+ArrowLeft', os: true },
 ]

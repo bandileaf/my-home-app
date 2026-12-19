@@ -19,6 +19,7 @@ type Props = {
   get_cwd?: () => Promise<string | null>
   get_history?: () => string[]
   get_words?: () => string[]
+  quick?: string // 있으면 메뉴 없이 Completion 으로 바로 열고 이 글자를 입력칸에 채운다
   on_open?: (path: string) => void
   on_pick: (text: string) => void
   on_close: () => void
@@ -98,10 +99,10 @@ function compose_line(head: string, quoted: boolean, dir: string, name: string, 
   return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
-export function CommandPalette({ drop, get_cwd, get_history, get_words, on_open, on_pick, on_close }: Props) {
+export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, on_open, on_pick, on_close }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [value, setValue] = useState('')
-  const [mode, setMode] = useState<PaletteCommand | null>(null)
+  const [value, setValue] = useState(quick ?? '')
+  const [mode, setMode] = useState<PaletteCommand | null>(() => quick === undefined ? null : palette_commands[0])
   const [morph, setMorph] = useState('')
   const [selected, setSelected] = useState(0)
   const [listing, setListing] = useState<Listing | null>(null)
@@ -112,7 +113,7 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, on_open,
   const [cwdLoaded, setCwdLoaded] = useState(false)
   useEffect(() => { void get_cwd?.().then(v => { cwd.current = v }, () => {}).then(() => setCwdLoaded(true)) }, [])
 
-  useEffect(() => { inputRef.current?.focus() }, [])
+  useEffect(() => { const input = inputRef.current; input?.focus(); input?.setSelectionRange(input.value.length, input.value.length) }, [])
 
   // History: 열 때의 기록(최근 순)에서 입력한 글자가 들어간 것만 보여 준다
   const [past] = useState(() => get_history?.() ?? [])
