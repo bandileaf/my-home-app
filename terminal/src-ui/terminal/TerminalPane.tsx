@@ -340,20 +340,27 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return words
   }
 
-  // 지금 줄에 이미 쳐 둔 글자: 입력을 시작한 자리에서 커서까지 (빠른 팔레트가 이어서 완성하려고 읽는다)
+  // 지금 줄에 이미 쳐 둔 글자 (빠른 팔레트가 이어서 완성하려고 읽는다).
+  // 입력을 시작한 자리에서 커서까지가 줄바꿈으로 이어진 한 줄일 때만 그 자리를 믿는다.
+  // bash 의 Tab 후보 목록처럼 프롬프트가 다시 그려졌으면 자리가 낡았으므로, 커서 줄에서 마지막 프롬프트 기호 뒤의 글자만 쓴다
   const read_typed = (): string => {
     const term = termRef.current, from = typedFrom.current
-    if (!term || !from) return ''
+    if (!term) return ''
     const buf = term.buffer.active
+    if (buf.type !== 'normal') return ''
     const end = buf.baseY + buf.cursorY
-    if (buf.type !== 'normal' || end < from.y) return ''
-    let text = ''
-    for (let y = from.y; y <= end; y++) {
-      const row = buf.getLine(y)
-      if (!row) break
-      text += row.translateToString(false, y === from.y ? from.x : 0, y === end ? buf.cursorX : undefined)
+    let intact = !!from && end >= from.y
+    for (let y = (from?.y ?? 0) + 1; intact && y <= end; y++) if (!buf.getLine(y)?.isWrapped) intact = false
+    if (intact && from) {
+      let text = ''
+      for (let y = from.y; y <= end; y++) {
+        text += buf.getLine(y)?.translateToString(false, y === from.y ? from.x : 0, y === end ? buf.cursorX : undefined) ?? ''
+      }
+      return text.trimEnd()
     }
-    return text.trimEnd()
+    const line = buf.getLine(end)?.translateToString(false, 0, buf.cursorX) ?? ''
+    const prompt = [...line.matchAll(/[$#%>]\s/g)].pop()
+    return prompt ? line.slice(prompt.index! + 2).trimEnd() : ''
   }
 
   // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
