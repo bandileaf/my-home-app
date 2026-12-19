@@ -120,6 +120,8 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const [typing, setTyping] = useState(false)
   const hideTimer = useRef(0)
   const [query, setQuery] = useState('')
+  const queryRef = useRef('')
+  queryRef.current = query
   const [ranges, setRanges] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
   const lastSearch = useRef('')
@@ -193,7 +195,12 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const cancel_hide = () => { window.clearTimeout(hideTimer.current); hideTimer.current = 0 }
   const schedule_hide = (ms: number) => {
     if (hideTimer.current) return
-    hideTimer.current = window.setTimeout(() => { hideTimer.current = 0; setRevealed(false) }, ms)
+    hideTimer.current = window.setTimeout(() => {
+      hideTimer.current = 0
+      setRevealed(false)
+      // 검색어가 없는데 입력칸에 포커스만 남아 있으면 도구 줄이 계속 떠 있으므로, 마우스가 벗어난 뒤에는 포커스를 풀어 숨긴다
+      if (queryRef.current === '') inputRef.current?.blur()
+    }, ms)
   }
   const on_pane_move = (e: React.MouseEvent) => {
     if (pinned) return
