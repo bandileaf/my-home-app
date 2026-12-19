@@ -170,12 +170,41 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
     let profile = args.iter().position(|a| a == "--profile").and_then(|i| args.get(i + 1));
-    serde_json::json!({ "elevated": elevation::is_elevated(), "profile": profile })
+    // 실행할 때 넘긴 .md 파일 경로 (예: family_terminal.exe 문서.md). 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
+    let files: Vec<String> = args.iter().skip(1)
+        .filter(|a| md_watch::is_markdown(std::path::Path::new(a.as_str())))
+        .map(|a| match std::env::current_dir() {
+            Ok(dir) if std::path::Path::new(a.as_str()).is_relative() => dir.join(a).to_string_lossy().into_owned(),
+            _ => a.clone(),
+        })
+        .filter(|a| std::path::Path::new(a).is_file())
+        .collect();
+    serde_json::json!({ "elevated": elevation::is_elevated(), "profile": profile, "files": files })
 }
 
 #[tauri::command]
 fn open_elevated(profile_id: String) -> Result<(), String> {
     elevation::launch_elevated(&profile_id)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirEntryInfo {
+    name: String,
+    is_dir: bool,
+}
+
+// 명령 팔레트의 경로 완성용: 폴더 안의 항목 이름만 돌려준다 (폴더가 먼저, 이름순). 읽을 수 없으면 빈 목록
+#[tauri::command]
+fn list_dir(path: String) -> Vec<DirEntryInfo> {
+    let Ok(read) = std::fs::read_dir(&path) else { return Vec::new() };
+    let mut list: Vec<DirEntryInfo> = read
+        .filter_map(|e| e.ok())
+        .take(5000)
+        .map(|e| DirEntryInfo { name: e.file_name().to_string_lossy().into_owned(), is_dir: e.file_type().map(|t| t.is_dir()).unwrap_or(false) })
+        .collect();
+    list.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    list
 }
 
 #[tauri::command]
@@ -405,6 +434,7 @@ pub fn run() {
             read_window_info,
             open_elevated,
             read_icon,
+            list_dir,
             count_monitors,
             list_fonts,
             move_to_monitor,

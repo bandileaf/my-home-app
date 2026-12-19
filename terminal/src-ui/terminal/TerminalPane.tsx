@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
+import { CommandPalette } from '../components/CommandPalette'
 import { kill_pty, open_link, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
@@ -24,9 +25,10 @@ type Props = {
   settings: TerminalOptions
   focused: boolean
   searchRequest: number
+  paletteRequest: number
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
-  command: { seq: number; id: string }
+  command: { seq: number; id: string; text?: string }
   on_exit: () => void
   on_title: (title: string) => void
   on_busy: (busy: boolean) => void
@@ -41,7 +43,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -51,6 +53,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
   latest.current = { settings, on_exit, on_title, on_busy }
   const seenRequest = useRef(searchRequest)
   const seenCommand = useRef(command.seq)
+  const seenPalette = useRef(paletteRequest)
+  const [palette, setPalette] = useState<{ top: number; drop: 'down' | 'up' } | null>(null)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<{ current: number; total: number } | null>(null)
@@ -244,8 +248,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
       settings.scheme, settings.foreground, settings.background, settings.selectionBackground, settings.scrollback])
 
   useEffect(() => {
-    if (focused && !searching) termRef.current?.focus()
-  }, [focused, searching])
+    if (focused && !searching && !palette) termRef.current?.focus()
+  }, [focused, searching, palette])
 
   // 단독 키(End 등)를 가로챌지 정하는 데 쓴다: 이 터미널이 위로 스크롤되어 있는가
   useEffect(() => {
@@ -263,6 +267,22 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
 
+  // Ctrl+. : 커서(입력 줄) 바로 위에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
+  useEffect(() => {
+    if (paletteRequest === seenPalette.current) return
+    seenPalette.current = paletteRequest
+    if (!focused) return
+    if (palette) { setPalette(null); return }
+    const host = hostRef.current, term = termRef.current
+    const screen = host?.querySelector('.xterm-screen') as HTMLElement | null
+    const body = host?.parentElement
+    if (!host || !term || !screen || !body) return
+    const area = screen.getBoundingClientRect(), whole = body.getBoundingClientRect()
+    const cursorTop = area.top - whole.top + term.buffer.active.cursorY * (area.height / term.rows)
+    const top = Math.max(6, cursorTop - 42)
+    setPalette({ top, drop: top > whole.height / 2 ? 'up' : 'down' })
+  }, [paletteRequest, focused])
+
   // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
   useEffect(() => {
     if (command.seq === seenCommand.current) return
@@ -271,6 +291,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
     if (!focused || !term) return
     if (command.id === 'scrollBottom') term.scrollToBottom()
     else if (command.id === 'clearBuffer') term.clear()
+    else if (command.id === 'insert' && command.text) term.input(command.text, true)
   }, [command, focused])
 
   const close_search = () => {
@@ -313,6 +334,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
     <div className="pane-body" onContextMenu={on_context_menu}
       style={{ background: resolve_theme(settings).background }}>
       <div className="xterm-host" ref={hostRef} />
+      {palette && (
+        <div className="palette-float" style={{ top: palette.top }}>
+          <CommandPalette drop={palette.drop} on_close={() => setPalette(null)}
+            on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
+        </div>
+      )}
       {searching && (
         <div className="search-box" onContextMenu={e => e.stopPropagation()}>
           <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}

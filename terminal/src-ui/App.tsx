@@ -89,6 +89,7 @@ export function App() {
   const [loaded, setLoaded] = useState(false)
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
+  const [paletteRequest, setPaletteRequest] = useState(0)
   // 마크다운 문서 위쪽 도구 줄을 항상 보일지 (끄면 마우스를 위로 올릴 때만 나타난다). 모든 문서 탭이 같이 쓴다
   // 터미널·문서 찾기가 같이 쓰는 검색 옵션 (대소문자, 단어, 정규식)
   const [findOptions, setFindOptions] = useState<FindOptions>(read_find_options)
@@ -100,7 +101,7 @@ export function App() {
     setMdPinned(next)
   }
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
-  const [termCommand, setTermCommand] = useState({ seq: 0, id: '' })
+  const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<Mode>('tab')
@@ -183,6 +184,17 @@ export function App() {
     }, e => { setError(String(e)); void show_window() })
   }, [])
 
+  // 명령 팔레트에서 고른 글자를 터미널 입력으로 넣는다. 문서 탭에서 골랐으면 마지막으로 쓰던 터미널로 옮겨 간다
+  const lastTerminal = useRef(0)
+  const activeTab = state.tabs.find(t => t.id === state.activeId)
+  if (activeTab?.kind === 'terminal') lastTerminal.current = activeTab.id
+  const insert_into_terminal = (text: string) => {
+    const target = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
+    if (!target) { setError('열린 터미널이 없습니다'); return }
+    setState(s => ({ ...s, activeId: target.id }))
+    setTermCommand(c => ({ seq: c.seq + 1, id: 'insert', text }))
+  }
+
   // 사용자가 지정한 키 조합 (저장된 설정 기준)
   const bindings = resolve_bindings(settings.keybindings)
   const run_action = (id: string) => {
@@ -196,6 +208,7 @@ export function App() {
     else if (id === 'fontIncrease') zoom(settings.fontSize + 1)
     else if (id === 'fontDecrease') zoom(settings.fontSize - 1)
     else if (id === 'fontReset') zoom(default_settings.fontSize)
+    else if (id === 'commandPalette') setPaletteRequest(n => n + 1)
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
   }
@@ -239,6 +252,8 @@ export function App() {
         setError(`${path} 을 열지 못했습니다: ${e}`)
       }
     }
+    // 실행할 때 넘긴 .md 파일 (family_terminal.exe 문서.md)
+    void read_window_info().then(info => info.files.forEach(p => void open_markdown(p)), () => {})
     const stop_drop = on_files_dropped(paths => paths.filter(is_markdown_path).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
       read_markdown(path).then(
@@ -317,7 +332,7 @@ export function App() {
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} findOptions={findOptions} on_find_options={update_find_options}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} findOptions={findOptions} on_find_options={update_find_options}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
@@ -355,7 +370,7 @@ export function App() {
               </div>
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} pinned={mdPinned} on_pin={toggle_md_pin}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} on_palette_pick={insert_into_terminal} pinned={mdPinned} on_pin={toggle_md_pin}
               findOptions={findOptions} on_find_options={update_find_options} />
           </div>
         ))}

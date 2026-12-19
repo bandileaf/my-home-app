@@ -289,7 +289,7 @@ button:hover { background: #3a3a3a; }
 .md-img-missing { outline: 1px dashed #a55; min-width: 24px; min-height: 24px; }
 
 /* 마크다운 문서 위쪽 도구 줄: 고정이면 문서 위에 항상 있고, 아니면 마우스가 맨 위에 올 때만 겹쳐서 나타난다 */
-.md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; } /* 숨은 도구 줄(위로 밀려난 상태)이 split 칸의 제목줄을 가리지 않게 자른다 */
 .md-toolbar { display: flex; align-items: center; gap: 4px; height: 30px; flex-shrink: 0; padding: 0 8px; background: #252526; border-bottom: 1px solid #333; color: #bbb; font-size: 12px; user-select: none; }
 .md-toolbar.floating { position: absolute; left: 0; right: 0; top: 0; z-index: 5; transform: translateY(-100%); transition: transform 140ms ease; box-shadow: 0 2px 8px #0009; pointer-events: none; }
 .md-toolbar.floating.shown { transform: none; pointer-events: auto; }
@@ -301,3 +301,34 @@ button:hover { background: #3a3a3a; }
 /* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
 .markdown-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .markdown-body.bar-on { scrollbar-color: auto; }
+
+/* 명령 팔레트 */
+.palette-float { position: absolute; left: 0; right: 0; z-index: 20; width: min(560px, calc(100% - 24px)); margin: 0 auto; }
+.palette-slot { width: 250px; margin-right: 6px; }
+.palette { position: relative; }
+.palette-field { position: relative; height: 32px; display: flex; align-items: center; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0008; overflow: hidden; }
+.palette-field:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.palette-field input { flex: 1; min-width: 0; height: 100%; padding: 0 10px; background: transparent; border: 0; outline: 0; color: #ddd; font: 13px 'Segoe UI', sans-serif; }
+.palette-field input::placeholder { color: #777; }
+.palette.has-mode .palette-field input { padding-left: 34px; }
+.palette-icon { position: absolute; left: 10px; top: 50%; margin-top: -8px; width: 16px; height: 16px; display: flex; color: var(--accent); animation: palette-icon-in 320ms ease-out 140ms both; }
+.palette-morph { position: absolute; left: 10px; top: 50%; margin-top: -9px; line-height: 18px; white-space: nowrap; pointer-events: none; color: #ddd; font: 13px/18px 'Segoe UI', sans-serif; transform-origin: left center; animation: palette-squeeze 300ms cubic-bezier(.5, 0, .9, .4) forwards; }
+/* 글자가 흐려지며 왼쪽으로 압축된다 → 그 자리에서 아이콘이 흐릿하게 나타나 밝아진다 */
+@keyframes palette-squeeze {
+  0% { transform: scaleX(1); opacity: 1; filter: blur(0); }
+  55% { transform: scaleX(.38); opacity: .65; filter: blur(1.5px); }
+  100% { transform: scaleX(.03); opacity: 0; filter: blur(4px); }
+}
+@keyframes palette-icon-in {
+  0% { opacity: 0; filter: blur(6px) brightness(.5); transform: scale(.5); }
+  45% { opacity: .35; filter: blur(3px) brightness(.7); transform: scale(.85); }
+  100% { opacity: 1; filter: blur(0) brightness(1); transform: scale(1); }
+}
+.palette-list { position: absolute; left: 0; right: 0; max-height: 240px; overflow-y: auto; padding: 3px; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 4px 12px #000a; }
+.palette-list.down { top: calc(100% + 4px); }
+.palette-list.up { bottom: calc(100% + 4px); }
+.palette-item { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 3px; color: #ccc; font: 13px 'Segoe UI', sans-serif; cursor: pointer; white-space: nowrap; }
+.palette-item svg { color: var(--accent); flex-shrink: 0; }
+.palette-item.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: #fff; }
+.palette-slot .palette-field { height: 24px; box-shadow: none; }
+.palette-slot .palette-icon { margin-top: -8px; }

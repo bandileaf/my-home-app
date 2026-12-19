@@ -4,6 +4,7 @@ import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
+import { CommandPalette } from '../components/CommandPalette'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 
 function escape_html(text: string) {
@@ -100,13 +101,15 @@ type Props = {
   missing: string
   focused: boolean
   searchRequest: number
+  paletteRequest: number
+  on_palette_pick: (text: string) => void
   pinned: boolean
   on_pin: () => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, pinned, on_pin, findOptions, on_find_options }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, on_palette_pick, pinned, on_pin, findOptions, on_find_options }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -126,6 +129,8 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const [current, setCurrent] = useState(0)
   const lastSearch = useRef('')
   const seenRequest = useRef(searchRequest)
+  const seenPalette = useRef(paletteRequest)
+  const [palette, setPalette] = useState(false)
 
   // 내용이 바뀌어도 읽던 위치를 유지한다
   useLayoutEffect(() => {
@@ -219,6 +224,16 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
 
+  // Ctrl+. : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
+  useEffect(() => {
+    if (paletteRequest === seenPalette.current) return
+    seenPalette.current = paletteRequest
+    if (!focused) return
+    cancel_hide()
+    setRevealed(true)
+    setPalette(open => !open)
+  }, [paletteRequest, focused])
+
   // 일치하는 곳 찾기. 문서가 갱신되면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
   const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
   const invalid = query !== '' && pattern === null
@@ -262,7 +277,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     if (/^https?:\/\//i.test(href)) void open_link(href)
   }
   const floating = !pinned
-  const shown = revealed || typing
+  const shown = revealed || typing || palette
   return (
     <div className="md-pane" ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
       {missing && <div className="md-missing">{missing}</div>}
@@ -273,6 +288,12 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
+        {palette && (
+          <div className="palette-slot">
+            <CommandPalette drop="down" on_close={() => setPalette(false)}
+              on_pick={text => { setPalette(false); on_palette_pick(text) }} />
+          </div>
+        )}
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
           on_change={setQuery} on_options={on_find_options}
           on_next={() => go(1)} on_prev={() => go(-1)}

@@ -33,7 +33,7 @@ export const close_window = () => getCurrentWindow().close()
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
 export const show_window = () => invoke<void>('show_main_window')
 
-export type WindowInfo = { elevated: boolean; profile: string | null }
+export type WindowInfo = { elevated: boolean; profile: string | null; files: string[] }
 export const read_window_info = () => invoke<WindowInfo>('read_window_info')
 export const open_elevated = (profileId: string) => invoke<void>('open_elevated', { profileId })
 export const read_icon = (path: string) => invoke<string>('read_icon', { path })
@@ -47,6 +47,8 @@ export async function pick_path(kind: 'folder' | 'program' | 'image'): Promise<s
 }
 
 // 마크다운 열람: 파일 읽기·변경 감시·문서 옆 이미지
+export type DirEntry = { name: string; isDir: boolean }
+export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
 export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
