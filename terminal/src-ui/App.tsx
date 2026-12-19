@@ -9,7 +9,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
 import { read_history } from './history'
-import { is_app_shortcut, set_user_chords } from './shortcuts'
+import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
@@ -207,6 +207,11 @@ export function App() {
   // 앱이 Alt+Space 를 쓰는 동안에는 Windows 창 시스템 메뉴가 열리지 않게 한다
   const altSpaceUsed = Object.values(bindings).includes('alt+Space')
   useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
+  // 포커스된 터미널의 프로필이 끈 팔레트 키는 앱이 쓰지 않고 프로그램에 돌려준다
+  const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] : undefined
+  const releasedActions = [...(activeOptions?.palette === false ? ['commandPalette'] : []), ...(activeOptions?.quickPalette === 'off' ? ['quickPalette'] : [])]
+  const releasedChords = releasedActions.map(id => bindings[id]).filter(Boolean)
+  set_released_chords(releasedChords)
   const run_action = (id: string) => {
     if (id === 'nextTab') {
       setState(s => {
@@ -226,7 +231,10 @@ export function App() {
   const altSpaceRun = useRef<() => void>(() => {})
   altSpaceRun.current = () => {
     const bound = Object.entries(bindings).find(([, chord]) => chord === 'alt+Space')
-    if (bound) run_action(bound[0])
+    if (!bound) return
+    // 프로필이 이 키를 쓰지 않기로 했으면 Alt+Space 가 터미널에서 원래 가는 형태(ESC + Space)로 프로그램에 넘긴다
+    if (releasedActions.includes(bound[0])) setTermCommand(c => ({ seq: c.seq + 1, id: 'insert', text: '\x1b ' }))
+    else run_action(bound[0])
   }
   useEffect(() => on_alt_space(() => altSpaceRun.current()), [])
 
@@ -350,7 +358,7 @@ export function App() {
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_open_file={path => void openMarkdown.current(path)} findOptions={findOptions} on_find_options={update_find_options}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)} findOptions={findOptions} on_find_options={update_find_options}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}

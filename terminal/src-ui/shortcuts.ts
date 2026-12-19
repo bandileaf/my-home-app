@@ -6,6 +6,9 @@ let user_chords: string[] = []
 let capturing = false
 
 export function set_user_chords(chords: string[]) { user_chords = chords }
+// 지금 포커스된 프로필이 쓰지 않기로 한 키. 앱이 가로채지 않고 프로그램에 그대로 넘긴다
+let released_chords: string[] = []
+export function set_released_chords(chords: string[]) { released_chords = chords }
 export function set_capturing(value: boolean) { capturing = value }
 
 // 단독 키(End 등)는 터미널이 위로 스크롤된 상태일 때만 가로채고, 아니면 프로그램(셸, vim 등)에 그대로 보낸다.
@@ -18,7 +21,7 @@ export function is_app_shortcut(e: KeyInfo): boolean {
   const chord = read_chord(e)
   if (chord) {
     const hit = user_chords.includes(chord) ? chord : user_chords.includes(canonical_chord(chord)) ? canonical_chord(chord) : ''
-    if (hit) return is_bare_chord(hit) ? scrolled_up() : true
+    if (hit && !released_chords.includes(hit)) return is_bare_chord(hit) ? scrolled_up() : true
   }
   if (!e.ctrlKey || e.altKey) return false
   if (e.shiftKey) return /^(KeyW|Digit[1-9])$/.test(e.code)

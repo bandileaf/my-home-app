@@ -28,6 +28,7 @@ type Props = {
   searchRequest: number
   paletteRequest: number
   paletteQuick: boolean
+  quickMode: string
   on_open_file: (path: string) => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
@@ -46,7 +47,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -427,7 +428,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       <div className="xterm-host" ref={hostRef} />
       {palette && (
         <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
-          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} get_words={read_words} quick={palette.typed}
+          <CommandPalette drop={palette.drop} get_cwd={find_cwd} get_history={() => read_history(profileId)} get_words={read_words} quick={palette.typed} quick_mode={quickMode}
             on_open={path => { setPalette(null); on_open_file(path) }} on_close={() => setPalette(null)}
             on_pick={text => { termRef.current?.input('\x7f'.repeat([...(palette.typed ?? '')].length) + text, true); setPalette(null) }} />
         </div>

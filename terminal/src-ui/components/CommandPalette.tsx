@@ -19,6 +19,7 @@ type Props = {
   get_cwd?: () => Promise<string | null>
   get_history?: () => string[]
   get_words?: () => string[]
+  quick_mode?: string // 빠른 팔레트로 열 때의 명령 id (기본 completion)
   quick?: string // 있으면 메뉴 없이 Completion 으로 바로 열고 이 글자를 입력칸에 채운다
   on_open?: (path: string) => void
   on_pick: (text: string) => void
@@ -99,10 +100,10 @@ function compose_line(head: string, quoted: boolean, dir: string, name: string, 
   return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
-export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, on_open, on_pick, on_close }: Props) {
+export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, quick_mode, on_open, on_pick, on_close }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState(quick ?? '')
-  const [mode, setMode] = useState<PaletteCommand | null>(() => quick === undefined ? null : palette_commands[0])
+  const [mode, setMode] = useState<PaletteCommand | null>(() => quick === undefined ? null : palette_commands.find(c => c.id === quick_mode && (c.id !== 'find' || get_words)) ?? palette_commands[0])
   const [morph, setMorph] = useState('')
   const [selected, setSelected] = useState(0)
   const [listing, setListing] = useState<Listing | null>(null)

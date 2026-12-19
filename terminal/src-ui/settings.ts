@@ -36,7 +36,11 @@ export type ProfileSettings = ProfileOptions & {
   tabColor?: string
   admin?: boolean
   hidden?: boolean
+  palette?: false // false 면 이 프로필에서는 명령 팔레트 키를 앱이 쓰지 않고 프로그램에 넘긴다
+  quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 completion
 }
+export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
+export type QuickPalette = typeof quick_palettes[number]
 export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
 export type BusyStyle = typeof busy_styles[number]
 export const busy_tones = ['normal', 'soft', 'softer'] as const
@@ -120,6 +124,8 @@ function normalize_profile(raw: unknown): ProfileSettings {
   for (const key of ['custom', 'admin', 'hidden', 'followTitle'] as const) {
     if (r[key] === true) out[key] = true
   }
+  if (r.palette === false) out.palette = false
+  if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'completion') out.quickPalette = r.quickPalette as QuickPalette
   return out
 }
 
@@ -197,7 +203,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 // 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'tabTitle', 'followTitle', 'tabColor', 'admin',
+  'icon', 'tabTitle', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {
