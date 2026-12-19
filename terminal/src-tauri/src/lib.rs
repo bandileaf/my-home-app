@@ -313,6 +313,44 @@ fn allow_clipboard_read(window: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn allow_clipboard_read(_window: &tauri::WebviewWindow) {}
 
+// 창에 끌어다 놓은 파일의 경로를 화면에 알린다.
+// wry 의 드롭 처리는 창을 만들 때 있던 자식 창에만 걸리는데, 이 앱은 창을 숨긴 채 만들어서 드롭이 막힌다.
+// 그래서 브라우저 드롭(HTML5)을 쓰고, 화면이 postMessageWithAdditionalObjects 로 넘긴 파일 객체에서 경로를 꺼낸다.
+#[cfg(windows)]
+fn forward_dropped_files(window: &tauri::WebviewWindow, app: AppHandle) {
+    use tauri::Emitter;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
+    use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
+    use windows_core::{Interface, PWSTR};
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let Ok(args2) = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>() else { return Ok(()) };
+            let Ok(objects) = args2.AdditionalObjects() else { return Ok(()) };
+            let mut count = 0u32;
+            objects.Count(&mut count)?;
+            let mut paths: Vec<String> = Vec::new();
+            for i in 0..count {
+                let Ok(object) = objects.GetValueAtIndex(i) else { continue };
+                let Ok(file) = object.cast::<ICoreWebView2File>() else { continue };
+                let mut path = PWSTR::null();
+                if file.Path(&mut path).is_ok() {
+                    paths.push(take_pwstr(path));
+                }
+            }
+            if !paths.is_empty() {
+                let _ = app.emit("files-dropped", paths);
+            }
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_WebMessageReceived(&handler, &mut token);
+    });
+}
+#[cfg(not(windows))]
+fn forward_dropped_files(_window: &tauri::WebviewWindow, _app: AppHandle) {}
+
 pub fn run() {
     let app_dir = system::resolve_app_dir();
     let log_path = app_dir.join("log").join("family_terminal.log");
@@ -391,8 +429,10 @@ pub fn run() {
                 .min_inner_size(520.0, 320.0)
                 .decorations(false)
                 .data_directory(data_dir)
+                .disable_drag_drop_handler()
                 .build()?;
             allow_clipboard_read(&window);
+            forward_dropped_files(&window, app.handle().clone());
             // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(30));

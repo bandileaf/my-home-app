@@ -1,6 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -58,15 +57,31 @@ export function on_markdown_changed(handler: (path: string) => void): () => void
   return () => void un.then(f => f())
 }
 
-/** 창에 파일을 끌어다 놓으면 그 경로들을 알린다 */
+/**
+ * 창에 파일을 끌어다 놓으면 그 경로들을 알린다.
+ * 브라우저 드롭에서 파일 객체를 WebView2 로 넘기면 Rust 가 경로를 꺼내 'files-dropped' 로 돌려준다 (lib.rs 의 forward_dropped_files).
+ */
 export function on_files_dropped(handler: (paths: string[]) => void): () => void {
-  const un = getCurrentWebview().onDragDropEvent(e => {
-    // 드롭이 안 될 때 원인을 가리려고 'over' 를 뺀 모든 이벤트를 로그에 남긴다
-    if (e.payload.type !== 'over') write_client_log(`[드롭] ${e.payload.type}${e.payload.type === 'drop' || e.payload.type === 'enter' ? ' ' + JSON.stringify(e.payload.paths) : ''}`)
-    if (e.payload.type === 'drop') handler(e.payload.paths)
+  const has_files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+  const on_over = (e: DragEvent) => { if (has_files(e)) e.preventDefault() }
+  const on_drop = (e: DragEvent) => {
+    if (!has_files(e)) return
+    e.preventDefault()
+    const webview = (window as unknown as { chrome?: { webview?: { postMessageWithAdditionalObjects?: (message: string, objects: unknown) => void } } }).chrome?.webview
+    write_client_log(`[드롭] drop 파일 ${e.dataTransfer!.files.length}개, 경로 전달 ${webview?.postMessageWithAdditionalObjects ? '가능' : '불가'}`)
+    webview?.postMessageWithAdditionalObjects?.('files-dropped', e.dataTransfer!.files)
+  }
+  window.addEventListener('dragover', on_over)
+  window.addEventListener('drop', on_drop)
+  const un = listen<string[]>('files-dropped', e => {
+    write_client_log(`[드롭] 경로 수신 ${JSON.stringify(e.payload)}`)
+    handler(e.payload)
   })
-  un.then(() => write_client_log('[드롭] 이벤트 수신 등록됨'), err => write_client_log(`[드롭] 이벤트 수신 등록 실패: ${err}`))
-  return () => void un.then(f => f(), () => {})
+  return () => {
+    window.removeEventListener('dragover', on_over)
+    window.removeEventListener('drop', on_drop)
+    void un.then(f => f())
+  }
 }
 
 export const count_monitors = () => invoke<number>('count_monitors')

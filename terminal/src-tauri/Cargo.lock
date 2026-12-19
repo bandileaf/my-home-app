@@ -967,6 +967,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "webview2-com",
+ "windows-core",
  "windows-sys 0.59.0",
 ]
 
