@@ -18,6 +18,7 @@ struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    pid: Option<u32>,
 }
 
 #[derive(Default)]
@@ -77,6 +78,7 @@ impl PtyManager {
                 master: pair.master,
                 writer: Arc::new(Mutex::new(writer)),
                 killer: child.clone_killer(),
+                pid: child.process_id(),
             });
             id
         };
@@ -105,6 +107,12 @@ impl PtyManager {
         });
 
         Ok(id)
+    }
+
+    /// 이 터미널의 셸이 지금 있는 폴더
+    pub fn cwd_session(&self, id: u32) -> Option<String> {
+        let pid = self.table.lock().ok()?.sessions.get(&id)?.pid?;
+        super::cwd::read_process_cwd(pid)
     }
 
     pub fn write_session(&self, id: u32, data: &str) -> Result<(), String> {

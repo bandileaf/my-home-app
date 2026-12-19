@@ -5,7 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
-import { kill_pty, open_link, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
+import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
@@ -53,6 +53,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   latest.current = { settings, on_exit, on_title, on_busy }
   const seenRequest = useRef(searchRequest)
   const seenCommand = useRef(command.seq)
+  const ptyRef = useRef<number | null>(null)
   const seenPalette = useRef(paletteRequest)
   const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up' } | null>(null)
   const [searching, setSearching] = useState(false)
@@ -197,6 +198,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     })
     ready.then(value => {
       id = value
+      ptyRef.current = value
       if (disposed) void kill_pty(value)
       else void resize_pty(value, term.cols, term.rows).catch(() => {})
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
@@ -266,6 +268,19 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     setSearching(true)
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
+
+  // 지금 터미널이 있는 폴더. PowerShell 은 폴더를 옮겨도 프로세스의 현재 폴더가 바뀌지 않으므로 프롬프트 글자("PS D:\\a>", "D:\\a>")를 먼저 읽고,
+  // 못 읽으면 셸 프로세스의 현재 폴더를 쓴다
+  const find_cwd = async (): Promise<string | null> => {
+    const term = termRef.current
+    if (term) {
+      const buf = term.buffer.active
+      const line = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? ''
+      const hit = /^(?:PS )?([A-Za-z]:\\[^>]*?)>/.exec(line)
+      if (hit) return hit[1]
+    }
+    return ptyRef.current === null ? null : read_pty_cwd(ptyRef.current)
+  }
 
   // Ctrl+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
@@ -339,7 +354,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       <div className="xterm-host" ref={hostRef} />
       {palette && (
         <div className="palette-float" style={{ left: palette.left, top: palette.top, width: palette.width }}>
-          <CommandPalette drop={palette.drop} on_close={() => setPalette(null)}
+          <CommandPalette drop={palette.drop} get_cwd={find_cwd} on_close={() => setPalette(null)}
             on_pick={text => { termRef.current?.input(text, true); setPalette(null) }} />
         </div>
       )}

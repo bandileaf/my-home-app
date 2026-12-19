@@ -47,7 +47,9 @@ export async function pick_path(kind: 'folder' | 'program' | 'image'): Promise<s
 }
 
 // 마크다운 열람: 파일 읽기·변경 감시·문서 옆 이미지
-export type DirEntry = { name: string; isDir: boolean }
+export type DirEntry = { name: string; isDir: boolean; cmd?: boolean }
+export const list_commands = (prefix: string) => invoke<string[]>('list_commands', { prefix })
+export const read_pty_cwd = (id: number) => invoke<string | null>('read_pty_cwd', { id })
 export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })

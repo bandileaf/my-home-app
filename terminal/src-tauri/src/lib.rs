@@ -301,6 +301,35 @@ async fn spawn_pty(
 }
 
 #[tauri::command]
+fn read_pty_cwd(id: u32, manager: State<'_, PtyManager>) -> Option<String> {
+    manager.cwd_session(id)
+}
+
+// 명령 팔레트용: PATH 의 실행 파일 이름(확장자 뗌) 중 prefix 로 시작하는 것. 읽기 전용
+#[tauri::command]
+async fn list_commands(prefix: String) -> Vec<String> {
+    let wanted = prefix.to_lowercase();
+    let exts: Vec<String> = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
+        .split(';').filter(|e| !e.is_empty()).map(|e| e.to_lowercase()).chain([".ps1".to_string()]).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut found: Vec<String> = Vec::new();
+    for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+        let Ok(read) = std::fs::read_dir(&dir) else { continue };
+        for entry in read.filter_map(|e| e.ok()) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let lower = name.to_lowercase();
+            let Some(ext) = exts.iter().find(|e| lower.ends_with(e.as_str())) else { continue };
+            let stem = &name[..name.len() - ext.len()];
+            if stem.is_empty() || !stem.to_lowercase().starts_with(&wanted) { continue }
+            if seen.insert(stem.to_lowercase()) { found.push(stem.to_string()); }
+        }
+    }
+    found.sort_by_key(|n| n.to_lowercase());
+    found.truncate(300);
+    found
+}
+
+#[tauri::command]
 fn write_pty(id: u32, data: String, manager: State<'_, PtyManager>) -> Result<(), String> {
     manager.write_session(id, &data)
 }
@@ -435,6 +464,8 @@ pub fn run() {
             open_elevated,
             read_icon,
             list_dir,
+            list_commands,
+            read_pty_cwd,
             count_monitors,
             list_fonts,
             move_to_monitor,
