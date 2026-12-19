@@ -5,7 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
-import { add_history, parse_command_line, read_history } from '../history'
+import { add_history, read_history } from '../history'
 import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
@@ -205,27 +205,37 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       else void resize_pty(value, term.cols, term.rows).catch(() => {})
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
-    // Enter 를 누르는 순간 화면의 입력 줄에서 명령을 읽어 기록한다. 프롬프트를 알아볼 수 있을 때만 (CLI 안의 대화는 기록하지 않는다)
-    const record_command = () => {
+    // 명령 기록: 줄을 칠 때 처음 키를 누른 순간의 커서 위치(= 프롬프트가 끝나는 곳)를 기억해 두고,
+    // Enter 를 누르면 거기서부터 줄 끝까지를 명령으로 저장한다. 프롬프트 모양과 상관없어서 ssh 안에서도 된다.
+    // 화살표로 불러온 명령이나 Tab 완성도 화면에 보이는 최종 글자가 저장된다
+    let typingFrom: { y: number; x: number } | null = null
+    const note_typing = (data: string) => {
+      if (typingFrom) return
+      const user_key = data === '\t' || data === '\x7f' || data === '\x1b[A' || data === '\x1b[B' || data === '\x1bOA' || data === '\x1bOB'
+        || (data.codePointAt(0)! >= 0x20 && data[0] !== '\x1b')
+      if (!user_key) return
       const buf = term.buffer.active
-      if (buf.type !== 'normal') return
-      let top = buf.baseY + buf.cursorY
-      while (top > 0 && buf.getLine(top)?.isWrapped) top--
+      if (buf.type === 'normal') typingFrom = { y: buf.baseY + buf.cursorY, x: buf.cursorX }
+    }
+    const record_command = () => {
+      const from = typingFrom
+      typingFrom = null
+      const buf = term.buffer.active
+      if (!from || buf.type !== 'normal') return
       let text = ''
-      for (let y = top; y < buf.length; y++) {
+      for (let y = from.y; y < buf.length; y++) {
         const row = buf.getLine(y)
-        if (!row || (y > top && !row.isWrapped)) break
-        const next = buf.getLine(y + 1)
-        text += row.translateToString(!next?.isWrapped)
+        if (!row || (y > from.y && !row.isWrapped)) break
+        text += row.translateToString(!buf.getLine(y + 1)?.isWrapped, y === from.y ? from.x : 0)
       }
-      const command = parse_command_line(text)
-      if (command) add_history(profileId, command)
+      add_history(profileId, text)
     }
 
     // 입력 순서가 바뀌지 않도록 하나씩 보낸다
     term.onTitleChange(title => { latest.current.on_title(title); note_title(title) })
     term.onData(data => {
       if (data === '\r') record_command()
+      else note_typing(data)
       ignoreUntil = performance.now() + 400
       queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(() => {})
     })

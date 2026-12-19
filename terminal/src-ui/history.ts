@@ -17,15 +17,3 @@ export function add_history(profile_id: string, command: string) {
   const list = [text, ...read_history(profile_id).filter(c => c !== text)].slice(0, max_history)
   try { localStorage.setItem(storage_key(profile_id), JSON.stringify(list)) } catch { /* 저장 공간이 없으면 기록하지 않는다 */ }
 }
-
-// 화면의 입력 줄에서 명령 부분만 꺼낸다. 프롬프트를 알아볼 수 있을 때만 명령으로 본다
-// (PowerShell "PS D:\a> 명령", cmd "D:\a> 명령", Git Bash "user@host ... $ 명령")
-const prompts = [/^PS [^>]*> (.*)$/s, /^[A-Za-z]:\\[^>]*> ?(.*)$/s, /^\S+@\S+ .*[$#] (.*)$/s]
-
-export function parse_command_line(line: string): string | null {
-  for (const re of prompts) {
-    const hit = re.exec(line)
-    if (hit) return hit[1].trim() || null
-  }
-  return null
-}
