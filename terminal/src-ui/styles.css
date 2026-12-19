@@ -332,3 +332,4 @@ button:hover { background: #3a3a3a; }
 .palette-item.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: #fff; }
 .palette-slot .palette-field { height: 24px; box-shadow: none; }
 .palette-slot .palette-icon { margin-top: -8px; }
+.palette-list { scrollbar-width: thin; scrollbar-color: #555 transparent; }
