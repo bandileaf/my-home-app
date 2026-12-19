@@ -402,7 +402,8 @@ export function tryDrawCustomChar(
   deviceCellWidth: number,
   deviceCellHeight: number,
   fontSize: number,
-  devicePixelRatio: number
+  devicePixelRatio: number,
+  variantOffset: number = 0
 ): boolean {
   const blockElementDefinition = blockElementDefinitions[c];
   if (blockElementDefinition) {
@@ -412,7 +413,7 @@ export function tryDrawCustomChar(
 
   const patternDefinition = patternCharacterDefinitions[c];
   if (patternDefinition) {
-    drawPatternChar(ctx, patternDefinition, xOffset, yOffset, deviceCellWidth, deviceCellHeight);
+    drawPatternChar(ctx, patternDefinition, xOffset, yOffset, deviceCellWidth, deviceCellHeight, variantOffset);
     return true;
   }
 
@@ -460,7 +461,8 @@ function drawPatternChar(
   xOffset: number,
   yOffset: number,
   deviceCellWidth: number,
-  deviceCellHeight: number
+  deviceCellHeight: number,
+  variantOffset: number = 0
 ): void {
   let patternSet = cachedPatterns.get(charDefinition);
   if (!patternSet) {
@@ -509,6 +511,10 @@ function drawPatternChar(
     pattern = throwIfFalsy(ctx.createPattern(tmpCanvas, null));
     patternSet.set(fillStyle, pattern);
   }
+  // 칸 위치의 홀수 픽셀 여부(비트1: 가로, 비트0: 세로)만큼 패턴을 밀어 이웃 칸과 점 배열이 이어지게 한다
+  const shiftX = (variantOffset >> 1) & 1;
+  const shiftY = variantOffset & 1;
+  pattern.setTransform(new DOMMatrix().translateSelf(-shiftX, -shiftY));
   ctx.fillStyle = pattern;
   ctx.fillRect(xOffset, yOffset, deviceCellWidth, deviceCellHeight);
 }

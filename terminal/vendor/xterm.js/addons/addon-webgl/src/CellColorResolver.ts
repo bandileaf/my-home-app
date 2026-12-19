@@ -42,7 +42,7 @@ export class CellColorResolver {
    * Resolves colors for the cell, putting the result into the shared {@link result}. This resolves
    * overrides, inverse and selection for the cell which can then be used to feed into the renderer.
    */
-  public resolve(cell: ICellData, x: number, y: number, deviceCellWidth: number): void {
+  public resolve(cell: ICellData, x: number, y: number, deviceCellWidth: number, deviceCellHeight: number): void {
     this.result.bg = cell.bg;
     this.result.fg = cell.fg;
     this.result.ext = cell.bg & BgFlags.HAS_EXTENDED ? cell.extended.ext : 0;
@@ -62,6 +62,12 @@ export class CellColorResolver {
     if (code !== NULL_CELL_CODE && cell.extended.underlineStyle === UnderlineStyle.DOTTED) {
       const lineWidth = Math.max(1, Math.floor(this._optionService.rawOptions.fontSize * this._coreBrowserService.dpr / 15));
       $variantOffset = x * deviceCellWidth % (Math.round(lineWidth) * 2);
+    }
+
+    // 음영 문자(░ ▒ ▓)는 칸 너비가 홀수 픽셀이면 칸마다 점 배열이 어긋나 이음매가 생긴다.
+    // 칸의 위치가 홀수 픽셀인지(비트1: 가로, 비트0: 세로)를 알려서 패턴을 1px 밀어 이어 준다 (VS Code 6.1 과 같은 방식)
+    if (code >= 0x2591 && code <= 0x2593) {
+      $variantOffset = (((x * deviceCellWidth) & 1) << 1) | ((y * deviceCellHeight) & 1);
     }
 
     // Apply decorations on the bottom layer
