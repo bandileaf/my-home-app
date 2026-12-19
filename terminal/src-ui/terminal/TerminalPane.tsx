@@ -10,10 +10,13 @@ import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
 import { resolve_theme } from './appearance'
 
-// 찾은 곳 표시색 (xterm 은 #RRGGBB 형식만 받는다)
-const find_decorations = {
-  matchBackground: '#515c6a', matchBorder: '#74879f', matchOverviewRuler: '#d18616',
-  activeMatchBackground: '#a8ac94', activeMatchBorder: '#f38518', activeMatchColorOverviewRuler: '#a0a0a0',
+// 찾은 곳 표시색. 포인트 색은 작업 중 아이콘과 같은 CSS 변수(--accent)에서 읽는다 (xterm 은 #RRGGBB 형식만 받는다)
+function make_find_decorations(host: HTMLElement) {
+  const accent = getComputedStyle(host).getPropertyValue('--accent').trim() || '#ffae78'
+  return {
+    matchBackground: '#4a4038', matchBorder: '#6b5b4e', matchOverviewRuler: '#8a6f55',
+    activeMatchBackground: accent, activeMatchBorder: accent, activeMatchColorOverviewRuler: accent,
+  }
 }
 
 type Props = {
@@ -289,13 +292,13 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, find
       return
     }
     setInvalid(false)
-    const given = { ...options, decorations: find_decorations }
+    const given = { ...options, decorations: make_find_decorations(hostRef.current ?? document.body) }
     if (step === 'prev') addon.findPrevious(text, given)
     else addon.findNext(text, { ...given, incremental: step === 'incremental' })
   }
   // 옵션(Aa, ab, .*)을 바꾸면 바로 다시 찾는다
   useEffect(() => { if (searching && query) find(query, 'incremental', findOptions) }, [findOptions])
-  const count_text = !query ? '' : invalid ? 'Invalid' : !result || result.total === 0 ? 'No results'
+  const count_text = !query ? '' : invalid ? '?/?' : !result || result.total === 0 ? '0/0'
     : `${result.current < 0 ? '?' : result.current + 1}/${result.total}`
 
   const on_context_menu = (e: React.MouseEvent) => {

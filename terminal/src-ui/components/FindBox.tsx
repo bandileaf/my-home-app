@@ -65,6 +65,8 @@ export function FindBox(p: Props) {
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Enter') { e.preventDefault(); if (e.shiftKey) p.on_prev(); else p.on_next() }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); p.on_next() }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); p.on_prev() }
             else if (e.key === 'Escape') { e.preventDefault(); p.on_escape() }
           }} />
         <div className="find-opts">

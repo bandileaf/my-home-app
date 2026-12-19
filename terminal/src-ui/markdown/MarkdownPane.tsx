@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Pin, PinOff } from 'lucide-react'
+import { PanelTop, PanelTopClose } from 'lucide-react'
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
@@ -187,7 +187,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const on_pane_move = (e: React.MouseEvent) => {
     if (pinned) return
     const top = paneRef.current!.getBoundingClientRect().top
-    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
+    if (e.clientY - top <= (revealed ? 38 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
   }
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
@@ -227,7 +227,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     setCurrent(next)
     if (bodyRef.current) scroll_to_range(bodyRef.current, ranges[next])
   }
-  const count_text = !query ? '' : invalid ? 'Invalid' : ranges.length === 0 ? 'No results' : `${current + 1}/${ranges.length}`
+  const count_text = !query ? '' : invalid ? '?/?' : ranges.length === 0 ? '0/0' : `${current + 1}/${ranges.length}`
 
   const on_click = (e: React.MouseEvent) => {
     const link = (e.target as HTMLElement).closest('a')
@@ -245,7 +245,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
         onMouseEnter={cancel_hide}>
         <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'}
           aria-pressed={pinned} onClick={on_pin}>
-          {pinned ? <Pin size={19} /> : <PinOff size={19} />}
+          {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}

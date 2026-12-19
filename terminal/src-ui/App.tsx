@@ -290,7 +290,7 @@ export function App() {
   }
 
   return (
-    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}>
+    <div className={'app accent-' + shown.busyTone} style={{ '--active-bg': activeBackground } as React.CSSProperties}>
       <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
