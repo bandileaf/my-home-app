@@ -269,3 +269,22 @@ button:hover { background: #3a3a3a; }
 .markdown-body img { max-width: 100%; }
 .md-missing { padding: 6px 14px; background: #5a3a12; color: #ffd9a0; font-size: 12px; }
 .md-img-missing { outline: 1px dashed #a55; min-width: 24px; min-height: 24px; }
+
+/* 마크다운 문서 위쪽 도구 줄: 고정이면 문서 위에 항상 있고, 아니면 마우스가 맨 위에 올 때만 겹쳐서 나타난다 */
+.md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.md-toolbar { display: flex; align-items: center; gap: 6px; height: 30px; flex-shrink: 0; padding: 0 8px; background: #252526; border-bottom: 1px solid #333; color: #bbb; font-size: 12px; user-select: none; }
+.md-toolbar.floating { position: absolute; left: 0; right: 0; top: 0; z-index: 5; transform: translateY(-100%); transition: transform 140ms ease; box-shadow: 0 2px 8px #0009; pointer-events: none; }
+.md-toolbar.floating.shown { transform: none; pointer-events: auto; }
+.md-toolbar button { gap: 5px; padding: 3px 8px; font-size: 12px; }
+.md-toolbar button:disabled { opacity: .4; pointer-events: none; }
+.md-toolbar button.on { background: #3b78ff33; color: #fff; }
+.md-spacer { margin-left: auto; }
+.md-find-input { width: 220px; height: 22px; padding: 0 8px; background: #1a1a1a; color: #e4e4e4; border: 1px solid #3a3a3a; border-radius: 4px; font: inherit; outline: none; }
+.md-find-input:focus { border-color: #3b78ff; }
+.md-find-count { min-width: 44px; text-align: right; color: #999; font-variant-numeric: tabular-nums; }
+::highlight(md-find) { background-color: #6b5a00; color: #fff; }
+::highlight(md-find-active) { background-color: #ff9800; color: #000; }
+
+/* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
+.markdown-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.markdown-body.bar-on { scrollbar-color: auto; }

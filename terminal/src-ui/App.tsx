@@ -88,6 +88,13 @@ export function App() {
   const [loaded, setLoaded] = useState(false)
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
+  // 마크다운 문서 위쪽 도구 줄을 항상 보일지 (끄면 마우스를 위로 올릴 때만 나타난다). 모든 문서 탭이 같이 쓴다
+  const [mdPinned, setMdPinned] = useState(() => localStorage.getItem('terminal.mdToolbarPinned') !== '0')
+  const toggle_md_pin = () => {
+    const next = !mdPinned
+    localStorage.setItem('terminal.mdToolbarPinned', next ? '1' : '0')
+    setMdPinned(next)
+  }
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
   const [termCommand, setTermCommand] = useState({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
@@ -343,7 +350,8 @@ export function App() {
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''} />
+            <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} pinned={mdPinned} on_pin={toggle_md_pin} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
