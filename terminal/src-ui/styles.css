@@ -296,8 +296,7 @@ button:hover { background: #3a3a3a; }
 .md-toolbar .md-pin { width: 26px; height: 24px; padding: 0; color: #808080; }
 .md-toolbar .md-pin.on { color: var(--accent); }
 .md-spacer { margin-left: auto; }
-::highlight(md-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); color: #fff; }
-::highlight(md-find-active) { background-color: var(--accent); color: #000; }
+/* 문서 찾기 강조 색은 칸마다 MarkdownPane 이 <style> 로 넣는다 (split 에서 칸끼리 칠이 섞이지 않게) */
 
 /* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
 .markdown-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }

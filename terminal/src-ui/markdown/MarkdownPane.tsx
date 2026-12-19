@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PanelTop, PanelTopClose } from 'lucide-react'
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -66,17 +66,26 @@ function find_ranges(root: HTMLElement, pattern: RegExp): Range[] {
   return ranges
 }
 
-function paint_matches(ranges: Range[], current: number) {
+// 칸(탭)마다 강조 이름이 달라야 split 에서 서로의 칠을 지우지 않는다
+type HighlightNames = { all: string; active: string }
+
+function paint_matches(names: HighlightNames, ranges: Range[], current: number) {
   const registry = highlights()
   const Highlight = HighlightCtor()
   if (!registry || !Highlight) return
-  registry.set('md-find', new Highlight(...ranges))
-  registry.set('md-find-active', new Highlight(...(ranges[current] ? [ranges[current]] : [])))
+  registry.set(names.all, new Highlight(...ranges))
+  registry.set(names.active, new Highlight(...(ranges[current] ? [ranges[current]] : [])))
 }
 
-function clear_matches() {
-  highlights()?.delete('md-find')
-  highlights()?.delete('md-find-active')
+function clear_matches(names: HighlightNames) {
+  highlights()?.delete(names.all)
+  highlights()?.delete(names.active)
+}
+
+// 강조 색 규칙. 포인트 색은 작업 중 아이콘과 같은 --accent 를 쓴다
+function make_highlight_css(names: HighlightNames): string {
+  return `::highlight(${names.all}) { background-color: color-mix(in srgb, var(--accent, #ffae78) 30%, transparent); color: #fff; }\n`
+    + `::highlight(${names.active}) { background-color: var(--accent, #ffae78); color: #000; }`
 }
 
 function scroll_to_range(body: HTMLElement, range: Range) {
@@ -99,6 +108,8 @@ type Props = {
 
 export function MarkdownPane({ text, path, missing, focused, searchRequest, pinned, on_pin, findOptions, on_find_options }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
   const paneRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -215,11 +226,18 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     setCurrent(c => changed ? 0 : Math.min(c, Math.max(found.length - 1, 0)))
     if (changed && found[0]) scroll_to_range(body, found[0])
   }, [html, pattern])
+  // 이 칸의 강조 색 규칙을 넣고, 칸이 닫히면 규칙과 칠을 함께 지운다
   useEffect(() => {
-    if (ranges.length === 0) { clear_matches(); return }
-    paint_matches(ranges, current)
-    return clear_matches
-  }, [ranges, current])
+    const style = document.createElement('style')
+    style.textContent = make_highlight_css(names)
+    document.head.appendChild(style)
+    return () => { style.remove(); clear_matches(names) }
+  }, [names])
+  useEffect(() => {
+    if (ranges.length === 0) { clear_matches(names); return }
+    paint_matches(names, ranges, current)
+    return () => clear_matches(names)
+  }, [names, ranges, current])
 
   const go = (step: number) => {
     if (ranges.length === 0) return
