@@ -5,7 +5,7 @@ import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 
-export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown'; profileId: string; name: string; text?: string }
+export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown'; profileId: string; name: string; text?: string; path?: string; missing?: string }
 
 type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean }
 

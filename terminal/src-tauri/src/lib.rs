@@ -4,6 +4,7 @@ use core::profiles::{self, Profile};
 use core::pty::{PtyEvent, PtyManager};
 use core::elevation;
 use core::launch;
+use core::md_watch::{self, MdWatch};
 use core::settings;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use core::system;
@@ -197,6 +198,27 @@ fn read_icon(path: String) -> Result<String, String> {
     Ok(format!("data:{};base64,{}", mime, STANDARD.encode(bytes)))
 }
 
+// 마크다운 열람: 내용 읽기, 변경 감시, 문서 옆 이미지
+#[tauri::command]
+fn read_markdown(path: String) -> Result<String, String> {
+    md_watch::read_text(&path)
+}
+
+#[tauri::command]
+fn read_markdown_image(md_path: String, src: String) -> Result<String, String> {
+    md_watch::read_image(&md_path, &src)
+}
+
+#[tauri::command]
+fn watch_markdown(path: String, app: AppHandle, watch: State<'_, MdWatch>) -> Result<(), String> {
+    watch.watch(&app, &path)
+}
+
+#[tauri::command]
+fn unwatch_markdown(path: String, watch: State<'_, MdWatch>) {
+    watch.unwatch(&path)
+}
+
 #[tauri::command]
 fn load_settings(path: State<'_, SettingsPath>) -> Result<Value, String> {
     settings::load_settings(&path.0)
@@ -309,6 +331,7 @@ pub fn run() {
         .manage(SettingsPath(app_dir.join("terminal-settings.json")))
         .manage(LogPath(log_path.clone()))
         .manage(MoveTrace::default())
+        .manage(MdWatch::default())
         .on_window_event(|window, event| {
             use std::sync::atomic::Ordering;
             if !matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
@@ -349,6 +372,10 @@ pub fn run() {
             move_to_monitor,
             write_client_log,
             show_main_window,
+            read_markdown,
+            read_markdown_image,
+            watch_markdown,
+            unwatch_markdown,
         ])
         .setup(move |app| {
             // WebView2 는 권한이 다른 프로세스끼리 데이터 폴더를 같이 쓸 수 없다
@@ -364,7 +391,6 @@ pub fn run() {
                 .min_inner_size(520.0, 320.0)
                 .decorations(false)
                 .data_directory(data_dir)
-                .disable_drag_drop_handler()
                 .build()?;
             allow_clipboard_read(&window);
             // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다

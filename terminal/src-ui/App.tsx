@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
+import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_window_info, save_settings, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { MarkdownPane } from './markdown/MarkdownPane'
@@ -28,12 +28,20 @@ function add_settings(state: State): State {
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
-function add_markdown(state: State, name: string, text: string): State {
-  const tab: TabInfo = { id: state.nextId, kind: 'markdown', profileId: '', name, text }
+function add_markdown(state: State, path: string, text: string): State {
+  const name = path.split(/[\\/]/).pop() || path
+  const tab: TabInfo = { id: state.nextId, kind: 'markdown', profileId: '', name, text, path }
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
-const is_markdown_file = (file: File) => /\.(md|markdown)$/i.test(file.name)
+const is_markdown_path = (path: string) => /\.(md|markdown)$/i.test(path)
+const same_path = (a: string, b: string) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
+
+// 파일 내용이 바뀌었거나(text) 읽지 못했을 때(missing) 그 경로의 탭에 반영한다. 못 읽으면 마지막 내용은 남긴다
+function update_markdown(state: State, path: string, patch: { text?: string; missing: string }): State {
+  if (!state.tabs.some(t => t.path && same_path(t.path, path))) return state
+  return { ...state, tabs: state.tabs.map(t => t.path && same_path(t.path, path) ? { ...t, ...patch } : t) }
+}
 
 function remove_tab(state: State, id: number): State {
   const at = state.tabs.findIndex(t => t.id === id)
@@ -113,18 +121,11 @@ export function App() {
     setState(s => add_terminal(s, profile))
   }
   const open_settings = () => setState(add_settings)
-  const close_tab = (id: number) => setState(s => remove_tab(s, id))
-  // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 연다 (열람 전용)
-  const drop_files = (e: React.DragEvent) => {
-    const files = [...e.dataTransfer.files].filter(is_markdown_file)
-    if (files.length === 0) return
-    e.preventDefault()
-    for (const file of files) {
-      void file.text().then(text => setState(s => add_markdown(s, file.name, text)),
-        err => setError(`${file.name} 을 읽지 못했습니다: ${err}`))
-    }
+  const close_tab = (id: number) => {
+    const path = state.tabs.find(t => t.id === id)?.path
+    if (path) void unwatch_markdown(path)
+    setState(s => remove_tab(s, id))
   }
-
   const persist = async (next: Settings) => {
     const clean = normalize_settings(next)
     await save_settings(clean)
@@ -209,6 +210,34 @@ export function App() {
     return () => window.removeEventListener('keydown', on_key, true)
   })
 
+  // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
+  const openedPaths = useRef<string[]>([])
+  openedPaths.current = state.tabs.flatMap(t => t.path ? [t.path] : [])
+  useEffect(() => {
+    const open_markdown = async (path: string) => {
+      const known = openedPaths.current.find(p => same_path(p, path))
+      if (known) {
+        setState(s => ({ ...s, activeId: s.tabs.find(t => t.path && same_path(t.path, known))?.id ?? s.activeId }))
+        return
+      }
+      try {
+        const text = await read_markdown(path)
+        await watch_markdown(path)
+        setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_markdown(s, path, text))
+      } catch (e) {
+        setError(`${path} 을 열지 못했습니다: ${e}`)
+      }
+    }
+    const stop_drop = on_files_dropped(paths => paths.filter(is_markdown_path).forEach(p => void open_markdown(p)))
+    const stop_change = on_markdown_changed(path => {
+      read_markdown(path).then(
+        text => setState(s => update_markdown(s, path, { text, missing: '' })),
+        () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 마지막으로 읽은 내용을 보여 줍니다.' })),
+      )
+    })
+    return () => { stop_drop(); stop_change() }
+  }, [])
+
   const tabCount = state.tabs.length
   useEffect(() => {
     if (tabCount === 0) setMode('tab')
@@ -250,8 +279,7 @@ export function App() {
   }
 
   return (
-    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}
-      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={drop_files}>
+    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}>
       <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
@@ -315,7 +343,7 @@ export function App() {
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <MarkdownPane text={tab.text ?? ''} />
+            <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {

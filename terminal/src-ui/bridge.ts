@@ -1,4 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -43,6 +45,23 @@ export async function pick_path(kind: 'folder' | 'program' | 'image'): Promise<s
     : kind === 'image' ? [{ name: '이미지', extensions: ['png', 'jpg', 'jpeg', 'gif', 'ico', 'svg'] }] : undefined
   const picked = await open({ directory: kind === 'folder', multiple: false, filters })
   return typeof picked === 'string' ? picked : null
+}
+
+// 마크다운 열람: 파일 읽기·변경 감시·문서 옆 이미지
+export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })
+export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
+export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
+export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })
+
+export function on_markdown_changed(handler: (path: string) => void): () => void {
+  const un = listen<string>('md-changed', e => handler(e.payload))
+  return () => void un.then(f => f())
+}
+
+/** 창에 파일을 끌어다 놓으면 그 경로들을 알린다 */
+export function on_files_dropped(handler: (paths: string[]) => void): () => void {
+  const un = getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'drop') handler(e.payload.paths) })
+  return () => void un.then(f => f())
 }
 
 export const count_monitors = () => invoke<number>('count_monitors')
