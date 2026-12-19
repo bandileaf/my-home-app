@@ -9,7 +9,7 @@ export const palette_commands: PaletteCommand[] = [
   { id: 'completion', name: 'Completion', icon: TextCursorInput },
 ]
 
-type Listing = { dir: string; sep: string; items: DirEntry[] }
+type Listing = { head: string; quoted: boolean; dir: string; prefix: string; items: DirEntry[] }
 
 type Props = {
   drop: 'down' | 'up'
@@ -28,20 +28,58 @@ function common_prefix(names: string[]): string {
   return head
 }
 
-const full_name = (l: Listing, item: DirEntry) => l.dir + item.name + (item.isDir ? l.sep : '')
-
 /** 절대 경로가 아니면 터미널의 현재 폴더를 앞에 붙인다. 현재 폴더를 모르면 null */
 function resolve_dir(dir: string, cwd: string | null): string | null {
-  if (/^([A-Za-z]:|[\\/])/.test(dir)) return dir
+  if (/^([A-Za-z]:|\\\\)/.test(dir)) return dir
   return cwd ? cwd.replace(/[\\/]+$/, '') + '\\' + dir : null
 }
-const quote_path = (text: string) => /\s/.test(text) && !/^".*"$/.test(text) ? `"${text}"` : text
 
-/** 입력한 경로를 '폴더 부분'과 '이어 쓰는 이름 부분'으로 나눈다. 폴더 구분자가 없으면 null */
-function split_path(value: string): { dir: string; sep: string; prefix: string } | null {
-  const cut = Math.max(value.lastIndexOf('\\'), value.lastIndexOf('/'))
-  if (cut < 0) return null
-  return { dir: value.slice(0, cut + 1), sep: value[cut], prefix: value.slice(cut + 1) }
+/** 명령줄을 '앞부분(head)'과 '커서가 있는 마지막 낱말(token)'로 나눈다. 따옴표 안의 공백은 낱말을 나누지 않는다 */
+function split_line(value: string): { head: string; token: string; quoted: boolean } {
+  let quote = false
+  let start = 0
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '"') quote = !quote
+    else if (!quote && /\s/.test(value[i])) start = i + 1
+  }
+  let token = value.slice(start)
+  const quoted = token.startsWith('"')
+  if (quoted) token = token.slice(1)
+  return { head: value.slice(0, start), token: token.replace(/"$/, ''), quoted }
+}
+
+/** 경로로 보이는 낱말이면 구분자를 \ 로 통일해서 돌려주고, 아니면 null.
+ *  경로: 드라이브(C:), ./ ../ ~, 또는 구분자가 들어 있되 주소(://)나 옵션(-x, /x)이 아닌 것 */
+function to_path(token: string): string | null {
+  const path = /^([A-Za-z]:|\.\.?(?=[\\/]|$)|~)/.test(token) || /^\\\\/.test(token)
+    || (/[\\/]/.test(token) && !token.includes('://') && !/^[-\\/]/.test(token))
+  return path ? token.replace(/\//g, '\\') : null
+}
+
+/** 터미널에 넣을 글자: 줄 안의 경로 낱말은 Windows 규칙(\)으로 바꾼다 */
+function normalize_line(value: string): string {
+  let out = ''
+  let quote = false
+  let word = ''
+  const flush = () => {
+    const bare = word.replace(/^"/, '').replace(/"$/, '')
+    const fixed = to_path(bare)
+    out += fixed === null ? word : word.replace(bare, fixed)
+    word = ''
+  }
+  for (const c of value) {
+    if (c === '"') quote = !quote
+    if (!quote && /\s/.test(c)) { flush(); out += c } else word += c
+  }
+  flush()
+  return out
+}
+
+/** 목록에서 고른 항목을 마지막 낱말 자리에 넣은 명령줄. 공백이 있으면 그 낱말만 따옴표로 감싼다 (폴더는 따옴표를 열어 둬서 이어 쓸 수 있다) */
+function compose_line(head: string, quoted: boolean, dir: string, name: string, is_dir: boolean): string {
+  const token = dir + name + (is_dir ? '\\' : '')
+  const quote = quoted || /\s/.test(token)
+  return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
 export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
@@ -55,38 +93,44 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
   const folder = useRef<{ dir: string; items: DirEntry[] } | null>(null)
   const ticket = useRef(0)
   const cwd = useRef<string | null>(null)
-  useEffect(() => { void get_cwd?.().then(v => { cwd.current = v }, () => {}) }, [])
+  const [cwdLoaded, setCwdLoaded] = useState(false)
+  useEffect(() => { void get_cwd?.().then(v => { cwd.current = v }, () => {}).then(() => setCwdLoaded(true)) }, [])
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
   const rest = value.startsWith('>') ? value.slice(1).trim().toLowerCase() : null
   const menu = mode || rest === null ? [] : palette_commands.filter(c => c.name.toLowerCase().includes(rest))
 
-  // 완성 모드: 입력할 때마다 후보를 보여 주고, 이어 쓰는 글자로 범위를 줄인다. 처음에는 아무것도 고르지 않는다
-  // - 구분자(\ /)가 없는 단어: PATH 의 명령 + 터미널 현재 폴더의 폴더
-  // - 구분자가 있는 경로: 그 폴더의 항목 (상대 경로는 터미널 현재 폴더 기준)
+  // 완성 모드: 입력칸을 명령줄로 보고 커서가 있는 마지막 낱말을 완성한다. 입력할 때마다 후보를 보여 주고 이어 쓰는 글자로 범위를 줄인다.
+// 처음에는 아무것도 고르지 않는다
+  // - 첫 낱말(구분자 없음): PATH 의 명령 + 터미널 현재 폴더의 폴더
+  // - 경로 낱말(C:\ .\ ..\ src\ 등, / 도 받는다): 그 폴더의 항목. 상대 경로는 터미널 현재 폴더 기준
   useEffect(() => {
     if (mode?.id !== 'completion') return
-    const word = value.trim()
-    if (!word || /^[A-Za-z]:$/.test(word)) { setListing(null); return }
-    const parts = split_path(value) ?? { dir: '', sep: '\\', prefix: value }
+    const { head, token, quoted } = split_line(value)
+    const path = to_path(token)
+    const first = head.trim() === ''
+    const cut = path === null ? -1 : path.lastIndexOf('\\')
+    if (!token || (path !== null && cut < 0) || (path === null && !first)) { setListing(null); return }
+    const dir = path === null ? '' : path.slice(0, cut + 1)
+    const prefix = path === null ? token : path.slice(cut + 1)
     const mine = ++ticket.current
     const show = (items: DirEntry[]) => {
       if (mine !== ticket.current) return
-      const found = items.filter(e => e.name.toLowerCase().startsWith(parts.prefix.toLowerCase()))
-      setListing(found.length ? { dir: parts.dir, sep: parts.sep, items: found } : null)
+      const found = items.filter(e => e.name.toLowerCase().startsWith(prefix.toLowerCase()))
+      setListing(found.length ? { head, quoted, dir, prefix, items: found } : null)
       setAt(-1)
     }
-    if (parts.dir && folder.current?.dir === parts.dir) { show(folder.current.items); return }
-    const base = resolve_dir(parts.dir, cwd.current)
-    if (parts.dir) {
+    if (dir) {
+      if (folder.current?.dir === dir) { show(folder.current.items); return }
+      const base = resolve_dir(dir, cwd.current)
       if (base === null) { show([]); return }
-      void list_dir(base).catch(() => [] as DirEntry[]).then(items => { folder.current = { dir: parts.dir, items }; show(items) })
+      void list_dir(base).catch(() => [] as DirEntry[]).then(items => { folder.current = { dir, items }; show(items) })
       return
     }
-    // 단어: 명령과 현재 폴더의 폴더를 섞는다
+    // 첫 낱말: 명령과 현재 폴더의 폴더를 섞는다
     const dirs = cwd.current ? list_dir(cwd.current + '\\').catch(() => [] as DirEntry[]) : Promise.resolve([] as DirEntry[])
-    void Promise.all([list_commands(parts.prefix).catch(() => [] as string[]), dirs]).then(([names, entries]) => {
+    void Promise.all([list_commands(prefix).catch(() => [] as string[]), dirs]).then(([names, entries]) => {
       const folders = entries.filter(e => e.isDir)
       const have = new Set(folders.map(e => e.name.toLowerCase()))
       const cmds: DirEntry[] = names.filter(n => !have.has(n.toLowerCase())).slice(0, 150).map(name => ({ name, isDir: false, cmd: true }))
@@ -94,7 +138,7 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
       const by_name = (x: DirEntry, y: DirEntry) => x.name.toLowerCase().localeCompare(y.name.toLowerCase())
       show([...folders.sort(by_name), ...cmds.sort(by_name)])
     })
-  }, [value, mode])
+  }, [value, mode, cwdLoaded])
 
   const choose = (command: PaletteCommand) => {
     setMorph(`> ${command.name}`)
@@ -104,17 +148,20 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
     inputRef.current?.focus()
   }
 
-  // 목록에서 고른 항목으로 이어 쓴다 (폴더면 그 안으로 들어간다)
-  const take = (l: Listing, item: DirEntry) => { setValue(full_name(l, item)); inputRef.current?.focus() }
+  // 목록에서 고른 항목으로 마지막 낱말을 바꾼다 (폴더면 그 안으로 들어간다)
+  const take = (l: Listing, item: DirEntry) => {
+    setValue(compose_line(l.head, l.quoted, l.dir, item.name, item.isDir))
+    inputRef.current?.focus()
+  }
 
   const complete = () => {
-    if (/^[A-Za-z]:$/.test(value)) { setValue(value + '\\'); return }
+    const { head, token } = split_line(value)
+    if (/^[A-Za-z]:$/.test(token)) { setValue(head + token + '\\'); return }
     if (!listing) return
     if (at >= 0) { take(listing, listing.items[at]); return }
     if (listing.items.length === 1) { take(listing, listing.items[0]); return }
-    const prefix = split_path(value)?.prefix ?? value
     const common = common_prefix(listing.items.map(e => e.name))
-    if (common.length > prefix.length) setValue(listing.dir + common)
+    if (common.length > listing.prefix.length) setValue(compose_line(listing.head, listing.quoted, listing.dir, common, false).replace(/"$/, ''))
     else setAt(0)
   }
 
@@ -141,7 +188,7 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
     else if (e.key === 'Enter') {
       e.preventDefault()
       if (listing && at >= 0) take(listing, listing.items[at])
-      else if (value.trim()) on_pick(quote_path(value.trim()))
+      else if (value.trim()) on_pick(normalize_line(value.trim()))
     } else if (e.key === 'Backspace' && value === '') {
       e.preventDefault()
       setMode(null); setMorph(''); setListing(null); setValue('>')
@@ -171,7 +218,7 @@ export function CommandPalette({ drop, get_cwd, on_pick, on_close }: Props) {
           {mode && listing && listing.items.map((item, i) => (
             <div key={item.name} className={'palette-item' + (i === at ? ' on' : '')}
               onClick={() => take(listing, item)}>
-              {item.isDir ? <Folder size={15} /> : item.cmd ? <TerminalIcon size={15} /> : <FileIcon size={15} />}<span>{item.name + (item.isDir ? listing.sep : '')}</span>
+              {item.isDir ? <Folder size={15} /> : item.cmd ? <TerminalIcon size={15} /> : <FileIcon size={15} />}<span>{item.name + (item.isDir ? '\\' : '')}</span>
             </div>
           ))}
         </div>
