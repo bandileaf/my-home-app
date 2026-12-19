@@ -14,6 +14,7 @@ export default defineConfig({
       { find: /^@xterm\/addon-fit$/, replacement: resolve_vendor('addons/addon-fit/src/FitAddon.ts') },
       { find: /^@xterm\/addon-search$/, replacement: resolve_vendor('addons/addon-search/src/SearchAddon.ts') },
       { find: /^@xterm\/addon-web-links$/, replacement: resolve_vendor('addons/addon-web-links/src/WebLinksAddon.ts') },
+      { find: /^@xterm\/addon-webgl$/, replacement: resolve_vendor('addons/addon-webgl/src/WebglAddon.ts') },
       { find: /^(browser|common|vs)\/(.*)$/, replacement: resolve_vendor('src/$1/$2') },
     ],
   },

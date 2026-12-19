@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
+import { WebglAddon } from '@xterm/addon-webgl'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { kill_pty, open_link, resize_pty, spawn_pty, write_pty } from '../bridge'
 import type { TerminalOptions } from '../settings'
@@ -64,6 +65,13 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
     term.loadAddon(search)
     term.loadAddon(new WebLinksAddon((_e, url) => void open_link(url)))
     term.open(host)
+    // WebGL 로 그린다: █ ░ 같은 블록 문자와 선 문자를 글꼴이 아닌 픽셀에 맞춰 직접 그려서 또렷하다.
+    // 그래픽 가속을 쓸 수 없거나 도중에 잃으면 기본(DOM) 방식으로 돌아간다
+    try {
+      const webgl = new WebglAddon()
+      webgl.onContextLoss(() => webgl.dispose())
+      term.loadAddon(webgl)
+    } catch { /* DOM 방식으로 계속 */ }
     fit.fit()
     termRef.current = term
     fitRef.current = fit
