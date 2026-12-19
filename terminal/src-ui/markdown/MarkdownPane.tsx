@@ -104,13 +104,14 @@ type Props = {
   paletteRequest: number
   on_palette_pick: (text: string) => void
   get_history: () => string[]
+  on_open_file: (path: string) => void
   pinned: boolean
   on_pin: () => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, on_palette_pick, get_history, pinned, on_pin, findOptions, on_find_options }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -291,7 +292,9 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
         <span className="md-spacer" />
         {palette && (
           <div className="palette-slot">
-            <CommandPalette drop="down" get_history={get_history} on_close={() => setPalette(false)}
+            <CommandPalette drop="down" get_history={get_history}
+              get_cwd={() => Promise.resolve(path.replace(/[\\/][^\\/]*$/, '') || null)}
+              on_open={file => { setPalette(false); on_open_file(file) }} on_close={() => setPalette(false)}
               on_pick={text => { setPalette(false); on_palette_pick(text) }} />
           </div>
         )}

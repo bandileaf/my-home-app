@@ -333,3 +333,5 @@ button:hover { background: #3a3a3a; }
 .palette-slot .palette-field { height: 24px; box-shadow: none; }
 .palette-slot .palette-icon { margin-top: -8px; }
 .palette-list { scrollbar-width: thin; scrollbar-color: #555 transparent; }
+.palette-item em { margin-left: auto; padding-left: 12px; color: #808080; font-style: normal; font-size: 12px; flex-shrink: 0; }
+.palette-item > span { overflow: hidden; text-overflow: ellipsis; }

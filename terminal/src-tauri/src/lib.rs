@@ -305,6 +305,46 @@ fn read_pty_cwd(id: u32, manager: State<'_, PtyManager>) -> Option<String> {
     manager.cwd_session(id)
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MarkdownFile {
+    path: String,
+    rel: String,
+    modified: u64,
+}
+
+// 명령 팔레트 Open 용: dir 아래의 .md/.markdown 파일을 최근 수정 순으로. 읽기 전용이고 깊이·개수를 제한하며
+// 숨김 폴더와 .git, node_modules, target, dist, __pycache__ 는 건너뛴다
+#[tauri::command]
+async fn list_markdown(dir: String) -> Vec<MarkdownFile> {
+    const MAX_DEPTH: usize = 8;
+    const MAX_FILES: usize = 2000;
+    let root = PathBuf::from(&dir);
+    let mut found: Vec<MarkdownFile> = Vec::new();
+    let mut stack = vec![(root.clone(), 0usize)];
+    while let Some((folder, depth)) = stack.pop() {
+        let Ok(read) = std::fs::read_dir(&folder) else { continue };
+        for entry in read.filter_map(|e| e.ok()) {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                let skip = name.starts_with('.') || matches!(name.as_str(), "node_modules" | "target" | "dist" | "__pycache__");
+                if !skip && depth < MAX_DEPTH { stack.push((path, depth + 1)); }
+            } else if md_watch::is_markdown(&path) {
+                let modified = entry.metadata().ok().and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+                let rel = path.strip_prefix(&root).unwrap_or(&path).to_string_lossy().into_owned();
+                found.push(MarkdownFile { path: path.to_string_lossy().into_owned(), rel, modified });
+                if found.len() >= MAX_FILES { break; }
+            }
+        }
+        if found.len() >= MAX_FILES { break; }
+    }
+    found.sort_by(|a, b| b.modified.cmp(&a.modified));
+    found
+}
+
 // 명령 팔레트용: PATH 의 실행 파일 이름(확장자 뗌) 중 prefix 로 시작하는 것. 읽기 전용
 #[tauri::command]
 async fn list_commands(prefix: String) -> Vec<String> {
@@ -503,6 +543,7 @@ pub fn run() {
             read_icon,
             list_dir,
             list_commands,
+            list_markdown,
             set_alt_space_captured,
             read_pty_cwd,
             count_monitors,

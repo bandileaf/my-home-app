@@ -251,10 +251,11 @@ export function App() {
   })
 
   // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
+  const openMarkdown = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
   openedPaths.current = state.tabs.flatMap(t => t.path ? [t.path] : [])
   useEffect(() => {
-    const open_markdown = async (path: string) => {
+    const open_markdown = openMarkdown.current = async (path: string) => {
       const known = openedPaths.current.find(p => same_path(p, path))
       if (known) {
         setState(s => ({ ...s, activeId: s.tabs.find(t => t.path && same_path(t.path, known))?.id ?? s.activeId }))
@@ -348,7 +349,7 @@ export function App() {
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} paletteRequest={paletteRequest} findOptions={findOptions} on_find_options={update_find_options}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} on_open_file={path => void openMarkdown.current(path)} findOptions={findOptions} on_find_options={update_find_options}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
@@ -386,7 +387,7 @@ export function App() {
               </div>
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} on_palette_pick={insert_into_terminal} get_history={read_last_history} pinned={mdPinned} on_pin={toggle_md_pin}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pinned={mdPinned} on_pin={toggle_md_pin}
               findOptions={findOptions} on_find_options={update_find_options} />
           </div>
         ))}

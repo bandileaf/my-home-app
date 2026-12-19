@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { File as FileIcon, Folder, History as HistoryIcon, TextCursorInput, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
-import { list_commands, list_dir, type DirEntry } from '../bridge'
+import { File as FileIcon, FileText, Folder, History as HistoryIcon, TextCursorInput, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
+import { list_commands, list_dir, list_markdown, type DirEntry, type MarkdownFile } from '../bridge'
 
 // 명령 팔레트: 입력칸에 '>' 를 치면 명령 목록이 펼쳐지고, 고르면 그 글자가 압축되어 아이콘이 된다.
 // 새 명령은 palette_commands 에 한 줄을 더하고 아래 CommandPalette 의 mode 별 처리에 추가한다
@@ -8,6 +8,7 @@ export type PaletteCommand = { id: string; name: string; icon: LucideIcon }
 export const palette_commands: PaletteCommand[] = [
   { id: 'completion', name: 'Completion', icon: TextCursorInput },
   { id: 'history', name: 'History', icon: HistoryIcon },
+  { id: 'open', name: 'Open', icon: FileText },
 ]
 
 type Listing = { head: string; quoted: boolean; dir: string; prefix: string; items: DirEntry[] }
@@ -16,8 +17,19 @@ type Props = {
   drop: 'down' | 'up'
   get_cwd?: () => Promise<string | null>
   get_history?: () => string[]
+  on_open?: (path: string) => void
   on_pick: (text: string) => void
   on_close: () => void
+}
+
+/** 수정 시각을 '3m ago' 처럼 짧게 */
+function ago(ms: number): string {
+  const min = Math.floor((Date.now() - ms) / 60000)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min}m ago`
+  if (min < 60 * 24) return `${Math.floor(min / 60)}h ago`
+  if (min < 60 * 48) return 'yesterday'
+  return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function common_prefix(names: string[]): string {
@@ -84,7 +96,7 @@ function compose_line(head: string, quoted: boolean, dir: string, name: string, 
   return head + (quote ? '"' + token + (is_dir ? '' : '"') : token)
 }
 
-export function CommandPalette({ drop, get_cwd, get_history, on_pick, on_close }: Props) {
+export function CommandPalette({ drop, get_cwd, get_history, on_open, on_pick, on_close }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
   const [mode, setMode] = useState<PaletteCommand | null>(null)
@@ -103,6 +115,13 @@ export function CommandPalette({ drop, get_cwd, get_history, on_pick, on_close }
   // History: 열 때의 기록(최근 순)에서 입력한 글자가 들어간 것만 보여 준다
   const [past] = useState(() => get_history?.() ?? [])
   const needle = value.trim().toLowerCase()
+  // Open: 현재 폴더 아래의 마크다운 파일(최근 수정 순)에서 입력한 글자가 경로에 들어간 것만 보여 준다
+  const [docs, setDocs] = useState<MarkdownFile[]>([])
+  useEffect(() => {
+    if (mode?.id !== 'open') return
+    void get_cwd?.().then(dir => dir ? list_markdown(dir) : [], () => []).then(setDocs, () => setDocs([]))
+  }, [mode, cwdLoaded])
+  const docs_found = mode?.id === 'open' ? docs.filter(d => d.rel.toLowerCase().includes(needle)) : []
   const past_found = mode?.id === 'history' ? past.filter(c => c.toLowerCase().includes(needle)) : []
 
   const rest = value.startsWith('>') ? value.slice(1).trim().toLowerCase() : null
@@ -190,19 +209,22 @@ export function CommandPalette({ drop, get_cwd, get_history, on_pick, on_close }
       return
     }
     const history = mode.id === 'history'
-    const count = history ? past_found.length : listing?.items.length ?? 0
+    const open = mode.id === 'open'
+    const count = history ? past_found.length : open ? docs_found.length : listing?.items.length ?? 0
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (count) setAt(a => e.key === 'ArrowDown' ? (a + 1) % count : a < 0 ? count - 1 : (a - 1 + count) % count)
     } else if (e.key === 'Tab') {
       e.preventDefault()
-      if (!history) complete()
+      if (open) { if (at >= 0) fill_history(docs_found[at].rel) }
+      else if (!history) complete()
       else if (at >= 0) fill_history(past_found[at])
       else if (count === 1) fill_history(past_found[0])
       else if (count > 1) setAt(0)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (history && at >= 0) fill_history(past_found[at])
+      if (open) { const doc = docs_found[at >= 0 ? at : 0]; if (doc) on_open?.(doc.path) }
+      else if (history && at >= 0) fill_history(past_found[at])
       else if (history) { if (value.trim()) on_pick(value.trim()) }
       else if (listing && at >= 0) take(listing, listing.items[at])
       else if (value.trim()) on_pick(normalize_line(value.trim()))
@@ -220,16 +242,21 @@ export function CommandPalette({ drop, get_cwd, get_history, on_pick, on_close }
       <div className="palette-field">
         {Icon && <span className="palette-icon" key={mode.id}><Icon size={16} /></span>}
         {morph && <span className="palette-morph" key={morph} onAnimationEnd={() => setMorph('')}>{morph}</span>}
-        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
+        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'open' ? 'Open markdown  (Enter to open)' : mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
           onChange={e => { setValue(e.target.value); setSelected(0); setAt(-1) }} onKeyDown={on_key} />
       </div>
-      {(menu.length > 0 || listing || past_found.length > 0) && (
+      {(menu.length > 0 || listing || past_found.length > 0 || docs_found.length > 0) && (
         <div className={'palette-list ' + drop} onMouseDown={e => e.preventDefault()}
           ref={el => el?.querySelector('.on')?.scrollIntoView({ block: 'nearest' })}>
           {menu.map((c, i) => (
             <div key={c.id} className={'palette-item' + (i === Math.min(selected, menu.length - 1) ? ' on' : '')}
               onMouseEnter={() => setSelected(i)} onClick={() => choose(c)}>
               <c.icon size={15} /><span>{c.name}</span>
+            </div>
+          ))}
+          {docs_found.map((doc, i) => (
+            <div key={doc.path} className={'palette-item' + (i === at ? ' on' : '')} onClick={() => on_open?.(doc.path)}>
+              <FileText size={15} /><span>{doc.rel}</span><em>{ago(doc.modified)}</em>
             </div>
           ))}
           {past_found.map((command, i) => (
