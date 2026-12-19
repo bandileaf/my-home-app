@@ -125,23 +125,18 @@ type PatternDefinition = number[][];
  */
 const patternCharacterDefinitions: { [key: string]: PatternDefinition | undefined } = {
   // Shade characters (0x2591-0x2593)
+  // 6.0.0 원본은 ░ 가 4x4 에 점 2개(실제 12.5%), ▒ 가 25% 여서 흐렸다. VS Code 가 쓰는 6.1 의 정의로 바꿨다 (VENDOR.md 참고)
   '░': [ // LIGHT SHADE (25%)
-    [1, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 1, 0],
-    [0, 0, 0, 0]
+    [1, 0],
+    [0, 0]
   ],
   '▒': [ // MEDIUM SHADE (50%)
     [1, 0],
-    [0, 0],
-    [0, 1],
-    [0, 0]
+    [0, 1]
   ],
   '▓': [ // DARK SHADE (75%)
-    [0, 1],
     [1, 1],
-    [1, 0],
-    [1, 1]
+    [1, 0]
   ]
 };
 
