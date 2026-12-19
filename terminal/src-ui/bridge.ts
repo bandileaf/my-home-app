@@ -68,15 +68,12 @@ export function on_files_dropped(handler: (paths: string[]) => void): () => void
     if (!has_files(e)) return
     e.preventDefault()
     const webview = (window as unknown as { chrome?: { webview?: { postMessageWithAdditionalObjects?: (message: string, objects: unknown) => void } } }).chrome?.webview
-    write_client_log(`[드롭] drop 파일 ${e.dataTransfer!.files.length}개, 경로 전달 ${webview?.postMessageWithAdditionalObjects ? '가능' : '불가'}`)
-    webview?.postMessageWithAdditionalObjects?.('files-dropped', e.dataTransfer!.files)
+    if (webview?.postMessageWithAdditionalObjects) webview.postMessageWithAdditionalObjects('files-dropped', e.dataTransfer!.files)
+    else write_client_log('[드롭] 파일 경로를 전달할 수 없어 무시했습니다 (WebView2 postMessageWithAdditionalObjects 없음)')
   }
   window.addEventListener('dragover', on_over)
   window.addEventListener('drop', on_drop)
-  const un = listen<string[]>('files-dropped', e => {
-    write_client_log(`[드롭] 경로 수신 ${JSON.stringify(e.payload)}`)
-    handler(e.payload)
-  })
+  const un = listen<string[]>('files-dropped', e => handler(e.payload))
   return () => {
     window.removeEventListener('dragover', on_over)
     window.removeEventListener('drop', on_drop)
