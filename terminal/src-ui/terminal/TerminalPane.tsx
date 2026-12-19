@@ -4,17 +4,25 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { kill_pty, open_link, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
+import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
 import { resolve_theme } from './appearance'
+
+// 찾은 곳 표시색 (xterm 은 #RRGGBB 형식만 받는다)
+const find_decorations = {
+  matchBackground: '#515c6a', matchBorder: '#74879f', matchOverviewRuler: '#d18616',
+  activeMatchBackground: '#a8ac94', activeMatchBorder: '#f38518', activeMatchColorOverviewRuler: '#a0a0a0',
+}
 
 type Props = {
   profileId: string
   settings: TerminalOptions
   focused: boolean
   searchRequest: number
+  findOptions: FindOptions
+  on_find_options: (options: FindOptions) => void
   command: { seq: number; id: string }
   on_exit: () => void
   on_title: (title: string) => void
@@ -30,7 +38,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, command, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -42,6 +50,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
   const seenCommand = useRef(command.seq)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
+  const [result, setResult] = useState<{ current: number; total: number } | null>(null)
+  const [invalid, setInvalid] = useState(false)
 
   useEffect(() => {
     const host = hostRef.current!
@@ -79,6 +89,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
     termRef.current = term
     fitRef.current = fit
     searchRef.current = search
+    search.onDidChangeResults(e => setResult({ current: e.resultIndex, total: e.resultCount }))
 
     term.attachCustomKeyEventHandler(e => {
       if (e.type !== 'keydown') return true
@@ -261,9 +272,31 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
 
   const close_search = () => {
     setSearching(false)
+    setResult(null)
+    setInvalid(false)
     searchRef.current?.clearDecorations()
     termRef.current?.clearSelection()
   }
+
+  // step: 'incremental' 은 입력하는 동안 현재 위치에서 이어 찾고, 'next' / 'prev' 는 다음·이전 일치로 간다
+  const find = (text: string, step: 'incremental' | 'next' | 'prev', options: FindOptions) => {
+    const addon = searchRef.current
+    if (!addon) return
+    if (!text || !build_pattern(text, options)) {
+      addon.clearDecorations()
+      setResult(null)
+      setInvalid(text !== '')
+      return
+    }
+    setInvalid(false)
+    const given = { ...options, decorations: find_decorations }
+    if (step === 'prev') addon.findPrevious(text, given)
+    else addon.findNext(text, { ...given, incremental: step === 'incremental' })
+  }
+  // 옵션(Aa, ab, .*)을 바꾸면 바로 다시 찾는다
+  useEffect(() => { if (searching && query) find(query, 'incremental', findOptions) }, [findOptions])
+  const count_text = !query ? '' : invalid ? 'Invalid' : !result || result.total === 0 ? 'No results'
+    : `${result.current < 0 ? '?' : result.current + 1}/${result.total}`
 
   const on_context_menu = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -279,22 +312,11 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, comm
       <div className="xterm-host" ref={hostRef} />
       {searching && (
         <div className="search-box" onContextMenu={e => e.stopPropagation()}>
-          <input ref={inputRef} value={query} placeholder="찾기"
-            onChange={e => {
-              setQuery(e.target.value)
-              searchRef.current?.findNext(e.target.value, { incremental: true })
-            }}
-            onKeyDown={e => {
-              if (e.nativeEvent.isComposing) return
-              if (e.key === 'Escape') close_search()
-              if (e.key === 'Enter') {
-                if (e.shiftKey) searchRef.current?.findPrevious(query)
-                else searchRef.current?.findNext(query)
-              }
-            }} />
-          <button title="이전" onClick={() => searchRef.current?.findPrevious(query)}><ArrowUp size={15} /></button>
-          <button title="다음" onClick={() => searchRef.current?.findNext(query)}><ArrowDown size={15} /></button>
-          <button title="닫기" onClick={close_search}><X size={15} /></button>
+          <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
+            on_change={value => { setQuery(value); find(value, 'incremental', findOptions) }}
+            on_options={on_find_options}
+            on_next={() => find(query, 'next', findOptions)} on_prev={() => find(query, 'prev', findOptions)}
+            on_escape={close_search} on_close={close_search} />
         </div>
       )}
     </div>

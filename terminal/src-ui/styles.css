@@ -50,9 +50,22 @@ button:hover { background: #3a3a3a; }
 .sash.x { margin-left: -3px; min-width: 6px; cursor: col-resize; }
 .sash.y { margin-top: -3px; min-height: 6px; cursor: row-resize; }
 
-.search-box { position: absolute; top: 6px; right: 18px; z-index: 10; display: flex; align-items: center; gap: 2px; padding: 4px; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0008; }
-.search-box input { width: 190px; min-width: 0; background: #3c3c3c; color: #ccc; border: 1px solid transparent; outline: 0; padding: 3px 6px; }
-.search-box input:focus { border-color: #007fd4; }
+.search-box { position: absolute; top: 6px; right: 18px; z-index: 10; display: flex; max-width: calc(100% - 24px); padding: 4px; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0008; }
+
+/* 찾기 입력칸 (터미널·문서 공용): 입력칸 안 오른쪽에 Aa / ab / .* 토글 */
+.find-box { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.find-box > button { padding: 3px; }
+.find-box > button:disabled { opacity: .4; }
+.find-field { position: relative; display: flex; align-items: center; flex: 0 1 240px; min-width: 150px; }
+.find-field input { width: 100%; height: 24px; min-width: 0; padding: 0 82px 0 8px; background: #3c3c3c; color: #ccc; border: 1px solid transparent; border-radius: 3px; outline: 0; font: inherit; }
+.find-field input:focus { border-color: #007fd4; }
+.find-field input::placeholder { color: #8a8a8a; }
+.find-field.invalid input { border-color: #be1100; }
+.find-opts { position: absolute; right: 2px; top: 0; bottom: 0; display: flex; align-items: center; gap: 1px; }
+.find-opts button { width: 25px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 3px; color: #ccc; font-size: 12px; }
+.find-opts button.on { background: #007fd44d; border-color: #007fd4; color: #fff; }
+.find-ab { text-decoration: underline; text-underline-offset: 2px; }
+.find-count { min-width: 56px; padding: 0 4px; text-align: right; color: #9a9a9a; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .overlay { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding-top: 80px; background: #0006; }
 .about { background: #2c2c2c; border: 1px solid #3d3d3d; border-radius: 8px; padding: 18px 28px; min-width: 300px; }
@@ -272,16 +285,12 @@ button:hover { background: #3a3a3a; }
 
 /* 마크다운 문서 위쪽 도구 줄: 고정이면 문서 위에 항상 있고, 아니면 마우스가 맨 위에 올 때만 겹쳐서 나타난다 */
 .md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
-.md-toolbar { display: flex; align-items: center; gap: 6px; height: 30px; flex-shrink: 0; padding: 0 8px; background: #252526; border-bottom: 1px solid #333; color: #bbb; font-size: 12px; user-select: none; }
+.md-toolbar { display: flex; align-items: center; gap: 6px; height: 36px; flex-shrink: 0; padding: 0 8px; background: #252526; border-bottom: 1px solid #333; color: #bbb; font-size: 12px; user-select: none; }
 .md-toolbar.floating { position: absolute; left: 0; right: 0; top: 0; z-index: 5; transform: translateY(-100%); transition: transform 140ms ease; box-shadow: 0 2px 8px #0009; pointer-events: none; }
 .md-toolbar.floating.shown { transform: none; pointer-events: auto; }
-.md-toolbar button { gap: 5px; padding: 3px 8px; font-size: 12px; }
-.md-toolbar button:disabled { opacity: .4; pointer-events: none; }
-.md-toolbar button.on { background: #3b78ff33; color: #fff; }
+.md-toolbar .md-pin { padding: 5px; }
+.md-toolbar .md-pin.on { background: #3b78ff33; color: #fff; }
 .md-spacer { margin-left: auto; }
-.md-find-input { width: 220px; height: 22px; padding: 0 8px; background: #1a1a1a; color: #e4e4e4; border: 1px solid #3a3a3a; border-radius: 4px; font: inherit; outline: none; }
-.md-find-input:focus { border-color: #3b78ff; }
-.md-find-count { min-width: 44px; text-align: right; color: #999; font-variant-numeric: tabular-nums; }
 ::highlight(md-find) { background-color: #6b5a00; color: #fff; }
 ::highlight(md-find-active) { background-color: #ff9800; color: #000; }
 

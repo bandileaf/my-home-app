@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Pin, PinOff, Search, X } from 'lucide-react'
+import { Pin, PinOff } from 'lucide-react'
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
+import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
 
 function escape_html(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -49,17 +50,17 @@ type HighlightRegistry = { set(name: string, value: unknown): void; delete(name:
 const highlights = () => (CSS as unknown as { highlights?: HighlightRegistry }).highlights
 const HighlightCtor = () => (globalThis as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight
 
-function find_ranges(root: HTMLElement, query: string): Range[] {
-  const needle = query.toLowerCase()
+function find_ranges(root: HTMLElement, pattern: RegExp): Range[] {
   const ranges: Range[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node && ranges.length < MAX_MATCHES; node = walker.nextNode()) {
-    const text = (node.nodeValue ?? '').toLowerCase()
-    for (let at = text.indexOf(needle); at >= 0 && ranges.length < MAX_MATCHES; at = text.indexOf(needle, at + needle.length)) {
+    for (const hit of (node.nodeValue ?? '').matchAll(pattern)) {
+      if (hit[0].length === 0) continue
       const range = document.createRange()
-      range.setStart(node, at)
-      range.setEnd(node, at + needle.length)
+      range.setStart(node, hit.index)
+      range.setEnd(node, hit.index + hit[0].length)
       ranges.push(range)
+      if (ranges.length >= MAX_MATCHES) break
     }
   }
   return ranges
@@ -92,9 +93,11 @@ type Props = {
   searchRequest: number
   pinned: boolean
   on_pin: () => void
+  findOptions: FindOptions
+  on_find_options: (options: FindOptions) => void
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, pinned, on_pin }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, pinned, on_pin, findOptions, on_find_options }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const paneRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -103,12 +106,12 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const holding = useRef(false) // 갱신 직후 사용자가 스크롤하기 전까지 원래 위치를 유지한다
 
   const [revealed, setRevealed] = useState(false)
+  const [typing, setTyping] = useState(false)
   const hideTimer = useRef(0)
-  const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [ranges, setRanges] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
-  const lastQuery = useRef('')
+  const lastSearch = useRef('')
   const seenRequest = useRef(searchRequest)
 
   // 내용이 바뀌어도 읽던 위치를 유지한다
@@ -184,36 +187,39 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
   const on_pane_move = (e: React.MouseEvent) => {
     if (pinned) return
     const top = paneRef.current!.getBoundingClientRect().top
-    if (e.clientY - top <= (revealed ? 40 : 22)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
+    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
   }
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
-  // Ctrl+F: 이 탭이 포커스일 때만 찾기를 연다
+  // Ctrl+F: 이 탭이 포커스일 때만 검색칸으로 이동한다
   useEffect(() => {
     if (searchRequest === seenRequest.current) return
     seenRequest.current = searchRequest
     if (!focused) return
-    setFinding(true)
+    cancel_hide()
+    setRevealed(true)
     requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest, focused])
-  useEffect(() => { if (finding) requestAnimationFrame(() => inputRef.current?.focus()) }, [finding])
 
-  // 일치하는 곳 찾기. 문서가 갱신되면 다시 찾고, 검색어가 바뀌면 첫 일치로 이동한다
+  // 일치하는 곳 찾기. 문서가 갱신되면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
+  const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
+  const invalid = query !== '' && pattern === null
   useEffect(() => {
     const body = bodyRef.current
-    if (!finding || !query || !body) { setRanges([]); setCurrent(0); lastQuery.current = ''; return }
-    const found = find_ranges(body, query)
-    const changed = lastQuery.current !== query
-    lastQuery.current = query
+    if (!pattern || !body) { setRanges([]); setCurrent(0); lastSearch.current = ''; return }
+    const found = find_ranges(body, pattern)
+    const key = pattern.flags + '/' + pattern.source
+    const changed = lastSearch.current !== key
+    lastSearch.current = key
     setRanges(found)
     setCurrent(c => changed ? 0 : Math.min(c, Math.max(found.length - 1, 0)))
     if (changed && found[0]) scroll_to_range(body, found[0])
-  }, [html, query, finding])
+  }, [html, pattern])
   useEffect(() => {
-    if (!finding) { clear_matches(); return }
+    if (ranges.length === 0) { clear_matches(); return }
     paint_matches(ranges, current)
     return clear_matches
-  }, [ranges, current, finding])
+  }, [ranges, current])
 
   const go = (step: number) => {
     if (ranges.length === 0) return
@@ -221,7 +227,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     setCurrent(next)
     if (bodyRef.current) scroll_to_range(bodyRef.current, ranges[next])
   }
-  const close_find = () => { setFinding(false); setRanges([]) }
+  const count_text = !query ? '' : invalid ? 'Invalid' : ranges.length === 0 ? 'No results' : `${current + 1}/${ranges.length}`
 
   const on_click = (e: React.MouseEvent) => {
     const link = (e.target as HTMLElement).closest('a')
@@ -231,33 +237,22 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pinn
     if (/^https?:\/\//i.test(href)) void open_link(href)
   }
   const floating = !pinned
-  const shown = revealed || finding
+  const shown = revealed || typing
   return (
     <div className="md-pane" ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
       {missing && <div className="md-missing">{missing}</div>}
       <div className={'md-toolbar' + (floating ? ' floating' : '') + (floating && shown ? ' shown' : '')}
         onMouseEnter={cancel_hide}>
-        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? '고정 해제 (마우스를 위로 올릴 때만 표시)' : '고정 (항상 표시)'}
+        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'}
           aria-pressed={pinned} onClick={on_pin}>
-          {pinned ? <Pin size={14} /> : <PinOff size={14} />}<span>고정</span>
+          {pinned ? <Pin size={19} /> : <PinOff size={19} />}
         </button>
         <span className="md-spacer" />
-        {finding ? (
-          <>
-            <input ref={inputRef} className="md-find-input" value={query} placeholder="문서에서 찾기" spellCheck={false}
-              onChange={e => setQuery(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1) }
-                else if (e.key === 'Escape') { e.preventDefault(); close_find() }
-              }} />
-            <span className="md-find-count">{query ? `${ranges.length ? current + 1 : 0}/${ranges.length}` : ''}</span>
-            <button title="이전 (Shift+Enter)" disabled={ranges.length === 0} onClick={() => go(-1)}><ChevronUp size={14} /></button>
-            <button title="다음 (Enter)" disabled={ranges.length === 0} onClick={() => go(1)}><ChevronDown size={14} /></button>
-            <button title="닫기 (Esc)" onClick={close_find}><X size={14} /></button>
-          </>
-        ) : (
-          <button title="찾기 (Ctrl+F)" onClick={() => setFinding(true)}><Search size={14} /><span>찾기</span></button>
-        )}
+        <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
+          on_change={setQuery} on_options={on_find_options}
+          on_next={() => go(1)} on_prev={() => go(-1)}
+          on_escape={() => { setQuery(''); inputRef.current?.blur() }}
+          on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
       </div>
       <div className="markdown-body" ref={bodyRef} onClick={on_click}
         onScroll={e => { if (!holding.current) scrollTop.current = e.currentTarget.scrollTop }}

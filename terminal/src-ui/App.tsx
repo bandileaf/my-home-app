@@ -3,6 +3,7 @@ import { FileText, Settings as Gear, X } from 'lucide-react'
 import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_window_info, save_settings, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
+import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
 import { MarkdownPane } from './markdown/MarkdownPane'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
@@ -89,6 +90,9 @@ export function App() {
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
   // 마크다운 문서 위쪽 도구 줄을 항상 보일지 (끄면 마우스를 위로 올릴 때만 나타난다). 모든 문서 탭이 같이 쓴다
+  // 터미널·문서 찾기가 같이 쓰는 검색 옵션 (대소문자, 단어, 정규식)
+  const [findOptions, setFindOptions] = useState<FindOptions>(read_find_options)
+  const update_find_options = (next: FindOptions) => { write_find_options(next); setFindOptions(next) }
   const [mdPinned, setMdPinned] = useState(() => localStorage.getItem('terminal.mdToolbarPinned') !== '0')
   const toggle_md_pin = () => {
     const next = !mdPinned
@@ -313,7 +317,7 @@ export function App() {
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest}
+                searchRequest={searchRequest} findOptions={findOptions} on_find_options={update_find_options}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
@@ -351,7 +355,8 @@ export function App() {
               </div>
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} pinned={mdPinned} on_pin={toggle_md_pin} />
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} pinned={mdPinned} on_pin={toggle_md_pin}
+              findOptions={findOptions} on_find_options={update_find_options} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
