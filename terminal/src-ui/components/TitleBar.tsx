@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AppWindow, ArrowRightLeft, ChevronDown, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
+import { AppWindow, ArrowRightLeft, ChevronDown, Copy, FileText, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 
-export type TabInfo = { id: number; kind: 'terminal' | 'settings'; profileId: string; name: string }
+export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown'; profileId: string; name: string; text?: string }
 
 type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean }
 
@@ -164,7 +164,7 @@ export function TitleBar(p: Props) {
             onPointerDown={e => start_drag(e, tab.id)}
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
+            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
             {tab.kind === 'terminal' && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             <button className="tab-close" title="닫기 (Ctrl+Shift+W)"

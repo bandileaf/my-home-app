@@ -17,6 +17,9 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"],
     "paths": {
+      "marked": ["./vendor/marked/marked.d.ts"],
+      "dompurify": ["./vendor/dompurify/purify.es.d.mts"],
+      "highlight.js": ["./vendor/highlight.js/highlight.esm.d.ts"],
       "@xterm/xterm": ["./vendor/xterm.js/typings/xterm.d.ts"],
       "@xterm/addon-fit": ["./vendor/xterm.js/addons/addon-fit/typings/addon-fit.d.ts"],
       "@xterm/addon-search": ["./vendor/xterm.js/addons/addon-search/typings/addon-search.d.ts"],

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Settings as Gear, X } from 'lucide-react'
+import { FileText, Settings as Gear, X } from 'lucide-react'
 import { close_window, move_to_monitor, list_profiles, load_settings, open_elevated, read_window_info, save_settings, show_window, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
+import { MarkdownPane } from './markdown/MarkdownPane'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
@@ -26,6 +27,13 @@ function add_settings(state: State): State {
   const tab: TabInfo = { id: state.nextId, kind: 'settings', profileId: '', name: '설정' }
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
+
+function add_markdown(state: State, name: string, text: string): State {
+  const tab: TabInfo = { id: state.nextId, kind: 'markdown', profileId: '', name, text }
+  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
+}
+
+const is_markdown_file = (file: File) => /\.(md|markdown)$/i.test(file.name)
 
 function remove_tab(state: State, id: number): State {
   const at = state.tabs.findIndex(t => t.id === id)
@@ -106,6 +114,16 @@ export function App() {
   }
   const open_settings = () => setState(add_settings)
   const close_tab = (id: number) => setState(s => remove_tab(s, id))
+  // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 연다 (열람 전용)
+  const drop_files = (e: React.DragEvent) => {
+    const files = [...e.dataTransfer.files].filter(is_markdown_file)
+    if (files.length === 0) return
+    e.preventDefault()
+    for (const file of files) {
+      void file.text().then(text => setState(s => add_markdown(s, file.name, text)),
+        err => setError(`${file.name} 을 읽지 못했습니다: ${err}`))
+    }
+  }
 
   const persist = async (next: Settings) => {
     const clean = normalize_settings(next)
@@ -206,7 +224,7 @@ export function App() {
   const split = mode === 'split' && state.tabs.length >= 1
   // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
   const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'
-  const showSettings = !split && active?.kind === 'settings'
+  const showSettings = !split && (active?.kind === 'settings' || active?.kind === 'markdown')
   const current = weights.total === state.tabs.length ? weights : create_weights(state.tabs.length)
   const layout = build_layout(current)
   // DOM 순서는 생성 순서로 고정한다. 탭 순서가 바뀌어도 xterm 노드가 움직이지 않는다
@@ -232,7 +250,8 @@ export function App() {
   }
 
   return (
-    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}>
+    <div className="app" style={{ '--active-bg': activeBackground } as React.CSSProperties}
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={drop_files}>
       <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
@@ -285,6 +304,20 @@ export function App() {
             <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} />
           </div>
         ))}
+        {loaded && state.tabs.map((tab, cell) => tab.kind !== 'markdown' ? null : (
+          <div key={tab.id} data-cell={split ? tab.id : undefined}
+            className={'settings-view markdown-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
+            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
+            onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
+            {split && (
+              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
+                <FileText size={13} /><span>{tab.name}</span>
+                <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
+              </div>
+            )}
+            <MarkdownPane text={tab.text ?? ''} />
+          </div>
+        ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
           const stage = stageRef.current!
           return (
@@ -301,7 +334,7 @@ export function App() {
         const tab = titled.find(t => t.id === cellDrag.drag!.id)
         return tab && (
           <div className="drag-ghost" style={{ left: cellDrag.drag!.x + 12, top: cellDrag.drag!.y + 10 }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
+            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
             <span>{tab.name}</span>
           </div>
         )
