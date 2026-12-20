@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, list_all_profiles, markdown_defaults, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { default_settings, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -80,6 +80,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   useEffect(() => () => on_preview(null), [on_preview])
   // Ctrl+= / Ctrl+- 로 바뀐 크기를 편집 중인 값에도 반영한다
   useEffect(() => { setDraft(d => ({ ...d, fontSize: settings.fontSize })) }, [settings.fontSize])
+  // 마크다운 도구 줄에서 테마·글꼴·크기를 바꾸면 편집 중인 값에도 반영한다 (나중에 저장할 때 덮어쓰지 않도록)
+  const md_saved = JSON.stringify(markdown_appearance_keys.map(k => settings.profiles[markdown_id]?.[k]))
+  useEffect(() => {
+    const saved = settings.profiles[markdown_id]
+    setDraft(d => ({ ...d, profiles: { ...d.profiles, [markdown_id]: { ...d.profiles[markdown_id], ...Object.fromEntries(markdown_appearance_keys.map(k => [k, saved?.[k]])) } } }))
+  }, [md_saved])  // eslint-disable-line react-hooks/exhaustive-deps
   const [revision, setRevision] = useState(0)
   const [autostart, setAutostart] = useState(false)
   const [savedAutostart, setSavedAutostart] = useState(false)
