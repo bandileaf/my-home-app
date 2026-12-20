@@ -42,7 +42,7 @@ export type ProfileSettings = ProfileOptions & {
 }
 // 마크다운 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
 export const markdown_id = 'markdown'
-export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground'] as const
+export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'pinToolbar'] as const
 export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
 export type QuickPalette = typeof quick_palettes[number]
 export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
