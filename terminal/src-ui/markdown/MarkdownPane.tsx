@@ -6,6 +6,9 @@ import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
 import { CommandPalette } from '../components/CommandPalette'
 import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
+import type { Appearance } from '../settings'
+import { MdThemeBar } from './MdThemeBar'
+import { md_style } from './md_theme'
 
 function escape_html(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -110,9 +113,12 @@ type Props = {
   on_pin: () => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
+  appearance: Appearance
+  font_set: boolean
+  on_appearance: (change: Partial<Appearance>) => void
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance, font_set, on_appearance }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -135,6 +141,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   const seenPalette = useRef(paletteRequest)
   const [palette, setPalette] = useState(false)
   const [quick, setQuick] = useState(false)
+  const [themeBusy, setThemeBusy] = useState(false)
 
   // 내용이 바뀌어도 읽던 위치를 유지한다
   useLayoutEffect(() => {
@@ -214,7 +221,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   const on_pane_move = (e: React.MouseEvent) => {
     if (pinned) return
     const top = paneRef.current!.getBoundingClientRect().top
-    if (e.clientY - top <= (revealed ? 38 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
+    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
   }
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
@@ -282,7 +289,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     if (/^https?:\/\//i.test(href)) void open_link(href)
   }
   const floating = !pinned
-  const shown = revealed || typing || palette
+  const shown = revealed || typing || palette || themeBusy
   return (
     <div className="md-pane" ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
       {missing && <div className="md-missing">{missing}</div>}
@@ -293,6 +300,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
+        <MdThemeBar value={appearance} font_set={font_set} on_change={on_appearance} on_busy={setThemeBusy} />
         {palette && (
           <div className="palette-slot">
             <CommandPalette drop="down" get_history={get_history} quick={quick ? '' : undefined}
@@ -307,7 +315,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
           on_escape={() => { setQuery(''); inputRef.current?.blur() }}
           on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
       </div>
-      <div className="markdown-body" ref={bodyRef} onClick={on_click}
+      <div className="markdown-body" ref={bodyRef} onClick={on_click} style={md_style(appearance)}
         onScroll={e => { if (!holding.current) scrollTop.current = e.currentTarget.scrollTop }}
         dangerouslySetInnerHTML={{ __html: html }} />
     </div>

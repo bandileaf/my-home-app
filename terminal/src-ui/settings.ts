@@ -38,7 +38,10 @@ export type ProfileSettings = ProfileOptions & {
   hidden?: boolean
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
+  pinToolbar?: false // 마크다운 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
 }
+// 마크다운 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
+export const markdown_id = 'markdown'
 export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
 export type QuickPalette = typeof quick_palettes[number]
 export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
@@ -125,6 +128,7 @@ function normalize_profile(raw: unknown): ProfileSettings {
     if (r[key] === true) out[key] = true
   }
   if (r.palette === true) out.palette = true
+  if (r.pinToolbar === false) out.pinToolbar = false
   if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
 }
@@ -169,6 +173,14 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
   // 저장된 순서가 먼저, 순서에 없는 프로필(새로 생긴 것)은 원래 순서대로 뒤에 붙는다
   const rank = (id: string) => { const i = settings.profileOrder.indexOf(id); return i < 0 ? Infinity : i }
   return all.map((p, i) => ({ p, i })).sort((a, b) => (rank(a.p.id) - rank(b.p.id)) || (a.i - b.i)).map(x => x.p)
+}
+
+export const markdown_defaults: Appearance = {
+  fontFamily: "'Segoe UI', 'Malgun Gothic', sans-serif",
+  fontSize: 14,
+  fontWeight: 400,
+  scheme: 'Dark+',
+  cursorStyle: 'bar',
 }
 
 export type TerminalOptions = Appearance & {

@@ -4,6 +4,7 @@ import type { FontFamily } from '../bridge'
 import type { Appearance, CursorStyle } from '../settings'
 import { resolve_theme } from '../terminal/appearance'
 import { scheme_names, schemes } from '../terminal/theme'
+import { md_style } from '../markdown/md_theme'
 
 type Props = {
   value: Appearance
@@ -11,6 +12,7 @@ type Props = {
   on_change: (change: Partial<Appearance>) => void
   on_reset: (keys: (keyof Appearance)[]) => void
   fonts: FontFamily[]
+  markdown?: boolean // 마크다운 프로필: 미리보기를 문서 모양으로, 커서 항목은 숨긴다
 }
 
 const swatch_keys = [
@@ -25,6 +27,40 @@ function SchemeChip({ name }: { name: string }) {
       <span className="scheme-grid">{swatch_keys.map(k => <i key={k} style={{ background: theme[k] }} />)}</span>
       <span className="scheme-name">{name}</span>
     </span>
+  )
+}
+
+// 색 구성표 고르기 (설정 화면과 마크다운 도구 줄이 같이 쓴다)
+export function SchemePicker({ value, on_pick, on_open }: { value: string; on_pick: (name: string) => void; on_open?: (open: boolean) => void }) {
+  const [open, setOpen] = useState(false)
+  const set_open = (v: boolean) => { setOpen(v); on_open?.(v) }
+  return (
+    <div className="scheme-select"
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) set_open(false) }}>
+      <button className="scheme-current" data-field="scheme" onClick={() => set_open(!open)}>
+        <SchemeChip name={value} /><ChevronDown size={15} />
+      </button>
+      {open && (
+        <div className="scheme-list">
+          {scheme_names.map(name => (
+            <button key={name} data-scheme={name} className={name === value ? 'on' : ''}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => { on_pick(name); set_open(false) }}>
+              <SchemeChip name={name} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MarkdownPreview({ value }: { value: Appearance }) {
+  return (
+    <div className="md-preview" style={md_style(value)}>
+      <h3 style={{ color: 'var(--md-h)' }}>제목 예시</h3>
+      본문 글자입니다. <a style={{ color: 'var(--md-link)' }}>링크</a>와 <code style={{ background: 'var(--md-code)' }}>code</code> 예시입니다.
+    </div>
   )
 }
 
@@ -64,8 +100,7 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
   )
 }
 
-export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: Props) {
-  const [schemeOpen, setSchemeOpen] = useState(false)
+export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false)
   const [fontsOpen, setFontsOpen] = useState(false)
   const [allFonts, setAllFonts] = useState(false)
@@ -90,7 +125,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: 
 
   return (
     <div className="appearance">
-      <Preview value={value} />
+      {markdown ? <MarkdownPreview value={value} /> : <Preview value={value} />}
       <h2>텍스트</h2>
       <div className="card expander">
         <div className="expander-head static">
@@ -98,23 +133,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: 
             <b>색 구성표{reset('scheme', 'foreground', 'background', 'selectionBackground')}</b>
             <small>확장하여 전경, 배경 및 선택 배경을 재정의합니다.</small>
           </div>
-          <div className="scheme-select"
-            onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSchemeOpen(false) }}>
-            <button className="scheme-current" data-field="scheme" onClick={() => setSchemeOpen(v => !v)}>
-              <SchemeChip name={value.scheme} /><ChevronDown size={15} />
-            </button>
-            {schemeOpen && (
-              <div className="scheme-list">
-                {scheme_names.map(name => (
-                  <button key={name} data-scheme={name} className={name === value.scheme ? 'on' : ''}
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => { on_change({ scheme: name }); setSchemeOpen(false) }}>
-                    <SchemeChip name={name} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />
           <button data-field="colors" title="색 재정의" onClick={() => setColorsOpen(v => !v)}>
             {colorsOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
           </button>
@@ -162,11 +181,13 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: 
         <select data-field="fontWeight" value={value.fontWeight} onChange={e => on_change({ fontWeight: Number(e.target.value) })}>
           <option value={300}>얇게</option><option value={400}>보통</option><option value={500}>중간</option><option value={700}>굵게</option>
         </select>)}
+      {!markdown && <>
       <h2>커서</h2>
       {row('cursorStyle', '커서 모양', '입력 위치에 표시되는 커서입니다.',
         <select value={value.cursorStyle} onChange={e => on_change({ cursorStyle: e.target.value as CursorStyle })}>
           <option value="bar">막대</option><option value="block">상자</option><option value="underline">밑줄</option>
         </select>)}
+      </>}
     </div>
   )
 }

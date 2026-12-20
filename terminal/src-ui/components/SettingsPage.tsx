@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, Copy, FileJson, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
+import { ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, list_all_profiles, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { default_settings, list_all_profiles, markdown_defaults, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -39,6 +39,7 @@ const sections = [
   { name: '작업', icon: glyph('\uE765') },
 ]
 const add_page = 'add'
+const md_page = 'markdown'
 
 function Toggle({ value, on_change, field }: { value: boolean; on_change: (v: boolean) => void; field?: string }) {
   return (
@@ -356,6 +357,19 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         </div>
         <button className="primary action" onClick={() => { const p = profiles.find(p => p.id === source) ?? profiles[0]; if (p) add_profile(p) }}><Copy size={16} />중복</button>
       </>)
+  } else if (page === md_page) {
+    const md_own: ProfileSettings = draft.profiles[markdown_id] ?? {}
+    body = (
+      <>
+        <h1>마크다운</h1>
+        {cards([{ title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 문서 위쪽에 마우스를 올릴 때만 나타납니다.',
+          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> }])}
+        <AppearanceEditor key={`md-${revision}`} fonts={fonts} markdown
+          value={resolve_appearance(markdown_defaults, md_own)}
+          is_set={key => md_own[key] !== undefined}
+          on_change={change => patch_profile(markdown_id, change)}
+          on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
+      </>)
   } else if (editing !== null) {
     const heading = custom ? own.name || '이름 없음' : target?.name
     body = sub ? (
@@ -486,6 +500,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
           {sections.map(s => nav_item(s.name, s.name, s.icon))}
           {!compact && <div className="nav-group">프로필</div>}
           {profiles.map((p, i) => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} admin={draft.profiles[p.id]?.admin} size={18} />, i))}
+          {nav_item(md_page, '마크다운', <FileText size={18} />)}
           {nav_item(add_page, '새 프로필 추가', <Plus size={18} />)}
         </nav>
         <section>{body}</section>

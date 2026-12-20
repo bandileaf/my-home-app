@@ -7,7 +7,7 @@ import { read_find_options, write_find_options, type FindOptions } from './compo
 import { MarkdownPane } from './markdown/MarkdownPane'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
-import { default_settings, list_all_profiles, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
+import { default_settings, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
@@ -96,12 +96,9 @@ export function App() {
   // 터미널·문서 찾기가 같이 쓰는 검색 옵션 (대소문자, 단어, 정규식)
   const [findOptions, setFindOptions] = useState<FindOptions>(read_find_options)
   const update_find_options = (next: FindOptions) => { write_find_options(next); setFindOptions(next) }
-  const [mdPinned, setMdPinned] = useState(() => localStorage.getItem('terminal.mdToolbarPinned') !== '0')
-  const toggle_md_pin = () => {
-    const next = !mdPinned
-    localStorage.setItem('terminal.mdToolbarPinned', next ? '1' : '0')
-    setMdPinned(next)
-  }
+  // 시작할 때 고정할지는 설정(마크다운 프로필)이 정하고, 도구 줄의 고정 버튼은 이번 실행 동안만 바꾼다
+  const [mdPinned, setMdPinned] = useState(true)
+  const toggle_md_pin = () => setMdPinned(v => !v)
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
@@ -167,6 +164,7 @@ export function App() {
       setDetected(found)
       setElevated(info.elevated)
       setSettings(saved)
+      setMdPinned(saved.profiles[markdown_id]?.pinToolbar !== false)
       setLoaded(true)
       const all = list_all_profiles(found, saved)
       const asked = all.find(p => p.id === info.profile)
@@ -208,6 +206,10 @@ export function App() {
   const altSpaceUsed = Object.values(bindings).includes('alt+Space')
   useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
   // 포커스된 터미널의 프로필이 끈 팔레트 키는 앱이 쓰지 않고 프로그램에 돌려준다
+  const mdOwn = shown.profiles[markdown_id] ?? {}
+  const mdAppearance = resolve_appearance(markdown_defaults, mdOwn)
+  const update_md_appearance = (change: Partial<Appearance>) =>
+    apply({ ...settings, profiles: { ...settings.profiles, [markdown_id]: { ...settings.profiles[markdown_id], ...change } } })
   const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] ?? {} : undefined
   const releasedActions = !activeOptions ? [] : [...(activeOptions.palette !== true ? ['commandPalette'] : []), ...((activeOptions.quickPalette ?? 'off') === 'off' ? ['quickPalette'] : [])]
   const releasedChords = releasedActions.map(id => bindings[id]).filter(Boolean)
@@ -397,7 +399,8 @@ export function App() {
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pinned={mdPinned} on_pin={toggle_md_pin}
-              findOptions={findOptions} on_find_options={update_find_options} />
+              findOptions={findOptions} on_find_options={update_find_options}
+              appearance={mdAppearance} font_set={mdOwn.fontFamily !== undefined} on_appearance={update_md_appearance} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
