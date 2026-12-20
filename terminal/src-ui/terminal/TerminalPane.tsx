@@ -175,7 +175,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       if (performance.now() < ignoreUntil) return
       activity = true
       window.clearTimeout(activityTimer)
-      activityTimer = window.setTimeout(() => { activity = false; refresh_busy() }, 3000)
+      activityTimer = window.setTimeout(() => { activity = false; refresh_busy() }, 1500)
       refresh_busy()
     }
     const note_title = (title: string) => {
