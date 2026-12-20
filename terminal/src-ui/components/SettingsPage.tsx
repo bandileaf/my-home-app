@@ -27,7 +27,7 @@ const action_help: Record<string, string> = {
   prevMonitor: '창을 이전 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
 }
 
-type Item = { title: string; description: string; control: ReactNode }
+type Item = { title: string; description: string; control: ReactNode; below?: ReactNode } // below: 카드 아래에 전체 폭으로 놓는 줄
 type Sub = '' | '모양' | '터미널 에뮬레이션' | '고급'
 
 // Windows Terminal 설정과 같은 Segoe Fluent 아이콘
@@ -284,15 +284,11 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       control: <input type="text" data-field="name" disabled={!custom} value={custom ? own.name ?? '' : target.name} onChange={e => patch_profile(editing, { name: e.target.value })} /> },
     ...(custom ? [{ title: '명령줄', description: '실행할 프로그램과 옵션',
       control: (
-        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: 10, rowGap: 6, width: 420, maxWidth: '100%' }}>
-          <span />
-          <div className="field-row">
-            <input type="text" data-field="commandline" style={{ flex: 1 }} value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
-            <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
-          </div>
-          <span className="muted">옵션</span>
-          <input type="text" data-field="arguments" style={{ width: '100%' }} value={own.arguments ?? ''} onChange={e => patch_profile(editing, { arguments: e.target.value || undefined })} />
-        </div>) }] : []),
+        <div className="field-row" style={{ width: 420, maxWidth: '100%' }}>
+          <input type="text" data-field="commandline" style={{ flex: 1 }} value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
+          <button className="secondary" onClick={browse('program', path => patch_profile(editing, { commandline: `"${path}"` }))}>찾아보기</button>
+        </div>),
+      below: <input type="text" data-field="arguments" style={{ width: '100%', maxWidth: '100%' }} value={own.arguments ?? ''} onChange={e => patch_profile(editing, { arguments: e.target.value || undefined })} /> }] : []),
     cwd_item,
     { title: '프로그램이 보낸 제목 따르기', description: '켜면 실행 중인 프로그램(예: Claude)이 정한 제목이 탭에 표시됩니다.',
       control: <Toggle field="followTitle" value={!!own.followTitle} on_change={v => patch_profile(editing, { followTitle: v || undefined })} /> },
@@ -337,6 +333,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
     <div className="card" key={i.title}>
       <div className="card-text"><b>{i.title}</b><small>{i.description}</small></div>
       {i.control}
+      {i.below && <div style={{ flexBasis: '100%' }}>{i.below}</div>}
     </div>
   ))
   const links = (names: Exclude<Sub, ''>[]) => names.map(name => (
