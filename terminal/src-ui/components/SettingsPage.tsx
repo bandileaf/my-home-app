@@ -282,9 +282,9 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   const profile_items: Item[] = !editing || !target ? [] : [
     { title: '이름', description: '드롭다운에 표시되는 프로필의 이름입니다.',
       control: <input type="text" data-field="name" disabled={!custom} value={custom ? own.name ?? '' : target.name} onChange={e => patch_profile(editing, { name: e.target.value })} /> },
-    ...(custom ? [{ title: '명령줄', description: '실행할 프로그램입니다. 옵션은 아래 칸에 나눠 적을 수 있습니다.',
+    ...(custom ? [{ title: '명령줄', description: '실행할 프로그램과 옵션',
       control: (
-        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: 10, rowGap: 6, width: 580, maxWidth: '100%' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: 10, rowGap: 6, width: 420, maxWidth: '100%' }}>
           <span />
           <div className="field-row">
             <input type="text" data-field="commandline" style={{ flex: 1 }} value={own.commandline ?? ''} onChange={e => patch_profile(editing, { commandline: e.target.value })} />
