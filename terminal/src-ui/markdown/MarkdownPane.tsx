@@ -114,11 +114,10 @@ type Props = {
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
   appearance: Appearance
-  font_set: boolean
   on_appearance: (change: Partial<Appearance>) => void
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance, font_set, on_appearance }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance, on_appearance }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -300,7 +299,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
-        <MdThemeBar value={appearance} font_set={font_set} on_change={on_appearance} on_busy={setThemeBusy} />
+        <MdThemeBar value={appearance} on_change={on_appearance} on_busy={setThemeBusy} />
         {palette && (
           <div className="palette-slot">
             <CommandPalette drop="down" get_history={get_history} quick={quick ? '' : undefined}

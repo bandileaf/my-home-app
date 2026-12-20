@@ -400,7 +400,7 @@ export function App() {
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pinned={mdPinned} on_pin={toggle_md_pin}
               findOptions={findOptions} on_find_options={update_find_options}
-              appearance={mdAppearance} font_set={mdOwn.fontFamily !== undefined} on_appearance={update_md_appearance} />
+              appearance={mdAppearance} on_appearance={update_md_appearance} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {

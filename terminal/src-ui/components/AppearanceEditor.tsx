@@ -5,6 +5,7 @@ import type { Appearance, CursorStyle } from '../settings'
 import { resolve_theme } from '../terminal/appearance'
 import { scheme_names, schemes } from '../terminal/theme'
 import { md_style } from '../markdown/md_theme'
+import { FontCombo } from './FontCombo'
 
 type Props = {
   value: Appearance
@@ -102,8 +103,6 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
 
 export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false)
-  const [fontsOpen, setFontsOpen] = useState(false)
-  const [allFonts, setAllFonts] = useState(false)
   const theme = resolve_theme(value)
   const colors = {
     foreground: { label: '전경', color: theme.foreground },
@@ -121,7 +120,6 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
       {control}
     </div>
   )
-  const listed = fonts.filter(f => allFonts || f.monospaced)
 
   return (
     <div className="appearance">
@@ -153,27 +151,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
         )}
       </div>
       {row('fontFamily', '글꼴 스타일', '여러 글꼴을 ASCII 쉼표로 구분하여 사용할 수 있습니다.',
-        <div className="field">
-          <div className="combo">
-            <input type="text" data-field="fontFamily" value={value.fontFamily}
-              onFocus={() => setFontsOpen(true)} onBlur={() => setFontsOpen(false)} onClick={() => setFontsOpen(true)}
-              onKeyDown={e => { if (e.key === 'Escape' || e.key === 'Enter') setFontsOpen(false) }}
-              onChange={e => on_change({ fontFamily: e.target.value })} />
-            {fontsOpen && listed.length > 0 && (
-              <ul className="combo-list">
-                {listed.map(f => (
-                  <li key={f.name} data-font={f.name} style={{ fontFamily: `'${f.name}'` }}
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => { on_change({ fontFamily: f.name }); setFontsOpen(false) }}>{f.name}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <label className="check">
-            <input type="checkbox" data-field="allFonts" checked={allFonts} onChange={e => setAllFonts(e.target.checked)} />
-            모든 글꼴 표시
-          </label>
-        </div>)}
+        <FontCombo value={value.fontFamily} fonts={fonts} on_change={v => on_change({ fontFamily: v })} all_fonts_default={markdown} />)}
       {row('fontSize', '글꼴 크기', '글꼴의 크기(포인트 단위)입니다.',
         <NumberInput field="fontSize" step={0.5} value={Math.round(value.fontSize * 75) / 100}
           on_commit={pt => { if (pt !== undefined && pt >= 6 && pt <= 30) on_change({ fontSize: Math.round(pt / 0.75 * 100) / 100 }) }} />)}
