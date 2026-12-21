@@ -62,7 +62,7 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
           }}
           onChange={e => { setTyped(true); setActive(-1); set_open(true); on_change(e.target.value) }} />
         {open && (listed.length > 0 || check_in_list) && (
-          <ul className="combo-list" ref={listRef}>
+          <ul className="combo-list font-list" ref={listRef}>
             {check_in_list && <li className="muted" onMouseDown={e => e.preventDefault()}>{checkbox}</li>}
             {listed.map((f, i) => (
               <li key={f.name} data-font={f.name} className={'font-item' + (i === active ? ' active selected' : '')}
