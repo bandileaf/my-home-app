@@ -77,9 +77,9 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
               <li key={f.name} data-font={f.name} className={'font-item' + (i === active ? ' active selected' : '')}
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => pick(f.name)}>
-                <span className="font-name">{f.name}</span>
+                <span className="font-name" style={{ fontFamily: `'${f.name}'` }}>{f.name}</span>
                 <span className="font-sample" style={{ fontFamily: `'${f.name}'` }}>{f.korean ?? '바른글씨'}</span>
-                <span className="font-sample" style={{ fontFamily: `'${f.name}'` }}>1234</span>
+                <span className="font-sample" style={{ fontFamily: `'${f.name}'` }}>0123</span>
               </li>
             ))}
           </ul>
