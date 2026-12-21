@@ -91,8 +91,8 @@ export function sort_json_keys(text: string, indent: Indent): string {
 
 const by_name = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
-export type LineOp = 'asc' | 'desc' | 'unique'
-// 선택한 줄들(선택이 없으면 문서 전체)을 정렬하거나 중복을 없앤다
+export type LineOp = 'asc' | 'desc'
+// 선택한 줄들(선택이 없으면 문서 전체)을 정렬한다
 export function change_lines(view: EditorView, op: LineOp) {
   const { doc, selection } = view.state
   const sel = selection.main
@@ -101,8 +101,7 @@ export function change_lines(view: EditorView, op: LineOp) {
   const lines = doc.sliceString(from, to).split('\n')
   // 문서 끝의 줄바꿈은 정렬에 끼지 않고 그대로 끝에 남긴다
   const tail = to === doc.length && lines.length > 1 && lines[lines.length - 1] === '' ? lines.pop() : undefined
-  const out = op === 'unique' ? lines.filter((l, i) => lines.indexOf(l) === i)
-    : [...lines].sort((a, b) => op === 'asc' ? by_name(a, b) : by_name(b, a))
+  const out = [...lines].sort((a, b) => op === 'asc' ? by_name(a, b) : by_name(b, a))
   if (tail !== undefined) out.push(tail)
   view.dispatch({ changes: { from, to, insert: out.join('\n') } })
 }

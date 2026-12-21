@@ -30,6 +30,11 @@ export const write_autostart = (enabled: boolean) => invoke<void>('write_autosta
 export const minimize_window = () => getCurrentWindow().minimize()
 export const maximize_window = () => getCurrentWindow().toggleMaximize()
 export const close_window = () => getCurrentWindow().close()
+/** 창을 닫으려 할 때 부른다. false 를 돌려주면 닫지 않는다 */
+export function on_close_requested(allow: () => boolean): () => void {
+  const un = getCurrentWindow().onCloseRequested(e => { if (!allow()) e.preventDefault() })
+  return () => void un.then(f => f())
+}
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
 export const show_window = () => invoke<void>('show_main_window')
 
@@ -90,7 +95,7 @@ export function on_markdown_changed(handler: (path: string) => void): () => void
  */
 export function on_files_dropped(handler: (paths: string[]) => void): () => void {
   const has_files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
-  const on_over = (e: DragEvent) => { if (has_files(e)) e.preventDefault() }
+  const on_over = (e: DragEvent) => { if (has_files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'link' } }
   const on_drop = (e: DragEvent) => {
     if (!has_files(e)) return
     e.preventDefault()

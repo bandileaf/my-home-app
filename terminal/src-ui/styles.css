@@ -377,3 +377,6 @@ button:hover { background: #3a3a3a; }
 .ed-status select, .ed-status button { background: transparent; color: inherit; border: 0; border-radius: 0; font: inherit; appearance: none; field-sizing: content; cursor: pointer; }
 .ed-status select:hover, .ed-status button:hover { background: #ffffff1c; color: var(--accent); }
 .ed-status select option, .ed-status select optgroup { background: #252526; color: #ddd; }
+
+.tab-dirty { flex-shrink: 0; margin-left: -4px; font-size: 10px; line-height: 1; color: var(--accent); }
+.pane-title .tab-dirty { margin-left: 4px; }

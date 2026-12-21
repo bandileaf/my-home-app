@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -135,6 +135,8 @@ export function App() {
   const shown = merge_preview(settings, preview)
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
   const cellDrag = use_cell_drag(stageRef, state.tabs,
     (a, b) => setState(s => swap_tabs(s, a, b)),
     (id, side) => {
@@ -336,6 +338,11 @@ export function App() {
     }
     // 실행할 때 넘긴 .md 파일 (family_terminal.exe 문서.md)
     void read_window_info().then(info => info.files.forEach(p => void open_markdown(p)), () => {})
+    // 저장하지 않은 편집 탭이 있으면 창을 닫기 전에 묻는다
+    const stop_close = on_close_requested(() => {
+      const dirty = stateRef.current.tabs.filter(t => t.kind === 'editor' && t.dirty)
+      return dirty.length === 0 || window.confirm(`저장하지 않은 변경이 있습니다 (${dirty.map(t => t.name).join(', ')}). 저장하지 않고 닫을까요?`)
+    })
     const stop_drop = on_files_dropped(paths => paths.filter(p => is_markdown_path(p) || is_editor_path(p)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
       if (is_editor_path(path)) {
@@ -350,7 +357,7 @@ export function App() {
         () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 마지막으로 읽은 내용을 보여 줍니다.' })),
       )
     })
-    return () => { stop_drop(); stop_change() }
+    return () => { stop_drop(); stop_close(); stop_change() }
   }, [])
 
   const tabCount = state.tabs.length
@@ -363,7 +370,7 @@ export function App() {
   const terminals = state.tabs.filter(t => t.kind === 'terminal')
   const titled = state.tabs.map(t => t.kind === 'terminal'
     ? { ...t, name: (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
-    : t.kind === 'editor' && t.dirty ? { ...t, name: `${t.name} ●` } : t)
+    : t)
   const active = state.tabs.find(t => t.id === state.activeId)
   // 편집기는 기본 프로필의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 같이 움직인다)
   const edAppearance = resolve_options(shown, shown.defaultProfile)
@@ -474,7 +481,7 @@ export function App() {
             onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
             {split && (
               <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                <FileCode size={13} /><span>{tab.dirty ? `${tab.name} ●` : tab.name}</span>
+                <FileCode size={13} /><span>{tab.name}</span>{tab.dirty && <span className="tab-dirty">●</span>}
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}

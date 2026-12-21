@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, ListX, RefreshCw, Save } from 'lucide-react'
+import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, RefreshCw, Save } from 'lucide-react'
 import {
   EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
@@ -172,7 +172,6 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <>
             <button title="Sort lines (selection or all)" onClick={with_view(v => change_lines(v, 'asc'))}><ArrowDownAZ size={18} /></button>
             <button title="Sort lines descending" onClick={with_view(v => change_lines(v, 'desc'))}><ArrowUpZA size={18} /></button>
-            <button title="Remove duplicate lines" onClick={with_view(v => change_lines(v, 'unique'))}><ListX size={18} /></button>
           </>
         )}
       </div>
