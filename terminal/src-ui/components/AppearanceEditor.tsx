@@ -61,6 +61,10 @@ function MarkdownPreview({ value }: { value: Appearance }) {
     <div className="md-preview" style={md_style(value)}>
       <h3 style={{ color: 'var(--md-h)' }}>제목 예시</h3>
       본문 글자입니다. <a style={{ color: 'var(--md-link)' }}>링크</a>와 <code style={{ background: 'var(--md-code)' }}>code</code> 예시입니다.
+      <p style={{ margin: '10px 0 4px' }}>코드 예시</p>
+      <pre style={{ background: 'var(--md-pre)', borderColor: 'var(--md-line)' }}><code>{'function add(a: number, b: number) {\n  return a + b\n}'}</code></pre>
+      <p style={{ margin: '10px 0 4px' }}>실행 예시</p>
+      <pre style={{ background: 'var(--md-pre)', borderColor: 'var(--md-line)' }}><code>{'$ npm install\n$ npm run build\nPS C:\\> claude --resume'}</code></pre>
     </div>
   )
 }

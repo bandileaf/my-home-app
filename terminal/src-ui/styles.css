@@ -355,6 +355,9 @@ button:hover { background: #3a3a3a; }
 .md-preview { margin: 0 0 14px; padding: 14px 18px; border-radius: 6px; line-height: 1.65; }
 .md-preview h3 { margin: 0 0 6px; font-size: 1.4em; }
 .md-preview code { padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+.md-preview p { margin: 0; }
+.md-preview pre { margin: 0 0 6px; padding: 10px 12px; border: 1px solid; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
+.md-preview pre code { background: none !important; padding: 0; font-size: .92em; }
 .md-font .combo-list li.muted { display: block; padding: 6px 10px; }
 .md-font .combo-list li.muted .check { white-space: nowrap; gap: 8px; }
 .md-font .combo-list li.muted .check input { flex: none; width: 16px; height: 16px; margin: 0; }
