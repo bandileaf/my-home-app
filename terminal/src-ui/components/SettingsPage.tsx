@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
+import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_lines_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -40,6 +40,7 @@ const sections = [
 ]
 const add_page = 'add'
 const md_page = 'markdown'
+const json_page = 'json'
 
 function Toggle({ value, on_change, field }: { value: boolean; on_change: (v: boolean) => void; field?: string }) {
   return (
@@ -49,6 +50,15 @@ function Toggle({ value, on_change, field }: { value: boolean; on_change: (v: bo
       <i />
     </label>
   )
+}
+
+// 확장자 목록 입력칸: 쉼표로 이어 쓴다. 입력을 마치면(포커스를 잃거나 Enter) 다듬어서 알린다
+function ExtensionsInput({ value, field, on_commit }: { value: string[]; field: string; on_commit: (list: string[]) => void }) {
+  const [text, setText] = useState(value.join(', '))
+  useEffect(() => { setText(value.join(', ')) }, [value.join(',')])  // eslint-disable-line react-hooks/exhaustive-deps
+  const commit = () => { const list = clean_extensions(text) ?? []; setText(list.join(', ')); on_commit(list) }
+  return <input type="text" data-field={field} value={text} spellCheck={false} placeholder="예: md, markdown"
+    onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
 function format_env(env: Record<string, string> | undefined): string {
@@ -86,6 +96,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
     const saved = settings.profiles[markdown_id]
     setDraft(d => ({ ...d, profiles: { ...d.profiles, [markdown_id]: { ...d.profiles[markdown_id], ...Object.fromEntries(markdown_appearance_keys.map(k => [k, saved?.[k]])) } } }))
   }, [md_saved])  // eslint-disable-line react-hooks/exhaustive-deps
+  // Ctrl+= 로 바뀐 JSON 글꼴 크기도 편집 중인 값에 반영한다
+  const json_saved = JSON.stringify(json_appearance_keys.map(k => settings.profiles[json_id]?.[k]))
+  useEffect(() => {
+    const saved = settings.profiles[json_id]
+    setDraft(d => ({ ...d, profiles: { ...d.profiles, [json_id]: { ...d.profiles[json_id], ...Object.fromEntries(json_appearance_keys.map(k => [k, saved?.[k]])) } } }))
+  }, [json_saved])  // eslint-disable-line react-hooks/exhaustive-deps
   const [revision, setRevision] = useState(0)
   const [autostart, setAutostart] = useState(false)
   const [savedAutostart, setSavedAutostart] = useState(false)
@@ -369,7 +385,10 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       <>
         <h1>마크다운</h1>
         {cards([{ title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 문서 위쪽에 마우스를 올릴 때만 나타납니다.',
-          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> }])}
+          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> },
+        { title: '여는 확장자', description: '이 확장자의 파일을 마크다운 미리보기로 엽니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
+          control: <ExtensionsInput field="markdown-extensions" value={md_own.extensions ?? markdown_extensions_default}
+            on_commit={list => patch_profile(markdown_id, { extensions: list })} /> }])}
         <AppearanceEditor key={`md-${revision}`} fonts={fonts} markdown
           value={resolve_appearance(markdown_defaults, md_own)}
           code_theme={md_own.codeTheme ?? code_theme_default}
@@ -377,6 +396,25 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
           is_set={key => md_own[key] !== undefined}
           on_change={change => patch_profile(markdown_id, change)}
           on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
+      </>)
+  } else if (page === json_page) {
+    const json_own: ProfileSettings = draft.profiles[json_id] ?? {}
+    body = (
+      <>
+        <h1>JSON</h1>
+        {cards([
+          { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(정리, 줄이기, 접기, 문법 검사)로 엽니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
+            control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
+              on_commit={list => patch_profile(json_id, { extensions: list })} /> },
+          { title: 'JSON Lines 확장자', description: 'JSON 값이 여러 개 이어진 파일(한 줄에 하나 또는 여러 줄에 걸친 레코드)입니다. 정리·줄이기·검사를 레코드마다 합니다.',
+            control: <ExtensionsInput field="json-lines-extensions" value={json_own.linesExtensions ?? json_lines_default}
+              on_commit={list => patch_profile(json_id, { linesExtensions: list })} /> },
+        ])}
+        <AppearanceEditor key={`json-${revision}`} fonts={fonts} json
+          value={resolve_appearance(json_defaults, json_own)}
+          is_set={key => json_own[key] !== undefined}
+          on_change={change => patch_profile(json_id, change)}
+          on_reset={keys => patch_profile(json_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
       </>)
   } else if (editing !== null) {
     const heading = custom ? own.name || '이름 없음' : target?.name
@@ -509,6 +547,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
           {!compact && <div className="nav-group">프로필</div>}
           {profiles.map((p, i) => nav_item(`profile:${p.id}`, p.name, <ProfileIcon id={p.id} icon={draft.profiles[p.id]?.icon} admin={draft.profiles[p.id]?.admin} size={18} />, i))}
           {nav_item(md_page, '마크다운', <FileText size={18} />)}
+          {nav_item(json_page, 'JSON', <Braces size={18} />)}
           {nav_item(add_page, '새 프로필 추가', <Plus size={18} />)}
         </nav>
         <section>{body}</section>

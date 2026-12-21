@@ -9,13 +9,6 @@ use std::path::Path;
 
 const MAX_TEXT: u64 = 200 * 1024 * 1024;
 
-pub fn is_editable(path: &Path) -> bool {
-    matches!(
-        path.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref(),
-        Some("txt") | Some("json") | Some("jsonc") | Some("jsonl") | Some("ndjson") | Some("log")
-    )
-}
-
 // 화면과 주고받는 인코딩 이름. cp949 는 encoding_rs 의 EUC-KR(= windows-949)이다
 fn find_encoding(name: &str) -> Option<&'static Encoding> {
     match name {
@@ -42,9 +35,6 @@ struct Meta {
 /// 응답 바이트: [메타 JSON 길이(4바이트, 리틀엔디언)][메타 JSON][UTF-8 본문]
 pub fn read(path: &str, forced: Option<&str>) -> Result<Vec<u8>, String> {
     let file = Path::new(path);
-    if !is_editable(file) {
-        return Err("텍스트(.txt, .log)와 JSON(.json, .jsonc, .jsonl, .ndjson) 파일만 열 수 있습니다".into());
-    }
     let size = std::fs::metadata(file).map_err(|e| e.to_string())?.len();
     if size > MAX_TEXT {
         return Err("파일이 200MB 를 넘습니다".into());
@@ -87,9 +77,6 @@ fn decode(bytes: &[u8], forced: Option<&str>) -> Result<(String, String, bool), 
 
 /// 저장. 고른 인코딩으로 표현할 수 없는 글자가 있으면 "UNMAPPABLE" 로 시작하는 오류를 돌려주고 아무것도 쓰지 않는다
 pub fn write(path: &str, text: &[u8], encoding: &str, eol: &str, bom: bool) -> Result<(), String> {
-    if !is_editable(Path::new(path)) {
-        return Err("텍스트(.txt, .log)와 JSON(.json, .jsonc, .jsonl, .ndjson) 파일만 저장할 수 있습니다".into());
-    }
     let text = std::str::from_utf8(text).map_err(|_| "화면의 글을 읽지 못했습니다")?;
     let body = if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text.to_string() };
     let body = if eol == "crlf" { body.replace('\n', "\r\n") } else { body };

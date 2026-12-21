@@ -6,6 +6,7 @@ import { code_themes, type Appearance, type CursorStyle } from '../settings'
 import { resolve_theme } from '../terminal/appearance'
 import { scheme_names, schemes } from '../terminal/theme'
 import { md_style } from '../markdown/md_theme'
+import { editor_vars } from '../editor/ed_theme'
 import { FontCombo } from './FontCombo'
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
   on_reset: (keys: (keyof Appearance)[]) => void
   fonts: FontFamily[]
   markdown?: boolean // 마크다운 프로필: 미리보기를 문서 모양으로, 커서 항목은 숨긴다
+  json?: boolean // JSON 프로필: 미리보기를 JSON 편집기 모양으로, 커서 항목은 숨긴다
   code_theme?: string // 마크다운 프로필: 코드 블록 색 테마 (색 구성표 옆에 같이 고른다)
   on_code_theme?: (name: string) => void
 }
@@ -63,6 +65,18 @@ const code_samples = [
   { title: '코드 예시', lang: 'typescript', text: 'function add(a: number, b: number) {\n  return a + b // 합계\n}' },
   { title: '실행 예시', lang: 'bash', text: 'npm install\nnpm run build --silent\nclaude --resume "작업"' },
 ]
+
+// JSON 편집기와 같은 색(편집기가 쓰는 변수)으로 그린 예시
+function JsonPreview({ value }: { value: Appearance }) {
+  const c = (name: string, text: string) => <span style={{ color: `var(--ed-${name})` }}>{text}</span>
+  return (
+    <div className="json-preview" style={editor_vars(value)}>
+      {c('punct', '{')}{'\n  '}{c('com', '// 주석 예시')}{'\n  '}{c('prop', '"name"')}{c('punct', ': ')}{c('str', '"family"')}{c('punct', ',')}{'\n  '}
+      {c('prop', '"size"')}{c('punct', ': ')}{c('num', '14')}{c('punct', ',')}{'\n  '}{c('prop', '"active"')}{c('punct', ': ')}{c('bool', 'true')}{c('punct', ',')}{'\n  '}
+      {c('prop', '"tags"')}{c('punct', ': [')}{c('str', '"가나다"')}{c('punct', ', ')}{c('str', '"abc"')}{c('punct', ']')}{'\n'}{c('punct', '}')}
+    </div>
+  )
+}
 
 function MarkdownPreview({ value }: { value: Appearance }) {
   return (
@@ -115,7 +129,7 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
   )
 }
 
-export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown, code_theme, on_code_theme }: Props) {
+export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown, json, code_theme, on_code_theme }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false)
   const theme = resolve_theme(value)
   const colors = {
@@ -172,7 +186,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
   return (
     <div className="appearance">
       {markdown && scheme_card}
-      {markdown ? <MarkdownPreview value={value} /> : <Preview value={value} />}
+      {markdown ? <MarkdownPreview value={value} /> : json ? <JsonPreview value={value} /> : <Preview value={value} />}
       <h2>텍스트</h2>
       {!markdown && scheme_card}
       {row('fontFamily', '글꼴 스타일', '쉼표(,)로 이어 적으면 왼쪽부터 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어갑니다.',
@@ -184,7 +198,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
         <select data-field="fontWeight" value={value.fontWeight} onChange={e => on_change({ fontWeight: Number(e.target.value) })}>
           <option value={300}>얇게</option><option value={400}>보통</option><option value={500}>중간</option><option value={700}>굵게</option>
         </select>)}
-      {!markdown && <>
+      {!markdown && !json && <>
       <h2>커서</h2>
       {row('cursorStyle', '커서 모양', '입력 위치에 표시되는 커서입니다.',
         <select value={value.cursorStyle} onChange={e => on_change({ cursorStyle: e.target.value as CursorStyle })}>

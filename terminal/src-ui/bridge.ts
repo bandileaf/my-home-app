@@ -84,6 +84,8 @@ export const write_text_file = (path: string, text: string, encoding: string, eo
     headers: { 'x-path': encodeURIComponent(path), 'x-encoding': encoding, 'x-eol': eol, 'x-bom': bom ? '1' : '0' },
   })
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
+// 열 수 있는 확장자 목록(설정)을 Rust 에 알린다. markdown: 마크다운, json: JSON 과 JSON Lines
+export const set_open_extensions = (markdown: string[], json: string[]) => invoke<void>('set_open_extensions', { markdown, json })
 export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
 export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })
 

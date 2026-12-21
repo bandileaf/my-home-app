@@ -214,25 +214,32 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `pinToolbar` | `false` | `false` 면 시작할 때 문서 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정 |
+| `extensions` | `string[]` | 마크다운 미리보기로 여는 파일 확장자(점 없이, 소문자). 기본 `["md", "markdown"]`. 끌어다 놓기·실행 인수·명령 팔레트 Open 에 같이 쓰인다. 설정의 "마크다운" 페이지에서 쉼표로 이어 쓴다 |
 | `codeTheme` | 문자열 | 코드 블록의 색 테마(highlight.js 기본 테마). 터미널용 `scheme` 과는 따로 고른다. 기본 `github-dark`. 값: `github-dark`, `atom-one-dark`, `monokai`, `vs2015`, `nord`, `tokyo-night-dark`(어두움) / `github`, `atom-one-light`, `vs`, `intellij-light`(밝음) |
 
-#### 텍스트·JSON 편집 탭
+#### `profiles.json` (JSON 편집 탭)
 
-`.txt` `.log` `.json` `.jsonc` `.jsonl` `.ndjson` 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 설정 키는 따로 없고, 글꼴·글꼴 크기·색 구성표는 기본 프로필(`defaultProfile`)의 것을 따른다(글꼴 크기 키도 같이 움직인다).
+JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 모양과 여는 확장자는 예약된 프로필 `profiles.json` 으로 정하며, 새 탭 목록에는 나오지 않고 설정의 "JSON" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 편집기 탭이 활성이면 터미널·마크다운이 아니라 이 프로필의 크기만 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight`, `scheme`, `foreground`, `background`, `selectionBackground` 는 터미널 프로필과 같은 뜻이며, 값이 없으면 JSON 기본값(`Consolas, D2Coding, Malgun Gothic, monospace`, 14, 400, `VS Code`)을 쓴다. JSON 문법 색(문자열·숫자·키·`true`/`false`)은 고른 색 구성표의 색에서 뽑아 쓴다.
+
+| 키 | 타입 | 설명 |
+|----|------|------|
+| `extensions` | `string[]` | JSON 편집기로 여는 확장자(점 없이, 소문자). 기본 `["json", "jsonc"]` |
+| `linesExtensions` | `string[]` | JSON Lines(레코드 단위)로 여는 확장자. 기본 `["jsonl", "ndjson"]` |
+
+같은 확장자가 여러 목록에 있으면 마크다운, JSON, JSON Lines 순으로 앞선 쪽이 이긴다. 이 목록에 없는 확장자(`.txt` 등)는 열지 않는다.
 
 - 저장은 `Ctrl+S` 또는 도구 줄의 "저장". 저장하지 않은 변경이 있으면 탭 이름 뒤에 `●` 가 붙고, 닫을 때 확인을 묻는다. 인코딩은 BOM → UTF-8 → CP949 → Latin-1 순으로 판별해 열고, 저장할 때 같은 인코딩·줄 끝(CRLF/LF)·BOM 으로 되돌린다.
 - 상태줄에서 저장할 인코딩(UTF-8, UTF-16 LE/BE, CP949, ASCII, Shift_JIS, GBK, Big5, Latin-1)과 줄 끝(LF/CRLF, Linux 용은 LF)을 바꾸고, "다시 열기…"로 다른 인코딩으로 다시 읽을 수 있다. 고른 인코딩으로 표현할 수 없는 글자가 있으면 묻는다(ASCII 는 JSON 이면 문자열 안은 `\uXXXX`, 그 밖은 `?`; 다른 인코딩은 UTF-8 로 저장할지 묻는다).
-- 200MB 까지 열 수 있다. 50MB 를 넘으면 문법 분석·접기를 끄고 일반 텍스트로 열며(편집·찾기·저장·줄 정렬은 그대로), 상태줄에 "큰 파일"로 표시한다.
-- 접기: 모두 접기/펴기, "N단계부터 접기". JSON 은 `{}` `[]` 단위, 텍스트는 들여쓴 덩어리 단위로 접는다.
+- 200MB 까지 열 수 있다. 50MB 를 넘으면 문법 분석·접기를 끄고 열며(편집·찾기·저장·정리·줄이기는 그대로), 상태줄에 "큰 파일"로 표시한다.
+- 접기: 모두 접기/펴기, "N단계부터 접기". `{}` `[]` 단위로 접는다.
 - JSON: "Beautify"(줄바꿈·들여쓰기 2칸/4칸/탭으로 펼침, 주석은 그대로), "Minify"(줄바꿈·공백·주석을 지워 한 줄로. 주석이 있으면 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
 - `.jsonl` `.ndjson`(JSON 값이 여러 개 이어진 파일)도 JSON 과 같은 도구를 쓰되 레코드(바깥 괄호가 닫힐 때까지)마다 적용한다. Beautify 는 레코드마다 펼쳐 빈 줄로 나누고, Minify 는 레코드를 한 줄에 하나로 되돌린다. 문법 오류는 레코드가 시작하는 줄로 알린다. 50MB 를 넘으면 위와 같이 문법 색·접기·실시간 검사는 끈다.
-- 텍스트: 선택한 줄(선택이 없으면 전체)의 "줄 정렬", "역순".
 - 열려 있는 파일이 밖에서 바뀌면, 저장하지 않은 변경이 없을 때는 자동으로 다시 읽고, 있으면 "디스크 내용으로 다시 읽기/내 내용 유지"를 묻는다.
 - 라이브러리는 `terminal/vendor/codemirror`, `terminal/vendor/jsonc-parser` 에 묶어 두었다(`VENDOR.md` 참고).
 
 #### 명령 팔레트 Open
 
-`Open` 은 입력한 경로의 폴더 한 곳(하위는 훑지 않는다)에서 하위 폴더와 열 수 있는 파일(`.md` `.markdown` `.txt` `.log` `.json` `.jsonc` `.jsonl` `.ndjson`)만 보여 준다. `c:\` 를 입력하면 `C:\` 바로 아래를, `c:\workspace` 처럼 있는 폴더를 쓰면 그 안을, 폴더가 아닌 이름(`c:\wor`)은 상위 폴더에서 그 글자로 시작하는 것만 보여 준다. 아무것도 입력하지 않으면 터미널의 현재 폴더, 상대 경로(`.\` `..\` `src\`)는 현재 폴더 기준이다. 폴더가 먼저(이름순), 파일은 최근 수정 순이며 300개까지 보인다. 방향키로 고르고 `Tab` 으로 이름을 채우고, `Enter` 는 파일이면 열고 폴더면 그 안으로 들어간다.
+`Open` 은 입력한 경로의 폴더 한 곳(하위는 훑지 않는다)에서 하위 폴더와 열 수 있는 파일(설정의 `profiles.markdown.extensions`·`profiles.json.extensions`·`profiles.json.linesExtensions` 목록, 기본 `.md` `.markdown` `.json` `.jsonc` `.jsonl` `.ndjson`)만 보여 준다. `c:\` 를 입력하면 `C:\` 바로 아래를, `c:\workspace` 처럼 있는 폴더를 쓰면 그 안을, 폴더가 아닌 이름(`c:\wor`)은 상위 폴더에서 그 글자로 시작하는 것만 보여 준다. 아무것도 입력하지 않으면 터미널의 현재 폴더, 상대 경로(`.\` `..\` `src\`)는 현재 폴더 기준이다. 폴더가 먼저(이름순), 파일은 최근 수정 순이며 300개까지 보인다. 방향키로 고르고 `Tab` 으로 이름을 채우고, `Enter` 는 파일이면 열고 폴더면 그 안으로 들어간다.
 
 "컴퓨터 시작 시 실행"은 이 파일이 아니라 Windows 시작 프로그램 등록으로 저장된다.
 

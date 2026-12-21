@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, RefreshCw, Save } from 'lucide-react'
+import { AlignLeft, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, RefreshCw, Save } from 'lucide-react'
 import {
   EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
   json, keymap, lineNumbers, openSearchPanel, search, searchKeymap, unfoldAll,
 } from 'codemirror'
 import type { Appearance } from '../settings'
-import { bracket_fold, change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, type Indent } from './editor_tools'
+import { bracket_fold, check_json, fold_to_level, format_json, has_comment, jsonc_comments, minify_json, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
 import { confirm_box } from '../bridge'
 import { encodings, encoding_label } from './save_flow'
@@ -15,6 +15,7 @@ import { hide_scroll_bar } from './scroll_bar'
 
 type Props = {
   path: string
+  lines: boolean        // JSON Lines: JSON 값이 여러 개 이어진 파일. 정리·줄이기·검사를 레코드마다 한다
   text: string          // 디스크에 있는 내용(마지막으로 읽거나 저장한 것)
   rev: number           // 값이 바뀌면 편집 중인 내용을 text 로 바꿔 끼운다 (밖에서 바뀐 파일을 다시 읽을 때)
   eol: 'crlf' | 'lf'
@@ -35,18 +36,13 @@ type Props = {
   on_keep: () => void
 }
 
-const is_json_path = (path: string) => /\.(jsonc?|jsonl|ndjson)$/i.test(path)
-// .jsonl/.ndjson: JSON 값이 여러 개 이어진 파일. 정리·줄이기·키 정렬·검사를 레코드마다 한다
-const is_lines_path = (path: string) => /\.(jsonl|ndjson)$/i.test(path)
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
   const handlers = useRef({ on_dirty, on_save })
   handlers.current = { on_dirty, on_save }
-  const is_json = is_json_path(path)
-  const lines = is_lines_path(path)
   const plain = large // 큰 파일은 문법 분석을 쓰지 않는다
   const [dirty, setDirty] = useState(false)
   const [indent, setIndent] = useState<Indent>('2')
@@ -86,7 +82,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
           history(), search({ top: false }),
-          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), ...(lines ? [json(), jsonc_comments, bracket_fold] : is_json ? [json(), jsonc_comments] : [indent_fold])]),
+          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), ...(lines ? [json(), jsonc_comments, bracket_fold] : [json(), jsonc_comments])]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
             ...searchKeymap, ...(plain ? [] : foldKeymap), ...historyKeymap, ...defaultKeymap, indentWithTab,
@@ -94,7 +90,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           EditorView.updateListener.of(u => {
             if (u.docChanged) {
               set_dirty(true)
-              if (is_json && !plain) {
+              if (!plain) {
                 window.clearTimeout(timer)
                 timer = window.setTimeout(() => setProblem(check_json(u.state.doc.toString(), lines)), 300)
               }
@@ -110,7 +106,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     })
     viewRef.current = view
     const show_bar = hide_scroll_bar(view.scrollDOM)
-    if (is_json && !plain) setProblem(check_json(text, lines))
+    if (!plain) setProblem(check_json(text, lines))
     return () => { window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -123,7 +119,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     if (!view) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     set_dirty(false)
-    if (is_json && !plain) setProblem(check_json(text, lines))
+    if (!plain) setProblem(check_json(text, lines))
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
@@ -172,17 +168,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
         ))}
         <span className="md-sep" />
-        {is_json ? (
-          <>
-            <button title="Beautify (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
-            <button title="Minify (removes comments)" onClick={run_minify}><Minimize2 size={18} /></button>
-          </>
-        ) : (
-          <>
-            <button title="Sort lines (selection or all)" onClick={with_view(v => change_lines(v, 'asc'))}><ArrowDownAZ size={18} /></button>
-            <button title="Sort lines descending" onClick={with_view(v => change_lines(v, 'desc'))}><ArrowUpZA size={18} /></button>
-          </>
-        )}
+        <button title="Beautify (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
+        <button title="Minify (removes comments)" onClick={run_minify}><Minimize2 size={18} /></button>
       </div>
       {missing && <div className="md-missing">{missing}</div>}
       {external !== null && (
@@ -200,7 +187,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         {plain && <span title="Over 50 MB: syntax and folding are off">Large file</span>}
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
-        {is_json && (
+        {(
           <StatusMenu title="Indentation used by Beautify" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
             groups={[{ items: [{ value: '2', label: 'Spaces: 2' }, { value: '4', label: 'Spaces: 4' }, { value: 'tab', label: 'Tab' }] }]}
             on_pick={v => setIndent(v as Indent)} />
@@ -216,7 +203,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
             else if (!dirty || await confirm_box('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
           }} />
         <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
-        <span title="Language">{lines ? 'JSON Lines' : is_json ? (/\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON') : 'Plain Text'}</span>
+        <span title="Language">{lines ? 'JSON Lines' : /\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON'}</span>
       </div>
     </div>
   )

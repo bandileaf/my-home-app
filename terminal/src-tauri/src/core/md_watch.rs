@@ -32,18 +32,8 @@ fn key_of(path: &Path) -> String {
     path.to_string_lossy().replace('/', "\\").to_lowercase()
 }
 
-pub fn is_markdown(path: &Path) -> bool {
-    matches!(
-        path.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref(),
-        Some("md") | Some("markdown")
-    )
-}
-
 pub fn read_text(path: &str) -> Result<String, String> {
     let file = PathBuf::from(path);
-    if !is_markdown(&file) {
-        return Err("마크다운(.md, .markdown) 파일만 열 수 있습니다".into());
-    }
     let size = std::fs::metadata(&file).map_err(|e| e.to_string())?.len();
     if size > MAX_TEXT {
         return Err("파일이 5MB 를 넘습니다".into());

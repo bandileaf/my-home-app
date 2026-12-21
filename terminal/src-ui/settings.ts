@@ -41,9 +41,18 @@ export type ProfileSettings = ProfileOptions & {
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
   pinToolbar?: false // 마크다운 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
   codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
+  extensions?: string[] // 마크다운·JSON 전용: 이 보기로 여는 파일 확장자 (점 없이). 기본은 아래 *_extensions_default
+  linesExtensions?: string[] // JSON 전용: JSON Lines(레코드 단위)로 여는 확장자
 }
-// 마크다운 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
+// 마크다운·JSON 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
 export const markdown_id = 'markdown'
+export const json_id = 'json'
+// JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
+export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground'] as const
+// 열 수 있는 파일 확장자의 기본값
+export const markdown_extensions_default = ['md', 'markdown']
+export const json_extensions_default = ['json', 'jsonc']
+export const json_lines_default = ['jsonl', 'ndjson']
 export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'pinToolbar', 'codeTheme'] as const
 // 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css)
 export const code_themes = [
@@ -133,7 +142,7 @@ function normalize_options(raw: unknown): ProfileOptions {
   return out
 }
 
-function normalize_profile(raw: unknown): ProfileSettings {
+function normalize_profile(raw: unknown, id: string): ProfileSettings {
   const r = as_record(raw)
   const out: ProfileSettings = normalize_options(raw)
   for (const key of ['name', 'commandline', 'arguments', 'icon'] as const) {
@@ -146,6 +155,11 @@ function normalize_profile(raw: unknown): ProfileSettings {
   }
   if (r.palette === true) out.palette = true
   if (r.pinToolbar === false) out.pinToolbar = false
+  for (const [key, base] of (id === markdown_id || id === json_id ? [['extensions', null], ['linesExtensions', json_lines_default]] as const : [])) {
+    const list = clean_extensions(r[key])
+    const fallback = base ?? (id === markdown_id ? markdown_extensions_default : json_extensions_default)
+    if (list && (list.length !== fallback.length || list.some((e, i) => e !== fallback[i]))) out[key] = list
+  }
   if (code_themes.some(t => t.value === r.codeTheme) && r.codeTheme !== code_theme_default) out.codeTheme = r.codeTheme as string
   if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
@@ -179,7 +193,7 @@ export function normalize_settings(raw: unknown): Settings {
     busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
     keybindings: normalize_keybindings(r.keybindings),
-    profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v)])),
+    profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v, id)])),
   }
 }
 
@@ -199,6 +213,46 @@ export const markdown_defaults: Appearance = {
   fontWeight: 400,
   scheme: 'Dark+',
   cursorStyle: 'bar',
+}
+
+export const json_defaults: Appearance = {
+  fontFamily: 'Consolas, D2Coding, Malgun Gothic, monospace',
+  fontSize: 14,
+  fontWeight: 400,
+  scheme: 'VS Code',
+  cursorStyle: 'bar',
+}
+
+// 확장자 목록을 다듬는다: 쉼표·공백으로 나누고, 앞의 *. 와 점을 떼고, 소문자로 바꾸고, 쓸 수 없는 글자가 든 것과 중복을 버린다
+export function clean_extensions(value: unknown): string[] | undefined {
+  const parts = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\s,;]+/) : null
+  if (!parts) return undefined
+  const out: string[] = []
+  for (const part of parts) {
+    if (typeof part !== 'string') continue
+    const ext = part.trim().replace(/^\*?\./, '').toLowerCase()
+    if (/^[a-z0-9_+-]+$/.test(ext) && !out.includes(ext)) out.push(ext)
+  }
+  return out
+}
+
+export type OpenExtensions = { markdown: string[]; json: string[]; lines: string[] }
+// 설정에서 정한 확장자 목록 (정하지 않았으면 기본값). 같은 확장자가 여러 곳에 있으면 마크다운, JSON, JSON Lines 순으로 앞선 쪽이 이긴다
+export function open_extensions(settings: Settings): OpenExtensions {
+  const md = settings.profiles[markdown_id]?.extensions ?? markdown_extensions_default
+  const js = settings.profiles[json_id]?.extensions ?? json_extensions_default
+  const ln = settings.profiles[json_id]?.linesExtensions ?? json_lines_default
+  const json = js.filter(e => !md.includes(e))
+  return { markdown: md, json, lines: ln.filter(e => !md.includes(e) && !json.includes(e)) }
+}
+
+export type FileKind = 'markdown' | 'json' | 'lines'
+// 경로가 어느 보기로 열리는지. 열 수 없으면 null
+export function file_kind(path: string, ext: OpenExtensions): FileKind | null {
+  const m = /\.([^.\\/]+)$/.exec(path)
+  const e = m?.[1].toLowerCase()
+  if (!e) return null
+  return ext.markdown.includes(e) ? 'markdown' : ext.json.includes(e) ? 'json' : ext.lines.includes(e) ? 'lines' : null
 }
 
 export type TerminalOptions = Appearance & {

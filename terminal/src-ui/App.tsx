@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -11,7 +11,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import type { TextFile } from './bridge'
 import { bom_for, read_encoding, save_text } from './editor/save_flow'
-import { default_settings, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type ProfileSettings, type Settings } from './settings'
+import { default_settings, file_kind, json_defaults, json_id, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type ProfileSettings, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
@@ -40,8 +40,6 @@ function add_markdown(state: State, path: string, text: string): State {
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
-const is_markdown_path = (path: string) => /\.(md|markdown)$/i.test(path)
-const is_editor_path = (path: string) => /\.(txt|log|jsonc?|jsonl|ndjson)$/i.test(path)
 
 // 이만큼(글자 수)이 넘으면 문법 분석·접기를 끄고 일반 텍스트로 연다 (편집·찾기·저장은 그대로)
 const is_large = (text: string) => text.length > 50_000_000
@@ -241,16 +239,18 @@ export function App() {
   // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
   useEffect(() => { void apply_code_theme(mdOwn.codeTheme) }, [mdOwn.codeTheme])
   // 글꼴 크기 키: 문서 탭이 활성이면 마크다운 글꼴(설정의 마크다운 프로필)을 1pt씩, 아니면 터미널 글꼴을 바꾼다
-  const zoom_md = (dpt: number | null) => {
-    if (dpt === null) { update_md_appearance({ fontSize: undefined }); return }
-    const pt = Math.round(mdAppearance.fontSize * 75) / 100
+  // 마크다운·JSON 보기는 각자의 예약 프로필(profiles.markdown / profiles.json)에 크기를 따로 둔다. 터미널 글꼴은 바뀌지 않는다
+  const zoom_view = (id: string, current: Appearance, dpt: number | null) => {
+    if (dpt === null) { update_reserved(id, { fontSize: undefined }); return }
+    const pt = Math.round(current.fontSize * 75) / 100
     const next = Math.min(Math.max(pt + dpt, 6), 30)
-    update_md_appearance({ fontSize: Math.round(next / 0.75 * 100) / 100 })
+    update_reserved(id, { fontSize: Math.round(next / 0.75 * 100) / 100 })
   }
   const md_active = activeTab?.kind === 'markdown'
-  const toggle_md_pin = () => update_md_appearance({ pinToolbar: mdPinned ? false : undefined })
-  function update_md_appearance(change: ProfileSettings) {
-    apply({ ...settings, profiles: { ...settings.profiles, [markdown_id]: { ...settings.profiles[markdown_id], ...change } } })
+  const json_active = activeTab?.kind === 'editor'
+  const toggle_md_pin = () => update_reserved(markdown_id, { pinToolbar: mdPinned ? false : undefined })
+  function update_reserved(id: string, change: ProfileSettings) {
+    apply({ ...settings, profiles: { ...settings.profiles, [id]: { ...settings.profiles[id], ...change } } })
   }
   const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] ?? {} : undefined
   const releasedActions = !activeOptions ? [] : [...(activeOptions.palette !== true ? ['commandPalette'] : []), ...((activeOptions.quickPalette ?? 'off') === 'off' ? ['quickPalette'] : [])]
@@ -264,9 +264,9 @@ export function App() {
         return { ...s, activeId: s.tabs[(at + 1) % s.tabs.length].id }
       })
     } else if (terminal_actions.includes(id)) setTermCommand(c => ({ seq: c.seq + 1, id }))
-    else if (id === 'fontIncrease') md_active ? zoom_md(1) : zoom(settings.fontSize + 1)
-    else if (id === 'fontDecrease') md_active ? zoom_md(-1) : zoom(settings.fontSize - 1)
-    else if (id === 'fontReset') md_active ? zoom_md(null) : zoom(default_settings.fontSize)
+    else if (id === 'fontIncrease') md_active ? zoom_view(markdown_id, mdAppearance, 1) : json_active ? zoom_view(json_id, edAppearance, 1) : zoom(settings.fontSize + 1)
+    else if (id === 'fontDecrease') md_active ? zoom_view(markdown_id, mdAppearance, -1) : json_active ? zoom_view(json_id, edAppearance, -1) : zoom(settings.fontSize - 1)
+    else if (id === 'fontReset') md_active ? zoom_view(markdown_id, mdAppearance, null) : json_active ? zoom_view(json_id, edAppearance, null) : zoom(default_settings.fontSize)
     else if (id === 'commandPalette' || id === 'quickPalette') { setPaletteQuick(id === 'quickPalette'); setPaletteRequest(n => n + 1) }
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
@@ -303,6 +303,20 @@ export function App() {
     return () => window.removeEventListener('keydown', on_key, true)
   })
 
+  // 열 수 있는 확장자: 설정(profiles.markdown / profiles.json)의 목록. Rust 에도 알린 뒤에, 실행할 때 넘긴 파일(family_terminal.exe 문서.md)을 연다
+  const ext = open_extensions(settings)
+  const extRef = useRef(ext)
+  extRef.current = ext
+  const extSynced = useRef(false)
+  const extKey = JSON.stringify(ext)
+  useEffect(() => {
+    if (!loaded) return
+    void set_open_extensions(ext.markdown, [...ext.json, ...ext.lines]).then(() => {
+      if (extSynced.current) return
+      extSynced.current = true
+      void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openMarkdown.current(p)), () => {})
+    })
+  }, [loaded, extKey])  // eslint-disable-line react-hooks/exhaustive-deps
   // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
   const openMarkdown = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
@@ -318,7 +332,7 @@ export function App() {
         return
       }
       try {
-        if (is_editor_path(path)) {
+        if (file_kind(path, extRef.current) !== 'markdown') {
           setLoading(`${path.split(/[\\/]/).pop()} 불러오는 중…`)
           try {
             const file = await read_text_file(path)
@@ -336,16 +350,14 @@ export function App() {
         setError(`${path} 을 열지 못했습니다: ${e}`)
       }
     }
-    // 실행할 때 넘긴 .md 파일 (family_terminal.exe 문서.md)
-    void read_window_info().then(info => info.files.forEach(p => void open_markdown(p)), () => {})
     // 저장하지 않은 편집 탭이 있으면 창을 닫기 전에 묻는다
     const stop_close = on_close_requested(async () => {
       const dirty = stateRef.current.tabs.filter(t => t.kind === 'editor' && t.dirty)
       return dirty.length === 0 || await confirm_box(`저장하지 않은 변경이 있습니다 (${dirty.map(t => t.name).join(', ')}). 저장하지 않고 닫을까요?`)
     })
-    const stop_drop = on_files_dropped(paths => paths.filter(p => is_markdown_path(p) || is_editor_path(p)).forEach(p => void open_markdown(p)))
+    const stop_drop = on_files_dropped(paths => paths.filter(p => file_kind(p, extRef.current)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
-      if (is_editor_path(path)) {
+      if (file_kind(path, extRef.current) !== 'markdown') {
         read_text_file(path, read_encoding(editorEncodings.current[path.replace(/\//g, '\\').toLowerCase()] ?? 'utf-8')).then(
           file => setState(s => merge_disk(s, path, file)),
           () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
@@ -372,8 +384,8 @@ export function App() {
     ? { ...t, name: (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
-  // 편집기는 기본 프로필의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 같이 움직인다)
-  const edAppearance = resolve_options(shown, shown.defaultProfile)
+  // 편집기(JSON)는 설정의 JSON 프로필(profiles.json)의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 이 값만 바꾼다)
+  const edAppearance = resolve_appearance(json_defaults, shown.profiles[json_id] ?? {})
   const split = mode === 'split' && state.tabs.length >= 1
   // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
   const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'
@@ -485,12 +497,12 @@ export function App() {
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
+            <EditorPane path={tab.path ?? ''} lines={file_kind(tab.path ?? '', ext) === 'lines'} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
-                const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: /\.jsonc?$/i.test(tab.path ?? '') })
+                const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: true })
                 if (!saved) return false
                 setState(s => patch_tab(s, tab.id, { text: saved.text, encoding: saved.encoding, bom: saved.bom, dirty: false, external: undefined, missing: '', rev: saved.text === text ? tab.rev : (tab.rev ?? 0) + 1 }))
                 return true

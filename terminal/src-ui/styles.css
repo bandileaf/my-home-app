@@ -398,3 +398,4 @@ button:hover { background: #3a3a3a; }
 /* 접기 화살표는 VS Code 처럼 평소에 숨기고, 줄 번호 쪽에 마우스를 가져가면 나타난다. 접혀 있는 줄의 화살표는 계속 보인다 */
 .ed-host .cm-foldGutter span { opacity: 0; transition: opacity 120ms; }
 .ed-host .cm-gutters:hover .cm-foldGutter span, .ed-host .cm-foldGutter span[title="Unfold line"] { opacity: 1; }
+.json-preview { margin: 0 0 16px; padding: 12px 14px; white-space: pre; overflow-x: auto; border: 1px solid #ffffff22; border-radius: 6px; background: var(--ed-bg); color: var(--ed-fg); font-family: var(--ed-font); font-size: var(--ed-size); font-weight: var(--ed-weight); line-height: 1.5; }

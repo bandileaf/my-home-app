@@ -171,9 +171,8 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
     let profile = args.iter().position(|a| a == "--profile").and_then(|i| args.get(i + 1));
-    // 실행할 때 넘긴 .md 또는 텍스트·JSON 파일 경로 (예: family_terminal.exe 문서.md). 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
+    // 실행할 때 넘긴 파일 경로 (예: family_terminal.exe 문서.md). 열 수 있는 확장자인지는 화면이 설정을 보고 가린다. 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
     let files: Vec<String> = args.iter().skip(1)
-        .filter(|a| md_watch::is_markdown(std::path::Path::new(a.as_str())) || text_file::is_editable(std::path::Path::new(a.as_str())))
         .map(|a| match std::env::current_dir() {
             Ok(dir) if std::path::Path::new(a.as_str()).is_relative() => dir.join(a).to_string_lossy().into_owned(),
             _ => a.clone(),
@@ -230,23 +229,26 @@ fn read_icon(path: String) -> Result<String, String> {
 
 // 마크다운 열람: 내용 읽기, 변경 감시, 문서 옆 이미지
 #[tauri::command]
-fn read_markdown(path: String) -> Result<String, String> {
+fn read_markdown(path: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<String, String> {
+    if !exts.is_markdown(std::path::Path::new(&path)) { return Err("설정의 마크다운 확장자 목록에 없는 파일입니다".into()) }
     md_watch::read_text(&path)
 }
 
 // 텍스트·JSON 편집: 줄 끝과 BOM 을 알려 주고, 저장할 때 그대로 되돌린다
 // 응답은 바이트 그대로: [메타 길이 4바이트][메타 JSON][UTF-8 본문]. encoding 을 주면 그 인코딩으로 읽는다
 #[tauri::command]
-fn read_text_file(path: String, encoding: Option<String>) -> Result<tauri::ipc::Response, String> {
+fn read_text_file(path: String, encoding: Option<String>, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<tauri::ipc::Response, String> {
+    if !exts.is_json(std::path::Path::new(&path)) { return Err("설정의 JSON 확장자 목록에 없는 파일입니다".into()) }
     text_file::read(&path, encoding.as_deref()).map(tauri::ipc::Response::new)
 }
 
 // 요청 본문이 화면의 글(UTF-8 바이트)이고, 나머지는 머리글로 받는다 (경로는 퍼센트 인코딩)
 #[tauri::command]
-fn write_text_file(request: tauri::ipc::Request) -> Result<(), String> {
+fn write_text_file(request: tauri::ipc::Request, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<(), String> {
     let tauri::ipc::InvokeBody::Raw(text) = request.body() else { return Err("저장할 내용이 없습니다".into()) };
     let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let path = percent_decode(&header("x-path"));
+    if !exts.is_json(std::path::Path::new(&path)) { return Err("설정의 JSON 확장자 목록에 없는 파일입니다".into()) }
     text_file::write(&path, text, &header("x-encoding"), &header("x-eol"), header("x-bom") == "1")
 }
 
@@ -348,17 +350,23 @@ struct OpenEntry {
     modified: u64,
 }
 
+// 열 수 있는 확장자 목록(설정)을 화면이 알려 준다. markdown: 마크다운, json: JSON 과 JSON Lines
+#[tauri::command]
+fn set_open_extensions(markdown: Vec<String>, json: Vec<String>, exts: State<'_, core::open_ext::OpenExtensions>) {
+    exts.set(markdown, json);
+}
+
 // 명령 팔레트 Open 용: 폴더 한 곳(하위는 읽지 않음)의 하위 폴더와, 열 수 있는 파일(마크다운·텍스트·JSON)만.
 // 폴더가 먼저 이름순, 그 뒤에 파일이 최근 수정 순. 폴더가 아니거나 읽을 수 없으면 오류
 #[tauri::command]
-async fn list_openable(dir: String) -> Result<Vec<OpenEntry>, String> {
+async fn list_openable(dir: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<Vec<OpenEntry>, String> {
     let read = std::fs::read_dir(&dir).map_err(|e| e.to_string())?;
     let mut list: Vec<OpenEntry> = Vec::new();
     for entry in read.filter_map(|e| e.ok()).take(50_000) {
         let path = entry.path();
         let Ok(kind) = entry.file_type() else { continue };
         let is_dir = kind.is_dir();
-        if !is_dir && !(md_watch::is_markdown(&path) || text_file::is_editable(&path)) { continue }
+        if !is_dir && !exts.is_openable(&path) { continue }
         let modified = entry.metadata().ok().and_then(|m| m.modified().ok())
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
         list.push(OpenEntry { name: entry.file_name().to_string_lossy().into_owned(), is_dir, modified });
@@ -528,6 +536,7 @@ pub fn run() {
         .manage(LogPath(log_path.clone()))
         .manage(MoveTrace::default())
         .manage(MdWatch::default())
+        .manage(core::open_ext::OpenExtensions::default())
         .on_window_event(|window, event| {
             use std::sync::atomic::Ordering;
             if !matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
@@ -566,6 +575,7 @@ pub fn run() {
             list_dir,
             list_commands,
             list_openable,
+            set_open_extensions,
             set_alt_space_captured,
             read_pty_cwd,
             count_monitors,

@@ -15,22 +15,6 @@ export const jsonc_comments = ViewPlugin.fromClass(class {
   update(update: ViewUpdate) { this.decorations = comment_matcher.updateDeco(update, this.decorations) }
 }, { decorations: plugin => plugin.decorations })
 
-// 들여쓰기가 있는 텍스트(.txt, .log)에서 들여쓴 덩어리를 접는다. JSON 은 문법에 맞춰 접으므로 쓰지 않는다
-export const indent_fold = foldService.of((state: EditorState, from: number) => {
-  const width = (text: string) => /^[ \t]*/.exec(text)![0].length
-  const line = state.doc.lineAt(from)
-  if (!line.text.trim()) return null
-  const base = width(line.text)
-  let end: number | null = null
-  for (let n = line.number + 1; n <= state.doc.lines; n++) {
-    const next = state.doc.line(n)
-    if (!next.text.trim()) continue
-    if (width(next.text) <= base) break
-    end = next.to
-  }
-  return end === null ? null : { from: line.to, to: end }
-})
-
 // .jsonl/.ndjson 용 접기: 줄 끝의 { 나 [ 부터 짝이 되는 닫는 괄호 앞까지를 접는다. JSON 파일의 접기({…})와 같은 모양이다.
 // 문법 분석기는 값이 여러 개 이어진 문서를 다루지 못해서 괄호를 직접 센다 (문자열은 한 줄 안에 있으므로 줄마다 따로 건너뛴다)
 export const bracket_fold = foldService.of((state: EditorState, from: number) => {
@@ -154,19 +138,3 @@ export function minify_json(text: string, lines = false): string {
   return out + (text.endsWith('\n') ? '\n' : '')
 }
 
-const by_name = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-
-export type LineOp = 'asc' | 'desc'
-// 선택한 줄들(선택이 없으면 문서 전체)을 정렬한다
-export function change_lines(view: EditorView, op: LineOp) {
-  const { doc, selection } = view.state
-  const sel = selection.main
-  const from = sel.empty ? 0 : doc.lineAt(sel.from).from
-  const to = sel.empty ? doc.length : doc.lineAt(sel.to).to
-  const lines = doc.sliceString(from, to).split('\n')
-  // 문서 끝의 줄바꿈은 정렬에 끼지 않고 그대로 끝에 남긴다
-  const tail = to === doc.length && lines.length > 1 && lines[lines.length - 1] === '' ? lines.pop() : undefined
-  const out = [...lines].sort((a, b) => op === 'asc' ? by_name(a, b) : by_name(b, a))
-  if (tail !== undefined) out.push(tail)
-  view.dispatch({ changes: { from, to, insert: out.join('\n') } })
-}

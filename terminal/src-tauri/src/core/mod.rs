@@ -3,6 +3,7 @@ pub mod elevation;
 pub mod fonts;
 pub mod launch;
 pub mod md_watch;
+pub mod open_ext;
 pub mod profiles;
 pub mod pty;
 pub mod settings;
