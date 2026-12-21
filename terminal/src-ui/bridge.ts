@@ -109,5 +109,5 @@ export function watch_window(on_change: (maximized: boolean, monitors: number) =
   return () => listeners.forEach(p => void p.then(unlisten => unlisten()))
 }
 
-export type FontFamily = { name: string; monospaced: boolean }
+export type FontFamily = { name: string; monospaced: boolean; korean?: string | null }
 export const list_fonts = () => invoke<FontFamily[]>('list_fonts')

@@ -33,7 +33,7 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
   const listRef = useRef<HTMLUListElement>(null)
   const set_open = (v: boolean) => { setOpen(v); on_busy?.(v) }
   const needle = typed ? last_name(value) : ''
-  const listed = fonts.filter(f => (allFonts || f.monospaced) && (!needle || f.name.toLowerCase().startsWith(needle)))
+  const listed = fonts.filter(f => (allFonts || f.monospaced) && (!needle || f.name.toLowerCase().startsWith(needle) || (f.korean ?? '').startsWith(needle)))
   useEffect(() => { listRef.current?.querySelector('li.active')?.scrollIntoView({ block: 'nearest' }) }, [active])
   const pick = (name: string) => { on_change(apply_pick(value, name, typed)); setTyped(false); setActive(-1); set_open(false) }
   const move = (d: number) => {
@@ -65,9 +65,13 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
           <ul className="combo-list" ref={listRef}>
             {check_in_list && <li className="muted" onMouseDown={e => e.preventDefault()}>{checkbox}</li>}
             {listed.map((f, i) => (
-              <li key={f.name} data-font={f.name} className={i === active ? 'active selected' : ''} style={{ fontFamily: `'${f.name}'` }}
+              <li key={f.name} data-font={f.name} className={'font-item' + (i === active ? ' active selected' : '')}
                 onMouseDown={e => e.preventDefault()}
-                onClick={() => pick(f.name)}>{f.name}</li>
+                onClick={() => pick(f.name)}>
+                <span className="font-name">{f.name}</span>
+                <span className="font-sample" style={{ fontFamily: `'${f.name}'` }}>{f.korean ?? '바른글씨'}</span>
+                <span className="font-sample" style={{ fontFamily: `'${f.name}'` }}>1234</span>
+              </li>
             ))}
           </ul>
         )}

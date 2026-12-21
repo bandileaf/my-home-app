@@ -357,3 +357,8 @@ button:hover { background: #3a3a3a; }
 .md-font .combo-list li.muted { display: block; padding: 6px 10px; }
 .md-font .combo-list li.muted .check { white-space: nowrap; gap: 8px; }
 .md-font .combo-list li.muted .check input { flex: none; width: 16px; height: 16px; margin: 0; }
+.combo-list li.font-item { display: grid; grid-template-columns: minmax(0, 1fr) 104px 56px; gap: 0; align-items: center; padding: 6px 4px 6px 10px; }
+.font-item > span { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-item .font-name { padding-left: 0; }
+.font-item .font-sample { font-size: 15px; color: #c8c8c8; border-left: 1px solid #444; }
+.md-font .combo-list { min-width: 400px; }
