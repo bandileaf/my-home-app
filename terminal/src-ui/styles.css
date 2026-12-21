@@ -302,8 +302,16 @@ button:hover { background: #3a3a3a; }
 /* 문서 찾기 강조 색은 칸마다 MarkdownPane 이 <style> 로 넣는다 (split 에서 칸끼리 칠이 섞이지 않게) */
 
 /* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
-.markdown-body, .ed-host .cm-scroller { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.markdown-body.bar-on, .ed-host .cm-scroller.bar-on { scrollbar-color: auto; }
+.markdown-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.markdown-body.bar-on { scrollbar-color: auto; }
+/* 편집기 스크롤바: 터미널(xterm)과 같은 모양. 트랙·화살표 없이 반투명 회색 막대만, 평소에는 숨기고 .bar-on 일 때 보인다 */
+.ed-host .cm-scroller::-webkit-scrollbar { width: 10px; height: 10px; }
+.ed-host .cm-scroller::-webkit-scrollbar-track, .ed-host .cm-scroller::-webkit-scrollbar-corner { background: transparent; }
+.ed-host .cm-scroller::-webkit-scrollbar-button { display: none; }
+.ed-host .cm-scroller::-webkit-scrollbar-thumb { background: transparent; border-radius: 0; }
+.ed-host .cm-scroller.bar-on::-webkit-scrollbar-thumb { background: #79797966; }
+.ed-host .cm-scroller.bar-on::-webkit-scrollbar-thumb:hover { background: #646464b3; }
+.ed-host .cm-scroller.bar-on::-webkit-scrollbar-thumb:active { background: #bfbfbf66; }
 
 /* 명령 팔레트 */
 .palette-float { position: absolute; z-index: 20; }
