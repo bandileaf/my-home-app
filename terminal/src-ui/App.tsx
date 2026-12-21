@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
+import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, write_text_file, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
 import { MarkdownPane } from './markdown/MarkdownPane'
+import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
+import type { TextFile } from './bridge'
 import { default_settings, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type ProfileSettings, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
@@ -38,6 +40,26 @@ function add_markdown(state: State, path: string, text: string): State {
 }
 
 const is_markdown_path = (path: string) => /\.(md|markdown)$/i.test(path)
+const is_editor_path = (path: string) => /\.(txt|log|jsonc?)$/i.test(path)
+
+function add_editor(state: State, path: string, file: TextFile): State {
+  const name = path.split(/[\\/]/).pop() || path
+  const tab: TabInfo = { id: state.nextId, kind: 'editor', profileId: '', name, text: file.text, path, eol: file.eol, bom: file.bom, rev: 0 }
+  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
+}
+
+function patch_tab(state: State, id: number, patch: Partial<TabInfo>): State {
+  return { ...state, tabs: state.tabs.map(t => t.id === id ? { ...t, ...patch } : t) }
+}
+
+// 편집기 탭의 파일이 디스크에서 바뀌었을 때: 내용이 같으면(내가 저장한 것) 그대로 두고, 저장하지 않은 변경이 없으면 새로 읽고, 있으면 묻는다
+function merge_disk(state: State, path: string, file: TextFile): State {
+  const tab = state.tabs.find(t => t.kind === 'editor' && t.path && same_path(t.path, path))
+  if (!tab) return state
+  if (tab.text === file.text) return tab.missing || tab.external !== undefined ? patch_tab(state, tab.id, { missing: '', external: undefined }) : state
+  if (!tab.dirty) return patch_tab(state, tab.id, { text: file.text, eol: file.eol, bom: file.bom, rev: (tab.rev ?? 0) + 1, missing: '', external: undefined })
+  return patch_tab(state, tab.id, { external: file.text, missing: '' })
+}
 const same_path = (a: string, b: string) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
 
 // 파일 내용이 바뀌었거나(text) 읽지 못했을 때(missing) 그 경로의 탭에 반영한다. 못 읽으면 마지막 내용은 남긴다
@@ -131,7 +153,9 @@ export function App() {
   }
   const open_settings = () => setState(add_settings)
   const close_tab = (id: number) => {
-    const path = state.tabs.find(t => t.id === id)?.path
+    const tab = state.tabs.find(t => t.id === id)
+    if (tab?.dirty && !window.confirm(`${tab.name} 에 저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?`)) return
+    const path = tab?.path
     if (path) void unwatch_markdown(path)
     setState(s => remove_tab(s, id))
   }
@@ -284,6 +308,12 @@ export function App() {
         return
       }
       try {
+        if (is_editor_path(path)) {
+          const file = await read_text_file(path)
+          await watch_markdown(path)
+          setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_editor(s, path, file))
+          return
+        }
         const text = await read_markdown(path)
         await watch_markdown(path)
         setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_markdown(s, path, text))
@@ -293,8 +323,15 @@ export function App() {
     }
     // 실행할 때 넘긴 .md 파일 (family_terminal.exe 문서.md)
     void read_window_info().then(info => info.files.forEach(p => void open_markdown(p)), () => {})
-    const stop_drop = on_files_dropped(paths => paths.filter(is_markdown_path).forEach(p => void open_markdown(p)))
+    const stop_drop = on_files_dropped(paths => paths.filter(p => is_markdown_path(p) || is_editor_path(p)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
+      if (is_editor_path(path)) {
+        read_text_file(path).then(
+          file => setState(s => merge_disk(s, path, file)),
+          () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
+        )
+        return
+      }
       read_markdown(path).then(
         text => setState(s => update_markdown(s, path, { text, missing: '' })),
         () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 마지막으로 읽은 내용을 보여 줍니다.' })),
@@ -313,12 +350,14 @@ export function App() {
   const terminals = state.tabs.filter(t => t.kind === 'terminal')
   const titled = state.tabs.map(t => t.kind === 'terminal'
     ? { ...t, name: (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
-    : t)
+    : t.kind === 'editor' && t.dirty ? { ...t, name: `${t.name} ●` } : t)
   const active = state.tabs.find(t => t.id === state.activeId)
+  // 편집기는 기본 프로필의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 같이 움직인다)
+  const edAppearance = resolve_options(shown, shown.defaultProfile)
   const split = mode === 'split' && state.tabs.length >= 1
   // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
   const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'
-  const showSettings = !split && (active?.kind === 'settings' || active?.kind === 'markdown')
+  const showSettings = !split && (active?.kind === 'settings' || active?.kind === 'markdown' || active?.kind === 'editor')
   const current = weights.total === state.tabs.length ? weights : create_weights(state.tabs.length)
   const layout = build_layout(current)
   // DOM 순서는 생성 순서로 고정한다. 탭 순서가 바뀌어도 xterm 노드가 움직이지 않는다
@@ -414,6 +453,29 @@ export function App() {
               appearance={mdAppearance} />
           </div>
         ))}
+        {loaded && state.tabs.map((tab, cell) => tab.kind !== 'editor' ? null : (
+          <div key={tab.id} data-cell={split ? tab.id : undefined}
+            className={'settings-view markdown-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
+            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
+            onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
+            {split && (
+              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
+                <FileCode size={13} /><span>{tab.dirty ? `${tab.name} ●` : tab.name}</span>
+                <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
+              </div>
+            )}
+            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom}
+              missing={tab.missing ?? ''} external={tab.external ?? null}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance}
+              on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
+              on_save={async text => {
+                await write_text_file(tab.path ?? '', text, tab.eol ?? 'lf', !!tab.bom)
+                setState(s => patch_tab(s, tab.id, { text, dirty: false, external: undefined, missing: '' }))
+              }}
+              on_reload={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, rev: (t.rev ?? 0) + 1, dirty: false, external: undefined }) })}
+              on_keep={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, external: undefined }) })} />
+          </div>
+        ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
           const stage = stageRef.current!
           return (
@@ -430,7 +492,7 @@ export function App() {
         const tab = titled.find(t => t.id === cellDrag.drag!.id)
         return tab && (
           <div className="drag-ghost" style={{ left: cellDrag.drag!.x + 12, top: cellDrag.drag!.y + 10 }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
+            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : tab.kind === 'editor' ? <FileCode size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
             <span>{tab.name}</span>
           </div>
         )

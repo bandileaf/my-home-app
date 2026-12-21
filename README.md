@@ -216,6 +216,17 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `pinToolbar` | `false` | `false` 면 시작할 때 문서 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정 |
 | `codeTheme` | 문자열 | 코드 블록의 색 테마(highlight.js 기본 테마). 터미널용 `scheme` 과는 따로 고른다. 기본 `github-dark`. 값: `github-dark`, `atom-one-dark`, `monokai`, `vs2015`, `nord`, `tokyo-night-dark`(어두움) / `github`, `atom-one-light`, `vs`, `intellij-light`(밝음) |
 
+#### 텍스트·JSON 편집 탭
+
+`.txt` `.log` `.json` `.jsonc` 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 설정 키는 따로 없고, 글꼴·글꼴 크기·색 구성표는 기본 프로필(`defaultProfile`)의 것을 따른다(글꼴 크기 키도 같이 움직인다).
+
+- 저장은 `Ctrl+S` 또는 도구 줄의 "저장". 저장하지 않은 변경이 있으면 탭 이름 뒤에 `●` 가 붙고, 닫을 때 확인을 묻는다. 줄 끝(CRLF/LF)과 BOM 은 열 때 읽어 두었다가 저장할 때 그대로 되돌린다. UTF-8 이 아니거나 20MB 를 넘는 파일은 열지 않는다.
+- 접기: 모두 접기/펴기, "N단계부터 접기". JSON 은 `{}` `[]` 단위, 텍스트는 들여쓴 덩어리 단위로 접는다.
+- JSON: "정리"(들여쓰기 2칸/4칸/탭, 주석은 그대로), "키 정렬"(모든 객체의 키를 이름순으로. 주석은 사라지므로 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
+- 텍스트: 선택한 줄(선택이 없으면 전체)의 "줄 정렬", "역순", "중복 제거".
+- 열려 있는 파일이 밖에서 바뀌면, 저장하지 않은 변경이 없을 때는 자동으로 다시 읽고, 있으면 "디스크 내용으로 다시 읽기/내 내용 유지"를 묻는다.
+- 라이브러리는 `terminal/vendor/codemirror`, `terminal/vendor/jsonc-parser` 에 묶어 두었다(`VENDOR.md` 참고).
+
 "컴퓨터 시작 시 실행"은 이 파일이 아니라 Windows 시작 프로그램 등록으로 저장된다.
 
 ---

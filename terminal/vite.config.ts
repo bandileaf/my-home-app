@@ -13,6 +13,8 @@ export default defineConfig({
       { find: /^marked$/, replacement: fileURLToPath(new URL('./vendor/marked/marked.esm.js', import.meta.url)) },
       { find: /^dompurify$/, replacement: fileURLToPath(new URL('./vendor/dompurify/purify.es.mjs', import.meta.url)) },
       { find: /^highlight\.js$/, replacement: fileURLToPath(new URL('./vendor/highlight.js/highlight.esm.js', import.meta.url)) },
+      { find: /^codemirror$/, replacement: fileURLToPath(new URL('./vendor/codemirror/codemirror.esm.js', import.meta.url)) },
+      { find: /^jsonc-parser$/, replacement: fileURLToPath(new URL('./vendor/jsonc-parser/jsonc-parser.esm.js', import.meta.url)) },
       { find: /^@xterm\/xterm$/, replacement: resolve_vendor('src/browser/public/Terminal.ts') },
       { find: /^@xterm\/addon-fit$/, replacement: resolve_vendor('addons/addon-fit/src/FitAddon.ts') },
       { find: /^@xterm\/addon-search$/, replacement: resolve_vendor('addons/addon-search/src/SearchAddon.ts') },

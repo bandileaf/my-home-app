@@ -1,0 +1,7 @@
+export { EditorState, EditorSelection, Compartment, Transaction } from '@codemirror/state'
+export { EditorView, Decoration, MatchDecorator, ViewPlugin, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars, rectangularSelection, crosshairCursor } from '@codemirror/view'
+export { history, historyKeymap, defaultKeymap, indentWithTab, undo, redo } from '@codemirror/commands'
+export { foldGutter, foldKeymap, foldAll, unfoldAll, foldEffect, unfoldEffect, foldable, foldedRanges, foldService, codeFolding, syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxTree } from '@codemirror/language'
+export { search, searchKeymap, openSearchPanel, highlightSelectionMatches } from '@codemirror/search'
+export { json } from '@codemirror/lang-json'
+export { tags } from '@lezer/highlight'

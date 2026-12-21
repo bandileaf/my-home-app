@@ -7,3 +7,4 @@ pub mod profiles;
 pub mod pty;
 pub mod settings;
 pub mod system;
+pub mod text_file;

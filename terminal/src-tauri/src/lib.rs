@@ -5,6 +5,7 @@ use core::pty::{PtyEvent, PtyManager};
 use core::elevation;
 use core::launch;
 use core::md_watch::{self, MdWatch};
+use core::text_file::{self, TextFile};
 use core::settings;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use core::system;
@@ -170,9 +171,9 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
     let profile = args.iter().position(|a| a == "--profile").and_then(|i| args.get(i + 1));
-    // 실행할 때 넘긴 .md 파일 경로 (예: family_terminal.exe 문서.md). 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
+    // 실행할 때 넘긴 .md 또는 텍스트·JSON 파일 경로 (예: family_terminal.exe 문서.md). 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
     let files: Vec<String> = args.iter().skip(1)
-        .filter(|a| md_watch::is_markdown(std::path::Path::new(a.as_str())))
+        .filter(|a| md_watch::is_markdown(std::path::Path::new(a.as_str())) || text_file::is_editable(std::path::Path::new(a.as_str())))
         .map(|a| match std::env::current_dir() {
             Ok(dir) if std::path::Path::new(a.as_str()).is_relative() => dir.join(a).to_string_lossy().into_owned(),
             _ => a.clone(),
@@ -231,6 +232,17 @@ fn read_icon(path: String) -> Result<String, String> {
 #[tauri::command]
 fn read_markdown(path: String) -> Result<String, String> {
     md_watch::read_text(&path)
+}
+
+// 텍스트·JSON 편집: 줄 끝과 BOM 을 알려 주고, 저장할 때 그대로 되돌린다
+#[tauri::command]
+fn read_text_file(path: String) -> Result<TextFile, String> {
+    text_file::read(&path)
+}
+
+#[tauri::command]
+fn write_text_file(path: String, text: String, eol: String, bom: bool) -> Result<(), String> {
+    text_file::write(&path, &text, &eol, bom)
 }
 
 #[tauri::command]
@@ -552,6 +564,8 @@ pub fn run() {
             write_client_log,
             show_main_window,
             read_markdown,
+            read_text_file,
+            write_text_file,
             read_markdown_image,
             watch_markdown,
             unwatch_markdown,

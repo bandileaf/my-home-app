@@ -62,6 +62,9 @@ export const list_markdown = (dir: string) => invoke<MarkdownFile[]>('list_markd
 export const read_pty_cwd = (id: number) => invoke<string | null>('read_pty_cwd', { id })
 export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })
+export type TextFile = { text: string; eol: 'crlf' | 'lf'; bom: boolean }
+export const read_text_file = (path: string) => invoke<TextFile>('read_text_file', { path })
+export const write_text_file = (path: string, text: string, eol: string, bom: boolean) => invoke<void>('write_text_file', { path, text, eol, bom })
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
 export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
 export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })
