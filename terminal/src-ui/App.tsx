@@ -209,6 +209,14 @@ export function App() {
   const mdPinned = mdOwn.pinToolbar !== false
   // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
   useEffect(() => { void apply_code_theme(mdOwn.codeTheme) }, [mdOwn.codeTheme])
+  // 글꼴 크기 키: 문서 탭이 활성이면 마크다운 글꼴(설정의 마크다운 프로필)을 1pt씩, 아니면 터미널 글꼴을 바꾼다
+  const zoom_md = (dpt: number | null) => {
+    if (dpt === null) { update_md_appearance({ fontSize: undefined }); return }
+    const pt = Math.round(mdAppearance.fontSize * 75) / 100
+    const next = Math.min(Math.max(pt + dpt, 6), 30)
+    update_md_appearance({ fontSize: Math.round(next / 0.75 * 100) / 100 })
+  }
+  const md_active = activeTab?.kind === 'markdown'
   const toggle_md_pin = () => update_md_appearance({ pinToolbar: mdPinned ? false : undefined })
   function update_md_appearance(change: ProfileSettings) {
     apply({ ...settings, profiles: { ...settings.profiles, [markdown_id]: { ...settings.profiles[markdown_id], ...change } } })
@@ -225,9 +233,9 @@ export function App() {
         return { ...s, activeId: s.tabs[(at + 1) % s.tabs.length].id }
       })
     } else if (terminal_actions.includes(id)) setTermCommand(c => ({ seq: c.seq + 1, id }))
-    else if (id === 'fontIncrease') zoom(settings.fontSize + 1)
-    else if (id === 'fontDecrease') zoom(settings.fontSize - 1)
-    else if (id === 'fontReset') zoom(default_settings.fontSize)
+    else if (id === 'fontIncrease') md_active ? zoom_md(1) : zoom(settings.fontSize + 1)
+    else if (id === 'fontDecrease') md_active ? zoom_md(-1) : zoom(settings.fontSize - 1)
+    else if (id === 'fontReset') md_active ? zoom_md(null) : zoom(default_settings.fontSize)
     else if (id === 'commandPalette' || id === 'quickPalette') { setPaletteQuick(id === 'quickPalette'); setPaletteRequest(n => n + 1) }
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
@@ -403,7 +411,7 @@ export function App() {
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pinned={mdPinned} on_pin={toggle_md_pin}
               findOptions={findOptions} on_find_options={update_find_options}
-              appearance={mdAppearance} on_appearance={update_md_appearance} />
+              appearance={mdAppearance} />
           </div>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {

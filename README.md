@@ -209,7 +209,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 
 #### `profiles.markdown` (마크다운 보기)
 
-마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지(또는 문서 도구 줄의 테마·글꼴·크기)로 바꾼다. `fontFamily`, `fontSize`, `fontWeight`, `scheme`, `foreground`, `background`, `selectionBackground` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400, `Dark+`)을 쓴다.
+마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 문서 탭이 활성이면 터미널 대신 이 프로필의 크기가 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight`, `scheme`, `foreground`, `background`, `selectionBackground` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400, `Dark+`)을 쓴다.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
