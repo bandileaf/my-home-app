@@ -8,7 +8,8 @@ import {
 import type { Appearance } from '../settings'
 import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, sort_json_keys, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
-import { encodings } from './save_flow'
+import { encodings, encoding_label } from './save_flow'
+import { StatusMenu } from './StatusMenu'
 
 type Props = {
   path: string
@@ -192,22 +193,20 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
         {is_json && (
-          <select title="Indentation used by Format and Sort keys" value={indent} onChange={e => setIndent(e.target.value as Indent)}>
-            <option value="2">Spaces: 2</option><option value="4">Spaces: 4</option><option value="tab">Tab</option>
-          </select>
+          <StatusMenu title="Indentation used by Format and Sort keys" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
+            groups={[{ items: [{ value: '2', label: 'Spaces: 2' }, { value: '4', label: 'Spaces: 4' }, { value: 'tab', label: 'Tab' }] }]}
+            on_pick={v => setIndent(v as Indent)} />
         )}
-        <select title="Encoding" value={`save:${encoding}`} onChange={e => {
-          const [kind, value] = e.target.value.split(':')
-          if (kind === 'save') { on_encoding(value); set_dirty(true) }
-          else if (!dirty || window.confirm('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
-        }}>
-          <optgroup label="Save with Encoding">
-            {encodings.map(x => <option key={x.value} value={`save:${x.value}`}>{x.label}{x.value === encoding && bom && x.value.startsWith('utf') ? ' with BOM' : ''}</option>)}
-          </optgroup>
-          <optgroup label="Reopen with Encoding">
-            {encodings.filter(x => x.value !== 'ascii').map(x => <option key={x.value} value={`reopen:${x.value}`}>{x.label}</option>)}
-          </optgroup>
-        </select>
+        <StatusMenu title="Encoding" label={encoding_label(encoding) + (bom && encoding.startsWith('utf') ? ' with BOM' : '')} current={`save:${encoding}`}
+          groups={[
+            { title: 'Save with Encoding', items: encodings.map(x => ({ value: `save:${x.value}`, label: x.label })) },
+            { title: 'Reopen with Encoding', items: encodings.filter(x => x.value !== 'ascii').map(x => ({ value: `reopen:${x.value}`, label: x.label })) },
+          ]}
+          on_pick={v => {
+            const [kind, value] = v.split(':')
+            if (kind === 'save') { on_encoding(value); set_dirty(true) }
+            else if (!dirty || window.confirm('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
+          }} />
         <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
         <span title="Language">{is_json ? (/\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON') : 'Plain Text'}</span>
       </div>
