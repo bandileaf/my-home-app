@@ -375,6 +375,8 @@ button:hover { background: #3a3a3a; }
 
 .info-bar { padding: 6px 12px; background: #1f3a52; color: #cfe6ff; font-size: 12px; }
 .ed-status select, .ed-status button { background: transparent; color: inherit; border: 0; border-radius: 0; font: inherit; appearance: none; field-sizing: content; cursor: pointer; }
+.ed-status select, .ed-status button { outline: 0; }
+.ed-status select:focus-visible, .ed-status button:focus-visible { background: #ffffff1c; color: var(--accent); }
 .ed-status select:hover, .ed-status button:hover { background: #ffffff1c; color: var(--accent); }
 .ed-status select option, .ed-status select optgroup { background: #252526; color: #ddd; }
 
