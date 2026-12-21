@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_id, code_themes, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { default_settings, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -369,16 +369,11 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       <>
         <h1>마크다운</h1>
         {cards([{ title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 문서 위쪽에 마우스를 올릴 때만 나타납니다.',
-          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> },
-          { title: '코드 색 테마', description: '코드 블록의 글자 색입니다. 위의 색 구성표(터미널용)와는 따로 고릅니다.',
-            control: (
-              <select data-field="codeTheme" value={md_own.codeTheme ?? code_theme_default}
-                onChange={e => patch_profile(markdown_id, { codeTheme: e.target.value === code_theme_default ? undefined : e.target.value })}>
-                <optgroup label="어두운 테마">{code_themes.filter(t => t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-                <optgroup label="밝은 테마">{code_themes.filter(t => !t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-              </select>) }])}
+          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> }])}
         <AppearanceEditor key={`md-${revision}`} fonts={fonts} markdown
           value={resolve_appearance(markdown_defaults, md_own)}
+          code_theme={md_own.codeTheme ?? code_theme_default}
+          on_code_theme={name => patch_profile(markdown_id, { codeTheme: name === code_theme_default ? undefined : name })}
           is_set={key => md_own[key] !== undefined}
           on_change={change => patch_profile(markdown_id, change)}
           on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />

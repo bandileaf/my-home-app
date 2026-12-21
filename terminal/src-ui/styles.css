@@ -375,3 +375,5 @@ button:hover { background: #3a3a3a; }
 .md-font .combo-list li.muted .font-checks { white-space: nowrap; }
 .font-checks .check { cursor: pointer; user-select: none; }
 .font-checks .check input { pointer-events: none; }
+
+.expander-head select[data-field="codeTheme"] { width: 170px; }
