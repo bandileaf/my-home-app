@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FontFamily } from '../bridge'
+import { quote_font, split_fonts } from '../font_list'
 
 type Props = {
   value: string
@@ -15,17 +16,12 @@ function last_name(value: string): string {
   return (value.split(',').pop() ?? '').trim().replace(/^['"]|['"]$/g, '').toLowerCase()
 }
 
-const unquote = (name: string) => name.trim().replace(/^['"]|['"]$/g, '')
-// CSS 에서 여러 단어 이름(Malgun Gothic)도 따옴표 없이 쓸 수 있다. 숫자로 시작하는 단어나 특수문자가 있을 때만 따옴표가 필요하다
-const is_ident = (word: string) => /^-?[A-Za-z_\u0080-\uFFFF][\w\u0080-\uFFFF-]*$/.test(word)
-const quote = (name: string) => (name.split(/\s+/).every(is_ident) ? name : `'${name}'`)
-
 // 고른 글꼴을 목록에 반영한다. 직접 입력 중이던 마지막 항목은 고른 글꼴로 바꾸고,
 // 그냥 고르면 맨 앞에 두고 나머지는 대체용으로 유지한다 (이미 있던 같은 이름은 앞으로 옮긴다)
 function apply_pick(value: string, name: string, typed: boolean): string {
-  const parts = value.split(',').map(p => p.trim()).filter(Boolean)
-  const rest = (typed ? parts.slice(0, -1) : parts).filter(p => unquote(p).toLowerCase() !== name.toLowerCase())
-  return [quote(name), ...rest].join(', ')
+  const parts = split_fonts(value)
+  const rest = (typed ? parts.slice(0, -1) : parts).filter(p => p.toLowerCase() !== name.toLowerCase())
+  return [name, ...rest].map(quote_font).join(', ')
 }
 
 // 설정의 "글꼴 스타일" 입력. 설정 화면과 마크다운 도구 줄이 같이 쓴다

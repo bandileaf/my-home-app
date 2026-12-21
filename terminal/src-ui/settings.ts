@@ -1,6 +1,7 @@
 import type { Profile } from './bridge'
 import { actions, is_valid_chord } from './keybindings'
 import { resolve_scheme_name } from './terminal/theme'
+import { clean_fonts } from './font_list'
 
 export type Mode = 'tab' | 'split'
 export type CursorStyle = 'block' | 'bar' | 'underline'
@@ -71,7 +72,7 @@ export const default_settings: Settings = {
   busyTone: 'soft',
   profileOrder: [],
   keybindings: {},
-  fontFamily: "Consolas, 'D2Coding', 'Malgun Gothic', monospace",
+  fontFamily: 'Consolas, D2Coding, Malgun Gothic, monospace',
   fontSize: 14,
   fontWeight: 400,
   cursorStyle: 'bar',
@@ -89,7 +90,7 @@ function clamp_number(value: unknown, min: number, max: number, fallback: number
 
 function normalize_appearance(r: Record<string, unknown>): Partial<Appearance> {
   const out: Partial<Appearance> = {}
-  if (typeof r.fontFamily === 'string' && r.fontFamily) out.fontFamily = r.fontFamily
+  if (typeof r.fontFamily === 'string' && r.fontFamily) { const f = clean_fonts(r.fontFamily); if (f) out.fontFamily = f }
   if (typeof r.fontSize === 'number') out.fontSize = clamp_number(r.fontSize, 8, 40, 14)
   if (typeof r.fontWeight === 'number') out.fontWeight = clamp_number(r.fontWeight, 100, 900, 400)
   const scheme = resolve_scheme_name(r.scheme)
@@ -177,7 +178,7 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
 }
 
 export const markdown_defaults: Appearance = {
-  fontFamily: "'Segoe UI', 'Malgun Gothic', sans-serif",
+  fontFamily: 'Segoe UI, Malgun Gothic, sans-serif',
   fontSize: 14,
   fontWeight: 400,
   scheme: 'Dark+',
