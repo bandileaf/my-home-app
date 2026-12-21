@@ -62,9 +62,18 @@ export const list_markdown = (dir: string) => invoke<MarkdownFile[]>('list_markd
 export const read_pty_cwd = (id: number) => invoke<string | null>('read_pty_cwd', { id })
 export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })
-export type TextFile = { text: string; eol: 'crlf' | 'lf'; bom: boolean }
-export const read_text_file = (path: string) => invoke<TextFile>('read_text_file', { path })
-export const write_text_file = (path: string, text: string, eol: string, bom: boolean) => invoke<void>('write_text_file', { path, text, eol, bom })
+// 큰 파일을 JSON 문자열로 감싸 주고받으면 느려서, 읽기·쓰기 모두 바이트 그대로 주고받는다 (lib.rs 의 read_text_file / write_text_file)
+export type TextFile = { text: string; encoding: string; eol: 'crlf' | 'lf'; bom: boolean }
+export async function read_text_file(path: string, encoding?: string): Promise<TextFile> {
+  const buf = await invoke<ArrayBuffer>('read_text_file', { path, encoding: encoding ?? null })
+  const meta_len = new DataView(buf).getUint32(0, true)
+  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, meta_len)))
+  return { ...meta, text: new TextDecoder().decode(new Uint8Array(buf, 4 + meta_len)) }
+}
+export const write_text_file = (path: string, text: string, encoding: string, eol: string, bom: boolean) =>
+  invoke<void>('write_text_file', new TextEncoder().encode(text), {
+    headers: { 'x-path': encodeURIComponent(path), 'x-encoding': encoding, 'x-eol': eol, 'x-bom': bom ? '1' : '0' },
+  })
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
 export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
 export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })

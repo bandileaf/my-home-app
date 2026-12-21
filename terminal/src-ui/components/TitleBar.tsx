@@ -7,7 +7,7 @@ import { ProfileIcon } from './ProfileIcon'
 
 export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown' | 'editor'; profileId: string; name: string; text?: string; path?: string; missing?: string
   // editor 탭: 디스크에서 읽은 내용(text)과 줄 끝·BOM, 저장하지 않은 변경(dirty), 밖에서 바뀐 새 내용(external), 다시 읽기 번호(rev)
-  eol?: 'crlf' | 'lf'; bom?: boolean; dirty?: boolean; external?: string; rev?: number }
+  eol?: 'crlf' | 'lf'; bom?: boolean; encoding?: string; large?: boolean; dirty?: boolean; external?: string; rev?: number }
 
 type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean }
 

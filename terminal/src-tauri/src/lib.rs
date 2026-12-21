@@ -5,7 +5,7 @@ use core::pty::{PtyEvent, PtyManager};
 use core::elevation;
 use core::launch;
 use core::md_watch::{self, MdWatch};
-use core::text_file::{self, TextFile};
+use core::text_file;
 use core::settings;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use core::system;
@@ -235,14 +235,37 @@ fn read_markdown(path: String) -> Result<String, String> {
 }
 
 // 텍스트·JSON 편집: 줄 끝과 BOM 을 알려 주고, 저장할 때 그대로 되돌린다
+// 응답은 바이트 그대로: [메타 길이 4바이트][메타 JSON][UTF-8 본문]. encoding 을 주면 그 인코딩으로 읽는다
 #[tauri::command]
-fn read_text_file(path: String) -> Result<TextFile, String> {
-    text_file::read(&path)
+fn read_text_file(path: String, encoding: Option<String>) -> Result<tauri::ipc::Response, String> {
+    text_file::read(&path, encoding.as_deref()).map(tauri::ipc::Response::new)
 }
 
+// 요청 본문이 화면의 글(UTF-8 바이트)이고, 나머지는 머리글로 받는다 (경로는 퍼센트 인코딩)
 #[tauri::command]
-fn write_text_file(path: String, text: String, eol: String, bom: bool) -> Result<(), String> {
-    text_file::write(&path, &text, &eol, bom)
+fn write_text_file(request: tauri::ipc::Request) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(text) = request.body() else { return Err("저장할 내용이 없습니다".into()) };
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let path = percent_decode(&header("x-path"));
+    text_file::write(&path, text, &header("x-encoding"), &header("x-eol"), header("x-bom") == "1")
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = if bytes[i] == b'%' && i + 2 < bytes.len() {
+            std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok())
+        } else {
+            None
+        };
+        match hex {
+            Some(v) => { out.push(v); i += 3; }
+            None => { out.push(bytes[i]); i += 1; }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[tauri::command]

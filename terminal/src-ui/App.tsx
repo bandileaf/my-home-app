@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, write_text_file, type Profile } from './bridge'
+import { close_window, move_to_monitor, list_profiles, load_settings, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -10,6 +10,7 @@ import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import type { TextFile } from './bridge'
+import { bom_for, read_encoding, save_text } from './editor/save_flow'
 import { default_settings, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type ProfileSettings, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
@@ -42,9 +43,12 @@ function add_markdown(state: State, path: string, text: string): State {
 const is_markdown_path = (path: string) => /\.(md|markdown)$/i.test(path)
 const is_editor_path = (path: string) => /\.(txt|log|jsonc?)$/i.test(path)
 
+// 이만큼(글자 수)이 넘으면 문법 분석·접기를 끄고 일반 텍스트로 연다 (편집·찾기·저장은 그대로)
+const is_large = (text: string) => text.length > 5_000_000
+
 function add_editor(state: State, path: string, file: TextFile): State {
   const name = path.split(/[\\/]/).pop() || path
-  const tab: TabInfo = { id: state.nextId, kind: 'editor', profileId: '', name, text: file.text, path, eol: file.eol, bom: file.bom, rev: 0 }
+  const tab: TabInfo = { id: state.nextId, kind: 'editor', profileId: '', name, text: file.text, path, eol: file.eol, bom: file.bom, encoding: file.encoding, large: is_large(file.text), rev: 0 }
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
@@ -57,7 +61,7 @@ function merge_disk(state: State, path: string, file: TextFile): State {
   const tab = state.tabs.find(t => t.kind === 'editor' && t.path && same_path(t.path, path))
   if (!tab) return state
   if (tab.text === file.text) return tab.missing || tab.external !== undefined ? patch_tab(state, tab.id, { missing: '', external: undefined }) : state
-  if (!tab.dirty) return patch_tab(state, tab.id, { text: file.text, eol: file.eol, bom: file.bom, rev: (tab.rev ?? 0) + 1, missing: '', external: undefined })
+  if (!tab.dirty) return patch_tab(state, tab.id, { text: file.text, eol: file.eol, bom: file.bom, large: is_large(file.text), rev: (tab.rev ?? 0) + 1, missing: '', external: undefined })
   return patch_tab(state, tab.id, { external: file.text, missing: '' })
 }
 const same_path = (a: string, b: string) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
@@ -123,6 +127,7 @@ export function App() {
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState('')
   const [mode, setMode] = useState<Mode>('tab')
   const [preview, setPreview] = useState<Settings | null>(null)
   const [titles, setTitles] = useState<Record<number, string>>({})
@@ -300,6 +305,9 @@ export function App() {
   const openMarkdown = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
   openedPaths.current = state.tabs.flatMap(t => t.path ? [t.path] : [])
+  // 편집기 탭이 지금 쓰는 인코딩(경로 → 인코딩). 파일이 밖에서 바뀌어 다시 읽을 때 같은 인코딩으로 읽는다
+  const editorEncodings = useRef<Record<string, string>>({})
+  editorEncodings.current = Object.fromEntries(state.tabs.flatMap(t => t.kind === 'editor' && t.path ? [[t.path.replace(/\//g, '\\').toLowerCase(), t.encoding ?? 'utf-8']] : []))
   useEffect(() => {
     const open_markdown = openMarkdown.current = async (path: string) => {
       const known = openedPaths.current.find(p => same_path(p, path))
@@ -309,9 +317,14 @@ export function App() {
       }
       try {
         if (is_editor_path(path)) {
-          const file = await read_text_file(path)
-          await watch_markdown(path)
-          setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_editor(s, path, file))
+          setLoading(`${path.split(/[\\/]/).pop()} 불러오는 중…`)
+          try {
+            const file = await read_text_file(path)
+            await watch_markdown(path)
+            setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_editor(s, path, file))
+          } finally {
+            setLoading('')
+          }
           return
         }
         const text = await read_markdown(path)
@@ -326,7 +339,7 @@ export function App() {
     const stop_drop = on_files_dropped(paths => paths.filter(p => is_markdown_path(p) || is_editor_path(p)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
       if (is_editor_path(path)) {
-        read_text_file(path).then(
+        read_text_file(path, read_encoding(editorEncodings.current[path.replace(/\//g, '\\').toLowerCase()] ?? 'utf-8')).then(
           file => setState(s => merge_disk(s, path, file)),
           () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
         )
@@ -391,6 +404,7 @@ export function App() {
         on_new={open_terminal} on_mode={set_mode}
         on_settings={open_settings} on_about={() => setAbout(true)} />
       {error && <div className="error-bar" onClick={() => setError('')}>{error}</div>}
+      {loading && <div className="info-bar">{loading}</div>}
       <main className="stage" ref={stageRef}>
         {loaded && state.tabs.length === 0 && <div className="empty">열린 탭이 없습니다. + 를 누르세요.</div>}
         {mounted.map(tab => {
@@ -464,13 +478,24 @@ export function App() {
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom}
+            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
-                await write_text_file(tab.path ?? '', text, tab.eol ?? 'lf', !!tab.bom)
-                setState(s => patch_tab(s, tab.id, { text, dirty: false, external: undefined, missing: '' }))
+                const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: /\.jsonc?$/i.test(tab.path ?? '') })
+                if (!saved) return false
+                setState(s => patch_tab(s, tab.id, { text: saved.text, encoding: saved.encoding, bom: saved.bom, dirty: false, external: undefined, missing: '', rev: saved.text === text ? tab.rev : (tab.rev ?? 0) + 1 }))
+                return true
+              }}
+              on_encoding={encoding => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t ? patch_tab(s, tab.id, { encoding, bom: bom_for(encoding, !!t.bom), dirty: true }) : s })}
+              on_eol={eol => setState(s => patch_tab(s, tab.id, { eol, dirty: true }))}
+              on_reopen={encoding => {
+                setLoading(`${tab.name} 불러오는 중…`)
+                read_text_file(tab.path ?? '', read_encoding(encoding)).then(
+                  file => setState(s => patch_tab(s, tab.id, { text: file.text, eol: file.eol, bom: file.bom, encoding: encoding === 'ascii' ? 'ascii' : file.encoding, large: is_large(file.text), rev: (tab.rev ?? 0) + 1, dirty: false, external: undefined, missing: '' })),
+                  e => setError(`${tab.name} 을 ${encoding} 로 다시 열지 못했습니다: ${e}`),
+                ).finally(() => setLoading(''))
               }}
               on_reload={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, rev: (t.rev ?? 0) + 1, dirty: false, external: undefined }) })}
               on_keep={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, external: undefined }) })} />

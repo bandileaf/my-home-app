@@ -370,3 +370,7 @@ button:hover { background: #3a3a3a; }
 .ed-host { flex: 1; min-height: 0; overflow: hidden; }
 .ed-status { display: flex; align-items: center; gap: 16px; height: 24px; flex-shrink: 0; padding: 0 12px; background: #252526; border-top: 1px solid #333; color: #999; font-size: 12px; user-select: none; }
 .ed-problem { color: #f48771; }
+
+.info-bar { padding: 6px 12px; background: #1f3a52; color: #cfe6ff; font-size: 12px; }
+.ed-status select, .ed-status button { height: 20px; padding: 0 4px; background: #333; color: #ccc; border: 1px solid #444; border-radius: 4px; font-size: 12px; }
+.ed-status button:hover { background: #3d3d3d; }

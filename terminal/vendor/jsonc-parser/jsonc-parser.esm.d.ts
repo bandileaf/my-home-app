@@ -6,5 +6,5 @@ export function parse(text: string, errors?: ParseError[], options?: { allowTrai
 export function format(text: string, range: undefined, options: FormattingOptions): Edit[]
 export function applyEdits(text: string, edits: Edit[]): string
 export function printParseErrorCode(code: number): string
-export enum SyntaxKind { LineCommentTrivia = 12, BlockCommentTrivia = 13, EOF = 17 }
-export function createScanner(text: string, ignoreTrivia?: boolean): { scan(): SyntaxKind; getTokenOffset(): number }
+export enum SyntaxKind { StringLiteral = 10, LineCommentTrivia = 12, BlockCommentTrivia = 13, EOF = 17 }
+export function createScanner(text: string, ignoreTrivia?: boolean): { scan(): SyntaxKind; getTokenOffset(): number; getTokenLength(): number }
