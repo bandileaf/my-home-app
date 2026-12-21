@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import '../vendor/xterm.js/css/xterm.css'
-import '../vendor/highlight.js/styles/github-dark.css'
 import './styles.css'
 
 // 탭·제목줄 등 어디서든 브라우저 기본 오른쪽 클릭 메뉴(뒤로/새로 고침/검사 등)가 나오지 않게 한다. 입력칸은 복사·붙여넣기 메뉴를 남긴다

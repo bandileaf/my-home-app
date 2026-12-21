@@ -214,6 +214,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `pinToolbar` | `false` | `false` 면 시작할 때 문서 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정 |
+| `codeTheme` | 문자열 | 코드 블록의 색 테마(highlight.js 기본 테마). 터미널용 `scheme` 과는 따로 고른다. 기본 `github-dark`. 값: `github-dark`, `atom-one-dark`, `monokai`, `vs2015`, `nord`, `tokyo-night-dark`(어두움) / `github`, `atom-one-light`, `vs`, `intellij-light`(밝음) |
 
 "컴퓨터 시작 시 실행"은 이 파일이 아니라 Windows 시작 프로그램 등록으로 저장된다.
 

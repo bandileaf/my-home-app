@@ -277,9 +277,11 @@ button:hover { background: #3a3a3a; }
 .markdown-body li > input[type="checkbox"] { margin-right: .5em; }
 .markdown-body a { color: var(--md-link, #6cb6ff); text-decoration: none; }
 .markdown-body a:hover { text-decoration: underline; }
-.markdown-body code { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .92em; background: var(--md-code, #2d2d2d); padding: .15em .4em; border-radius: 4px; }
+.markdown-body code:not(.hljs) { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .92em; background: var(--md-code, #2d2d2d); padding: .15em .4em; border-radius: 4px; }
 .markdown-body pre { background: var(--md-pre, #161616); border: 1px solid var(--md-line, #333); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
-.markdown-body pre code { background: none; padding: 0; font-size: .9em; }
+.markdown-body pre code:not(.hljs) { background: none; padding: 0; font-size: .9em; }
+.markdown-body pre code.hljs { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .9em; }
+.markdown-body pre:has(> code.hljs), .md-preview pre:has(> code.hljs) { padding: 0; overflow: hidden; }
 .markdown-body blockquote { margin-left: 0; padding: 0 1em; color: var(--md-dim, #9a9a9a); border-left: 3px solid var(--md-line, #444); }
 .markdown-body table { border-collapse: collapse; display: block; overflow-x: auto; }
 .markdown-body th, .markdown-body td { border: 1px solid var(--md-line, #3a3a3a); padding: 6px 12px; }
@@ -354,10 +356,10 @@ button:hover { background: #3a3a3a; }
 .md-sep { width: 1px; height: 18px; background: #3a3a3a; }
 .md-preview { margin: 0 0 14px; padding: 14px 18px; border-radius: 6px; line-height: 1.65; }
 .md-preview h3 { margin: 0 0 6px; font-size: 1.4em; }
-.md-preview code { padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+.md-preview code:not(.hljs) { padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
 .md-preview p { margin: 0; }
 .md-preview pre { margin: 0 0 6px; padding: 10px 12px; border: 1px solid; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
-.md-preview pre code { background: none !important; padding: 0; font-size: .92em; }
+.md-preview pre code.hljs { font-family: Consolas, monospace; font-size: .92em; }
 .md-font .combo-list li.muted { display: block; padding: 6px 10px; }
 .md-font .combo-list li.muted .check { white-space: nowrap; gap: 8px; }
 .md-font .combo-list li.muted .check input { flex: none; width: 16px; height: 16px; margin: 0; }

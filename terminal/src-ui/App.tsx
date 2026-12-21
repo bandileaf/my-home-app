@@ -5,6 +5,7 @@ import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
 import { MarkdownPane } from './markdown/MarkdownPane'
+import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import { default_settings, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type ProfileSettings, type Settings } from './settings'
@@ -206,6 +207,8 @@ export function App() {
   const mdAppearance = resolve_appearance(markdown_defaults, mdOwn)
   // 도구 줄 고정도 설정(마크다운 프로필의 pinToolbar)과 같은 값이다. 모든 문서 탭이 같이 쓴다
   const mdPinned = mdOwn.pinToolbar !== false
+  // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
+  useEffect(() => { void apply_code_theme(mdOwn.codeTheme) }, [mdOwn.codeTheme])
   const toggle_md_pin = () => update_md_appearance({ pinToolbar: mdPinned ? false : undefined })
   function update_md_appearance(change: ProfileSettings) {
     apply({ ...settings, profiles: { ...settings.profiles, [markdown_id]: { ...settings.profiles[markdown_id], ...change } } })

@@ -40,10 +40,25 @@ export type ProfileSettings = ProfileOptions & {
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
   pinToolbar?: false // 마크다운 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
+  codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
 }
 // 마크다운 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
 export const markdown_id = 'markdown'
-export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'pinToolbar'] as const
+export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'pinToolbar', 'codeTheme'] as const
+// 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css)
+export const code_themes = [
+  { value: 'github-dark', label: 'GitHub Dark', dark: true },
+  { value: 'atom-one-dark', label: 'Atom One Dark', dark: true },
+  { value: 'monokai', label: 'Monokai', dark: true },
+  { value: 'vs2015', label: 'Visual Studio 2015', dark: true },
+  { value: 'nord', label: 'Nord', dark: true },
+  { value: 'tokyo-night-dark', label: 'Tokyo Night', dark: true },
+  { value: 'github', label: 'GitHub', dark: false },
+  { value: 'atom-one-light', label: 'Atom One Light', dark: false },
+  { value: 'vs', label: 'Visual Studio', dark: false },
+  { value: 'intellij-light', label: 'IntelliJ Light', dark: false },
+] as const
+export const code_theme_default = 'github-dark'
 export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
 export type QuickPalette = typeof quick_palettes[number]
 export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
@@ -131,6 +146,7 @@ function normalize_profile(raw: unknown): ProfileSettings {
   }
   if (r.palette === true) out.palette = true
   if (r.pinToolbar === false) out.pinToolbar = false
+  if (code_themes.some(t => t.value === r.codeTheme) && r.codeTheme !== code_theme_default) out.codeTheme = r.codeTheme as string
   if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
 }
@@ -217,7 +233,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 // 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette',
+  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'codeTheme',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {

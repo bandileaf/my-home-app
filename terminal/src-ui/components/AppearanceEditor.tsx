@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import hljs from 'highlight.js'
 import { ChevronDown, ChevronUp, Undo2 } from 'lucide-react'
 import type { FontFamily } from '../bridge'
 import type { Appearance, CursorStyle } from '../settings'
@@ -56,15 +57,22 @@ export function SchemePicker({ value, on_pick, on_open }: { value: string; on_pi
   )
 }
 
+const code_samples = [
+  { title: '코드 예시', lang: 'typescript', text: 'function add(a: number, b: number) {\n  return a + b // 합계\n}' },
+  { title: '실행 예시', lang: 'bash', text: 'npm install\nnpm run build --silent\nclaude --resume "작업"' },
+]
+
 function MarkdownPreview({ value }: { value: Appearance }) {
   return (
     <div className="md-preview" style={md_style(value)}>
       <h3 style={{ color: 'var(--md-h)' }}>제목 예시</h3>
       본문 글자입니다. <a style={{ color: 'var(--md-link)' }}>링크</a>와 <code style={{ background: 'var(--md-code)' }}>code</code> 예시입니다.
-      <p style={{ margin: '10px 0 4px' }}>코드 예시</p>
-      <pre style={{ background: 'var(--md-pre)', borderColor: 'var(--md-line)' }}><code>{'function add(a: number, b: number) {\n  return a + b\n}'}</code></pre>
-      <p style={{ margin: '10px 0 4px' }}>실행 예시</p>
-      <pre style={{ background: 'var(--md-pre)', borderColor: 'var(--md-line)' }}><code>{'$ npm install\n$ npm run build\nPS C:\\> claude --resume'}</code></pre>
+      {code_samples.map(s => (
+        <div key={s.title}>
+          <p style={{ margin: '10px 0 4px' }}>{s.title}</p>
+          <pre style={{ borderColor: 'var(--md-line)' }}><code className="hljs" dangerouslySetInnerHTML={{ __html: hljs.highlight(s.text, { language: s.lang }).value }} /></pre>
+        </div>
+      ))}
     </div>
   )
 }
