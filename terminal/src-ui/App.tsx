@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -159,9 +159,9 @@ export function App() {
     setState(s => add_terminal(s, profile))
   }
   const open_settings = () => setState(add_settings)
-  const close_tab = (id: number) => {
+  const close_tab = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
-    if (tab?.dirty && !window.confirm(`${tab.name} 에 저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?`)) return
+    if (tab?.dirty && !await confirm_box(`${tab.name} 에 저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?`)) return
     const path = tab?.path
     if (path) void unwatch_markdown(path)
     setState(s => remove_tab(s, id))
@@ -339,9 +339,9 @@ export function App() {
     // 실행할 때 넘긴 .md 파일 (family_terminal.exe 문서.md)
     void read_window_info().then(info => info.files.forEach(p => void open_markdown(p)), () => {})
     // 저장하지 않은 편집 탭이 있으면 창을 닫기 전에 묻는다
-    const stop_close = on_close_requested(() => {
+    const stop_close = on_close_requested(async () => {
       const dirty = stateRef.current.tabs.filter(t => t.kind === 'editor' && t.dirty)
-      return dirty.length === 0 || window.confirm(`저장하지 않은 변경이 있습니다 (${dirty.map(t => t.name).join(', ')}). 저장하지 않고 닫을까요?`)
+      return dirty.length === 0 || await confirm_box(`저장하지 않은 변경이 있습니다 (${dirty.map(t => t.name).join(', ')}). 저장하지 않고 닫을까요?`)
     })
     const stop_drop = on_files_dropped(paths => paths.filter(p => is_markdown_path(p) || is_editor_path(p)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {

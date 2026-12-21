@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { open } from '@tauri-apps/plugin-dialog'
+import { ask, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 export type Profile = { id: string; name: string }
@@ -30,9 +30,12 @@ export const write_autostart = (enabled: boolean) => invoke<void>('write_autosta
 export const minimize_window = () => getCurrentWindow().minimize()
 export const maximize_window = () => getCurrentWindow().toggleMaximize()
 export const close_window = () => getCurrentWindow().close()
+/** 예/아니요를 묻는다. window.confirm 은 Tauri 가 비동기 함수로 바꿔 두어서(항상 참으로 보인다) 쓰지 않는다 */
+export const confirm_box = (message: string) => ask(message, { kind: 'warning', okLabel: '예', cancelLabel: '아니요' })
+
 /** 창을 닫으려 할 때 부른다. false 를 돌려주면 닫지 않는다 */
-export function on_close_requested(allow: () => boolean): () => void {
-  const un = getCurrentWindow().onCloseRequested(e => { if (!allow()) e.preventDefault() })
+export function on_close_requested(allow: () => Promise<boolean>): () => void {
+  const un = getCurrentWindow().onCloseRequested(async e => { if (!(await allow())) e.preventDefault() })
   return () => void un.then(f => f())
 }
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
@@ -103,12 +106,13 @@ export function on_files_dropped(handler: (paths: string[]) => void): () => void
     if (webview?.postMessageWithAdditionalObjects) webview.postMessageWithAdditionalObjects('files-dropped', e.dataTransfer!.files)
     else write_client_log('[드롭] 파일 경로를 전달할 수 없어 무시했습니다 (WebView2 postMessageWithAdditionalObjects 없음)')
   }
-  window.addEventListener('dragover', on_over)
-  window.addEventListener('drop', on_drop)
+  // 캡처 단계에서 받는다: 편집기 안에 놓아도 편집기가 파일 내용을 글자로 끼워 넣지 않고(EditorPane 이 전파를 막는다) 새 탭으로만 열린다
+  window.addEventListener('dragover', on_over, true)
+  window.addEventListener('drop', on_drop, true)
   const un = listen<string[]>('files-dropped', e => handler(e.payload))
   return () => {
-    window.removeEventListener('dragover', on_over)
-    window.removeEventListener('drop', on_drop)
+    window.removeEventListener('dragover', on_over, true)
+    window.removeEventListener('drop', on_drop, true)
     void un.then(f => f())
   }
 }

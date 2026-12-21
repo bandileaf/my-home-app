@@ -1,5 +1,5 @@
 import { SyntaxKind, createScanner } from 'jsonc-parser'
-import { write_text_file } from '../bridge'
+import { confirm_box, write_text_file } from '../bridge'
 
 export const encodings = [
   { value: 'utf-8', label: 'UTF-8' },
@@ -52,7 +52,7 @@ export async function save_text(text: string, m: SaveMeta): Promise<Saved | null
     const n = count_non_ascii(text)
     if (n > 0) {
       const how = m.json ? '문자열 안의 글자는 \\uXXXX 로, 그 밖의 글자는 ? 로' : '?로'
-      if (!window.confirm(`ASCII 로 표현할 수 없는 글자가 ${n}개 있습니다. ${how} 바꿔 저장할까요? (화면의 글도 같이 바뀝니다)`)) return null
+      if (!await confirm_box(`ASCII 로 표현할 수 없는 글자가 ${n}개 있습니다. ${how} 바꿔 저장할까요? (화면의 글도 같이 바뀝니다)`)) return null
       out = m.json ? to_ascii_json(text) : to_ascii_text(text)
     }
   }
@@ -60,7 +60,7 @@ export async function save_text(text: string, m: SaveMeta): Promise<Saved | null
     await write_text_file(m.path, out, encoding, m.eol, bom)
   } catch (e) {
     if (!String(e).startsWith('UNMAPPABLE') || encoding === 'utf-8') throw e
-    if (!window.confirm(`${encoding_label(encoding)} 로 표현할 수 없는 글자가 있습니다. UTF-8 로 저장할까요?`)) return null
+    if (!await confirm_box(`${encoding_label(encoding)} 로 표현할 수 없는 글자가 있습니다. UTF-8 로 저장할까요?`)) return null
     encoding = 'utf-8'
     bom = false
     await write_text_file(m.path, out, encoding, m.eol, bom)

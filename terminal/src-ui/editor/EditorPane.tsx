@@ -8,6 +8,7 @@ import {
 import type { Appearance } from '../settings'
 import { bracket_fold, change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
+import { confirm_box } from '../bridge'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
 import { hide_scroll_bar } from './scroll_bar'
@@ -137,20 +138,22 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const view = viewRef.current
     if (view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
   }
+  // 파일을 끌어다 놓았을 때 CodeMirror 가 그 내용을 글자로 끼워 넣지 못하게 한다 (창이 받아서 새 탭으로 연다)
+  const stop_file_drop = (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) e.stopPropagation() }
   const with_view = (fn: (view: EditorView) => void) => () => { const v = viewRef.current; if (v) { fn(v); v.focus() } }
-  const ok_to_run = () => !plain || window.confirm('큰 파일이라 시간이 걸리고 그동안 화면이 멈춥니다. 계속할까요?')
-  const run_format = () => {
+  const ok_to_run = async () => !plain || await confirm_box('큰 파일이라 시간이 걸리고 그동안 화면이 멈춥니다. 계속할까요?')
+  const run_format = async () => {
     const view = viewRef.current
-    if (!view || !ok_to_run()) return
+    if (!view || !await ok_to_run()) return
     replace_all(format_json(view.state.doc.toString(), indent, lines))
     setNotice('')
   }
-  const run_minify = () => {
+  const run_minify = async () => {
     const view = viewRef.current
-    if (!view || !ok_to_run()) return
+    if (!view || !await ok_to_run()) return
     const current = view.state.doc.toString()
     try {
-      if (has_comment(current) && !window.confirm('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
+      if (has_comment(current) && !await confirm_box('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
       replace_all(minify_json(current, lines))
       setNotice('')
     } catch (e) {
@@ -190,7 +193,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         </div>
       )}
       {notice && <div className="md-missing">{notice}</div>}
-      <div className="ed-host" ref={hostRef} />
+      <div className="ed-host" ref={hostRef} onDropCapture={stop_file_drop} onDragOverCapture={stop_file_drop} />
       {/* VS Code 상태줄처럼: 왼쪽에 문제·알림, 오른쪽에 줄/칸 · 들여쓰기 · 인코딩 · 줄 끝 · 언어 */}
       <div className="ed-status">
         {problem && <span className="ed-problem">{problem}</span>}
@@ -207,10 +210,10 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
             { title: 'Save with Encoding', items: encodings.map(x => ({ value: `save:${x.value}`, label: x.label })) },
             { title: 'Reopen with Encoding', items: encodings.filter(x => x.value !== 'ascii').map(x => ({ value: `reopen:${x.value}`, label: x.label })) },
           ]}
-          on_pick={v => {
+          on_pick={async v => {
             const [kind, value] = v.split(':')
             if (kind === 'save') { on_encoding(value); set_dirty(true) }
-            else if (!dirty || window.confirm('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
+            else if (!dirty || await confirm_box('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
           }} />
         <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
         <span title="Language">{lines ? 'JSON Lines' : is_json ? (/\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON') : 'Plain Text'}</span>
