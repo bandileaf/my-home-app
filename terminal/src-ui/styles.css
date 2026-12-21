@@ -358,10 +358,14 @@ button:hover { background: #3a3a3a; }
 .md-font .combo-list li.muted .check { white-space: nowrap; gap: 8px; }
 .md-font .combo-list li.muted .check input { flex: none; width: 16px; height: 16px; margin: 0; }
 /* 글꼴 목록: 세 칸의 폭을 가장 긴 내용에 맞춰 줄이지 않고, 모든 줄이 같은 칸에 맞는다 */
-.combo-list.font-list { display: grid; grid-template-columns: max-content max-content max-content; left: auto; right: 0; width: max-content; min-width: 260px; max-width: min(640px, 92vw); overflow-x: auto; }
+.combo-list.font-list { display: grid; grid-template-columns: max-content max-content max-content; left: auto; right: 0; width: max-content; min-width: 260px; max-width: min(640px, 92vw); overflow-x: hidden; }
 .combo-list.font-list li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: 0; padding: 6px 4px 6px 10px; }
 .font-item > span { padding: 0 14px; white-space: nowrap; }
 .font-item .font-name { padding-left: 0; }
 .font-item .font-sample { font-size: 15px; color: #c8c8c8; border-left: 1px solid #444; }
 .md-font .combo-list li.muted { grid-column: 1 / -1; display: block; }
 .md-font .combo-list.font-list { left: 0; right: auto; }
+.font-checks { display: flex; align-items: center; gap: 18px; }
+.md-font .combo-list li.muted .font-checks { white-space: nowrap; }
+.font-checks .check { cursor: pointer; user-select: none; }
+.font-checks .check input { pointer-events: none; }

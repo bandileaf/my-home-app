@@ -29,22 +29,31 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState(false) // 글자를 직접 입력한 뒤에만 거른다 (그냥 열면 전체 목록)
   const [allFonts, setAllFonts] = useState(all_fonts_default)
+  const [hangulOnly, setHangulOnly] = useState(false)
   const [active, setActive] = useState(-1) // 방향키로 강조한 항목
   const listRef = useRef<HTMLUListElement>(null)
   const set_open = (v: boolean) => { setOpen(v); on_busy?.(v) }
   const needle = typed ? last_name(value) : ''
-  const listed = fonts.filter(f => (allFonts || f.monospaced) && (!needle || f.name.toLowerCase().startsWith(needle) || (f.korean ?? '').startsWith(needle)))
+  const listed = fonts.filter(f => (allFonts || f.monospaced) && (!hangulOnly || !!f.korean) && (!needle || f.name.toLowerCase().startsWith(needle) || (f.korean ?? '').startsWith(needle)))
   useEffect(() => { listRef.current?.querySelector('li.active')?.scrollIntoView({ block: 'nearest' }) }, [active])
   const pick = (name: string) => { on_change(apply_pick(value, name, typed)); setTyped(false); setActive(-1); set_open(false) }
   const move = (d: number) => {
     if (!open) { set_open(true); return }
     if (listed.length) setActive(i => (i < 0 ? (d > 0 ? 0 : listed.length - 1) : (i + d + listed.length) % listed.length))
   }
+  // 라벨을 쓰면 글자를 눌렀을 때 입력칸이 포커스를 잃어 목록이 닫힌다. 줄 전체가 직접 토글한다
+  const toggle_check = (field: string, label: string, value: boolean, set: (v: boolean) => void) => (
+    <div className="check" role="checkbox" aria-checked={value} onMouseDown={e => e.preventDefault()}
+      onClick={() => { set(!value); setActive(-1) }}>
+      <input type="checkbox" data-field={field} checked={value} readOnly tabIndex={-1} />
+      {label}
+    </div>
+  )
   const checkbox = (
-    <label className="check" onMouseDown={e => e.preventDefault()}>
-      <input type="checkbox" data-field="allFonts" checked={allFonts} onChange={e => setAllFonts(e.target.checked)} />
-      모든 글꼴 표시
-    </label>
+    <div className="font-checks">
+      {toggle_check('allFonts', '모든 글꼴 표시', allFonts, setAllFonts)}
+      {toggle_check('hangulOnly', '한글 글꼴 지원', hangulOnly, setHangulOnly)}
+    </div>
   )
   return (
     <div className="field">
