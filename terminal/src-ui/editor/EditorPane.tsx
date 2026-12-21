@@ -10,6 +10,7 @@ import { change_lines, check_json, fold_to_level, format_json, has_comment, inde
 import { editor_theme, editor_vars } from './ed_theme'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
+import { hide_scroll_bar } from './scroll_bar'
 
 type Props = {
   path: string
@@ -104,8 +105,9 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       }),
     })
     viewRef.current = view
+    const show_bar = hide_scroll_bar(view.scrollDOM)
     if (is_json && !plain) setProblem(check_json(text))
-    return () => { window.clearTimeout(timer); view.destroy(); viewRef.current = null }
+    return () => { window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 밖에서 바뀐 파일을 다시 읽었을 때: 편집 내용을 디스크 내용으로 바꾼다

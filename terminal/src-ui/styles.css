@@ -302,8 +302,8 @@ button:hover { background: #3a3a3a; }
 /* 문서 찾기 강조 색은 칸마다 MarkdownPane 이 <style> 로 넣는다 (split 에서 칸끼리 칠이 섞이지 않게) */
 
 /* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
-.markdown-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.markdown-body.bar-on { scrollbar-color: auto; }
+.markdown-body, .ed-host .cm-scroller { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.markdown-body.bar-on, .ed-host .cm-scroller.bar-on { scrollbar-color: auto; }
 
 /* 명령 팔레트 */
 .palette-float { position: absolute; z-index: 20; }

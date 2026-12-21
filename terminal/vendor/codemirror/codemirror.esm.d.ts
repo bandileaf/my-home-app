@@ -28,6 +28,7 @@ export class EditorView {
   constructor(config: { state: EditorState; parent?: Element })
   readonly state: EditorState
   readonly dom: HTMLElement
+  readonly scrollDOM: HTMLElement
   dispatch(spec: { changes?: ChangeSpec | ChangeSpec[]; selection?: unknown; effects?: unknown; scrollIntoView?: boolean }): void
   focus(): void
   destroy(): void
