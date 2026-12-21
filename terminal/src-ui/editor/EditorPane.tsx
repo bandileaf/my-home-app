@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, RefreshCw, Save } from 'lucide-react'
+import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, RefreshCw, Save } from 'lucide-react'
 import {
   EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
   json, keymap, lineNumbers, openSearchPanel, search, searchKeymap, unfoldAll,
 } from 'codemirror'
 import type { Appearance } from '../settings'
-import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, sort_json_keys, type Indent } from './editor_tools'
+import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, sort_json_keys, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
@@ -142,6 +142,18 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     replace_all(format_json(view.state.doc.toString(), indent))
     setNotice('')
   }
+  const run_minify = () => {
+    const view = viewRef.current
+    if (!view || !ok_to_run()) return
+    const current = view.state.doc.toString()
+    try {
+      if (has_comment(current) && !window.confirm('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
+      replace_all(minify_json(current))
+      setNotice('')
+    } catch (e) {
+      setNotice(`줄이지 못했습니다: ${e instanceof Error ? e.message : e}`)
+    }
+  }
   const run_sort_keys = () => {
     const view = viewRef.current
     if (!view || !ok_to_run()) return
@@ -168,7 +180,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         <span className="md-sep" />
         {is_json ? (
           <>
-            <button title="Format (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
+            <button title="Beautify (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
+            <button title="Minify (removes comments)" onClick={run_minify}><Minimize2 size={18} /></button>
             <button title="Sort keys" onClick={run_sort_keys}><ArrowDownAZ size={18} /></button>
           </>
         ) : (
@@ -195,7 +208,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
         {is_json && (
-          <StatusMenu title="Indentation used by Format and Sort keys" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
+          <StatusMenu title="Indentation used by Beautify and Sort keys" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
             groups={[{ items: [{ value: '2', label: 'Spaces: 2' }, { value: '4', label: 'Spaces: 4' }, { value: 'tab', label: 'Tab' }] }]}
             on_pick={v => setIndent(v as Indent)} />
         )}

@@ -69,7 +69,23 @@ export function check_json(text: string): string {
 // 주석과 줄 배치는 그대로 두고 들여쓰기만 맞춘다
 export function format_json(text: string, indent: Indent): string {
   const edits = format(text, undefined, { tabSize: indent === 'tab' ? 4 : Number(indent), insertSpaces: indent !== 'tab', eol: '\n' })
-  return applyEdits(text, edits)
+  const out = applyEdits(text, edits)
+  // 정리하면서 파일 끝의 줄바꿈이 사라지지 않게 한다
+  return text.endsWith('\n') && !out.endsWith('\n') ? out + '\n' : out
+}
+
+// 줄바꿈·공백·주석을 모두 지워 한 줄로 만든다. 값은 원래 글자 그대로 두고(숫자 모양을 바꾸지 않는다), 문법 오류가 있으면 던진다.
+// 주석이 있으면 한 줄로 합칠 수 없어 지워지므로 호출한 쪽에서 has_comment 로 먼저 알린다
+export function minify_json(text: string): string {
+  const errors: ParseError[] = []
+  parse(text, errors, { allowTrailingComma: true })
+  if (errors.length) throw new Error(check_json(text))
+  const scanner = createScanner(text, true)
+  let out = ''
+  for (let kind = scanner.scan(); kind !== SyntaxKind.EOF; kind = scanner.scan()) {
+    out += text.substr(scanner.getTokenOffset(), scanner.getTokenLength())
+  }
+  return out + (text.endsWith('\n') ? '\n' : '')
 }
 
 function sort_keys(value: unknown): unknown {
