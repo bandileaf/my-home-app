@@ -57,8 +57,9 @@ export function on_alt_space(handler: () => void): () => void {
   void listen('alt-space', handler).then(un => { if (gone) un(); else stop = un })
   return () => { gone = true; stop?.() }
 }
-export type MarkdownFile = { path: string; rel: string; modified: number }
-export const list_markdown = (dir: string) => invoke<MarkdownFile[]>('list_markdown', { dir })
+export type OpenEntry = { name: string; isDir: boolean; modified: number }
+// 폴더 한 곳의 하위 폴더와 열 수 있는 파일. 폴더가 아니면 거부된다
+export const list_openable = (dir: string) => invoke<OpenEntry[]>('list_openable', { dir })
 export const read_pty_cwd = (id: number) => invoke<string | null>('read_pty_cwd', { id })
 export const list_dir = (path: string) => invoke<DirEntry[]>('list_dir', { path })
 export const read_markdown = (path: string) => invoke<string>('read_markdown', { path })

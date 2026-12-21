@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { File as FileIcon, FileText, Folder, History as HistoryIcon, TextCursorInput, TextSearch, Terminal as TerminalIcon, type LucideIcon } from 'lucide-react'
-import { list_commands, list_dir, list_markdown, type DirEntry, type MarkdownFile } from '../bridge'
+import { list_commands, list_dir, list_openable, type DirEntry, type OpenEntry } from '../bridge'
 
 // 명령 팔레트: 입력칸에 '>' 를 치면 명령 목록이 펼쳐지고, 고르면 그 글자가 압축되어 아이콘이 된다.
 // 새 명령은 palette_commands 에 한 줄을 더하고 아래 CommandPalette 의 mode 별 처리에 추가한다
@@ -11,6 +11,9 @@ export const palette_commands: PaletteCommand[] = [
   { id: 'open', name: 'Open', icon: FileText },
   { id: 'find', name: 'Find', icon: TextSearch },
 ]
+
+// Open: 입력한 경로의 폴더 한 곳. dir 는 입력한 모양 그대로의 폴더 경로(끝에 \ 포함, 현재 폴더면 빈 글자), base 는 실제 절대 경로
+type OpenList = { dir: string; base: string; filter: string; items: OpenEntry[] }
 
 type Listing = { head: string; quoted: boolean; dir: string; prefix: string; items: DirEntry[] }
 
@@ -119,13 +122,38 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, q
   // History: 열 때의 기록(최근 순)에서 입력한 글자가 들어간 것만 보여 준다
   const [past] = useState(() => get_history?.() ?? [])
   const needle = value.trim().toLowerCase()
-  // Open: 현재 폴더 아래의 마크다운 파일(최근 수정 순)에서 입력한 글자가 경로에 들어간 것만 보여 준다
-  const [docs, setDocs] = useState<MarkdownFile[]>([])
+  // Open: 입력한 경로의 폴더 한 곳을 보여 준다 (하위를 훑지 않는다). 입력이 실제 폴더면 그 안을, 아니면 마지막 낱말로 상위 폴더의 이름을 거른다
+  const [openList, setOpenList] = useState<OpenList | null>(null)
+  const openTicket = useRef(0)
   useEffect(() => {
     if (mode?.id !== 'open') return
-    void get_cwd?.().then(dir => dir ? list_markdown(dir) : [], () => []).then(setDocs, () => setDocs([]))
-  }, [mode, cwdLoaded])
-  const docs_found = mode?.id === 'open' ? docs.filter(d => d.rel.toLowerCase().includes(needle)) : []
+    const mine = ++openTicket.current
+    const typed = value.trim().replace(/^"/, '').replace(/"$/, '').replace(/\//g, '\\')
+    const path = /^[A-Za-z]:$/.test(typed) ? typed + '\\' : typed
+    const absolute = (dir: string) => dir === '' ? cwd.current : resolve_dir(dir, cwd.current)
+    const read = (dir: string, filter: string) => {
+      const base = absolute(dir)
+      if (base === null) { setOpenList(null); return Promise.resolve(false) }
+      return list_openable(base).then(items => {
+        if (mine === openTicket.current) { setOpenList({ dir, base, filter: filter.toLowerCase(), items }); setAt(-1) }
+        return true
+      }, () => false)
+    }
+    const last = path.lastIndexOf('\\')
+    const parent = path.slice(0, last + 1)
+    const name = path.slice(last + 1)
+    if (path === '' || name === '') { void read(parent, '').then(ok => { if (!ok && mine === openTicket.current) setOpenList(null) }); return }
+    // 입력이 실제 폴더이면 그 안을, 아니면 상위 폴더에서 이름이 그 글자로 시작하는 것을
+    void read(path + '\\', '').then(ok => ok || read(parent, name)).then(ok => { if (!ok && mine === openTicket.current) setOpenList(null) })
+  }, [value, mode, cwdLoaded])
+  const open_found = mode?.id === 'open' && openList ? openList.items.filter(e => e.name.toLowerCase().startsWith(openList.filter)).slice(0, 300) : []
+  const open_path = (item: OpenEntry) => openList ? openList.base.replace(/[\\/]+$/, '') + '\\' + item.name : ''
+  // 폴더면 그 안으로 들어가고(입력칸을 경로로 채움), 파일이면 연다
+  const open_item = (item: OpenEntry) => {
+    if (!openList) return
+    if (item.isDir) { setValue(openList.dir + item.name + '\\'); setAt(-1); inputRef.current?.focus() }
+    else on_open?.(open_path(item))
+  }
   // Find: 터미널 화면의 단어(최근 출력이 먼저) 중 입력한 글자가 들어간 것만 보여 준다. 터미널에서 열었을 때만 쓸 수 있다
   const [words] = useState(() => get_words?.() ?? [])
   const words_found = mode?.id === 'find' ? words.filter(w => w.toLowerCase().includes(needle)).slice(0, 300) : []
@@ -218,14 +246,22 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, q
     const history = mode.id === 'history'
     const open = mode.id === 'open'
     const find = mode.id === 'find'
-    const count = history ? past_found.length : find ? words_found.length : open ? docs_found.length : listing?.items.length ?? 0
+    const count = history ? past_found.length : find ? words_found.length : open ? open_found.length : listing?.items.length ?? 0
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (count) setAt(a => e.key === 'ArrowDown' ? (a + 1) % count : a < 0 ? count - 1 : (a - 1 + count) % count)
     } else if (e.key === 'Tab') {
       e.preventDefault()
       if (find) { if (at >= 0) fill_history(words_found[at]); else if (count === 1) fill_history(words_found[0]); else if (count > 1) setAt(0) }
-      else if (open) { if (at >= 0) fill_history(docs_found[at].rel) }
+      else if (open) {
+        if (!openList || !open_found.length) return
+        const item = at >= 0 ? open_found[at] : open_found.length === 1 ? open_found[0] : null
+        if (item) { setValue(openList.dir + item.name + (item.isDir ? '\\' : '')); setAt(-1) }
+        else {
+          const common = common_prefix(open_found.map(e => e.name))
+          if (common.length > openList.filter.length) setValue(openList.dir + common)
+        }
+      }
       else if (!history) complete()
       else if (at >= 0) fill_history(past_found[at])
       else if (count === 1) fill_history(past_found[0])
@@ -233,7 +269,7 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, q
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (find) { const word = at >= 0 ? words_found[at] : value.trim(); if (word) on_pick(word) }
-      else if (open) { const doc = docs_found[at >= 0 ? at : 0]; if (doc) on_open?.(doc.path) }
+      else if (open) { const item = open_found[at >= 0 ? at : 0]; if (item) open_item(item) }
       else if (history && at >= 0) fill_history(past_found[at])
       else if (history) { if (value.trim()) on_pick(value.trim()) }
       else if (listing && at >= 0) take(listing, listing.items[at])
@@ -252,10 +288,10 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, q
       <div className="palette-field">
         {Icon && <span className="palette-icon" key={mode.id}><Icon size={16} /></span>}
         {morph && <span className="palette-morph" key={morph} onAnimationEnd={() => setMorph('')}>{morph}</span>}
-        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'find' ? 'Words on screen  (Enter to insert)' : mode?.id === 'open' ? 'Open markdown  (Enter to open)' : mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
+        <input ref={inputRef} value={value} spellCheck={false} placeholder={mode?.id === 'find' ? 'Words on screen  (Enter to insert)' : mode?.id === 'open' ? 'Open file  (path, Enter to open)' : mode?.id === 'history' ? 'Search history  (Tab to fill)' : mode ? 'Command or path  (Tab to complete)' : 'Type > for commands'}
           onChange={e => { setValue(e.target.value); setSelected(0); setAt(-1) }} onKeyDown={on_key} />
       </div>
-      {(menu.length > 0 || listing || past_found.length > 0 || docs_found.length > 0 || words_found.length > 0) && (
+      {(menu.length > 0 || listing || past_found.length > 0 || open_found.length > 0 || words_found.length > 0) && (
         <div className={'palette-list ' + drop} onMouseDown={e => e.preventDefault()}
           ref={el => el?.querySelector('.on')?.scrollIntoView({ block: 'nearest' })}>
           {menu.map((c, i) => (
@@ -269,9 +305,9 @@ export function CommandPalette({ drop, get_cwd, get_history, get_words, quick, q
               <TextSearch size={15} /><span>{word}</span>
             </div>
           ))}
-          {docs_found.map((doc, i) => (
-            <div key={doc.path} className={'palette-item' + (i === at ? ' on' : '')} onClick={() => on_open?.(doc.path)}>
-              <FileText size={15} /><span>{doc.rel}</span><em>{ago(doc.modified)}</em>
+          {open_found.map((item, i) => (
+            <div key={item.name} className={'palette-item' + (i === at ? ' on' : '')} onClick={() => open_item(item)}>
+              {item.isDir ? <Folder size={15} /> : <FileText size={15} />}<span>{item.name + (item.isDir ? '\\' : '')}</span>{!item.isDir && <em>{ago(item.modified)}</em>}
             </div>
           ))}
           {past_found.map((command, i) => (
