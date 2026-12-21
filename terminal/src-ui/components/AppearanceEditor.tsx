@@ -150,7 +150,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
           </div>
         )}
       </div>
-      {row('fontFamily', '글꼴 스타일', '글꼴 이름을 쉼표(,)로 이어 적으면 왼쪽부터 차례로 찾아, 설치된 첫 글꼴로 글자를 그립니다. 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어가므로 영문 글꼴 뒤에 한글 글꼴을 두는 식으로 씁니다. 쉼표는 반드시 반각(ASCII)이어야 하며, 이름의 단어가 숫자로 시작하거나 기호를 포함하면(예: 3270 Nerd) 따옴표가 필요합니다(목록에서 고르면 자동으로 붙습니다). 마지막의 monospace, sans-serif 같은 일반 이름은 어떤 글꼴도 없을 때 시스템이 고르는 대체 글꼴입니다.',
+      {row('fontFamily', '글꼴 스타일', '쉼표(,)로 이어 적으면 왼쪽부터 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어갑니다.',
         <FontCombo value={value.fontFamily} fonts={fonts} on_change={v => on_change({ fontFamily: v })} all_fonts_default={markdown} />)}
       {row('fontSize', '글꼴 크기', '글꼴의 크기(포인트 단위)입니다.',
         <NumberInput field="fontSize" step={0.5} value={Math.round(value.fontSize * 75) / 100}
