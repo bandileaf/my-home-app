@@ -91,6 +91,7 @@ button:hover { background: #3a3a3a; }
 .settings section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 24px; }
 .settings h1 { font-size: 22px; font-weight: 600; margin: 0 0 18px; }
 .card { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 5px; background: #323232; border: 1px solid #222; border-radius: 6px; }
+.card.has-below { row-gap: 6px; }
 .card-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 200px; }
 .card-text b { font-weight: 400; font-size: 14px; }
 .card-text small { color: #bbb; }

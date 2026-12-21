@@ -337,7 +337,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   const needle = query.trim().toLowerCase()
   const found = Object.values(section_items).flat().filter(i => (i.title + i.description).toLowerCase().includes(needle))
   const cards = (items: Item[]) => items.map(i => (
-    <div className="card" key={i.title}>
+    <div className={'card' + (i.below ? ' has-below' : '')} key={i.title}>
       <div className="card-text"><b>{i.title}</b><small>{i.description}</small></div>
       {i.control}
       {i.below && <div style={{ flexBasis: '100%' }}>{i.below}</div>}
