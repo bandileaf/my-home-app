@@ -207,7 +207,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       {/* VS Code 상태줄처럼: 왼쪽에 문제·알림, 오른쪽에 줄/칸 · 들여쓰기 · 인코딩 · 줄 끝 · 언어 */}
       <div className="ed-status">
         {problem && <span className="ed-problem">{problem}</span>}
-        {plain && <span title="Over 5 MB: syntax and folding are off">Large file</span>}
+        {plain && <span title="Over 50 MB: syntax and folding are off">Large file</span>}
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
         {is_json && (

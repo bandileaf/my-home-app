@@ -44,7 +44,7 @@ const is_markdown_path = (path: string) => /\.(md|markdown)$/i.test(path)
 const is_editor_path = (path: string) => /\.(txt|log|jsonc?|jsonl|ndjson)$/i.test(path)
 
 // 이만큼(글자 수)이 넘으면 문법 분석·접기를 끄고 일반 텍스트로 연다 (편집·찾기·저장은 그대로)
-const is_large = (text: string) => text.length > 5_000_000
+const is_large = (text: string) => text.length > 50_000_000
 
 function add_editor(state: State, path: string, file: TextFile): State {
   const name = path.split(/[\\/]/).pop() || path
