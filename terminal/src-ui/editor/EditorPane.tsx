@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, ArrowDownAZ, ArrowUpZA, ChevronsDownUp, ChevronsUpDown, ListX, Save } from 'lucide-react'
+import { AlignLeft, ArrowDownAZ, ArrowUpZA, Check, ChevronsDownUp, ChevronsUpDown, ListX, RefreshCw, Save } from 'lucide-react'
 import {
   EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
@@ -155,57 +155,62 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   return (
     <div className="ed-pane" style={vars}>
       <div className="md-toolbar ed-toolbar">
-        <button title="저장 (Ctrl+S)" disabled={!dirty} onClick={() => void save()}><Save size={15} />저장</button>
+        <button className={dirty ? 'on' : ''} title="Save (Ctrl+S)" disabled={!dirty} onClick={() => void save()}><Save size={18} /></button>
         <span className="md-sep" />
-        <button title="모두 접기" disabled={plain} onClick={with_view(v => { foldAll(v) })}><ChevronsDownUp size={15} />접기</button>
-        <button title="모두 펴기" disabled={plain} onClick={with_view(v => { unfoldAll(v) })}><ChevronsUpDown size={15} />펴기</button>
-        <select title="이 단계부터 안쪽을 접습니다" disabled={plain} value="" onChange={e => { const v = viewRef.current; if (v && e.target.value) { fold_to_level(v, Number(e.target.value)); v.focus() } }}>
-          <option value="">단계 접기…</option>
-          {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}단계부터 접기</option>)}
-        </select>
+        <button title="Fold all" disabled={plain} onClick={with_view(v => { foldAll(v) })}><ChevronsDownUp size={18} /></button>
+        <button title="Unfold all" disabled={plain} onClick={with_view(v => { unfoldAll(v) })}><ChevronsUpDown size={18} /></button>
+        {[1, 2, 3].map(n => (
+          <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
+        ))}
         <span className="md-sep" />
         {is_json ? (
           <>
-            <button title="들여쓰기를 맞춥니다 (주석은 그대로)" onClick={run_format}><AlignLeft size={15} />정리</button>
-            <button title="모든 객체의 키를 이름순으로 정렬합니다" onClick={run_sort_keys}><ArrowDownAZ size={15} />키 정렬</button>
-            <select title="들여쓰기" value={indent} onChange={e => setIndent(e.target.value as Indent)}>
-              <option value="2">2칸</option><option value="4">4칸</option><option value="tab">탭</option>
-            </select>
+            <button title="Format (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
+            <button title="Sort keys" onClick={run_sort_keys}><ArrowDownAZ size={18} /></button>
           </>
         ) : (
           <>
-            <button title="선택한 줄(없으면 전체)을 가나다순으로" onClick={with_view(v => change_lines(v, 'asc'))}><ArrowDownAZ size={15} />줄 정렬</button>
-            <button title="선택한 줄(없으면 전체)을 거꾸로" onClick={with_view(v => change_lines(v, 'desc'))}><ArrowUpZA size={15} />역순</button>
-            <button title="선택한 줄(없으면 전체)에서 같은 줄을 지웁니다" onClick={with_view(v => change_lines(v, 'unique'))}><ListX size={15} />중복 제거</button>
+            <button title="Sort lines (selection or all)" onClick={with_view(v => change_lines(v, 'asc'))}><ArrowDownAZ size={18} /></button>
+            <button title="Sort lines descending" onClick={with_view(v => change_lines(v, 'desc'))}><ArrowUpZA size={18} /></button>
+            <button title="Remove duplicate lines" onClick={with_view(v => change_lines(v, 'unique'))}><ListX size={18} /></button>
           </>
         )}
       </div>
       {missing && <div className="md-missing">{missing}</div>}
       {external !== null && (
         <div className="md-missing ed-conflict">
-          파일이 밖에서 바뀌었습니다. 저장하지 않은 변경이 있어 그대로 두었습니다.
-          <button onClick={on_reload}>디스크 내용으로 다시 읽기</button>
-          <button onClick={on_keep}>내 내용 유지</button>
+          File changed on disk. Your unsaved edits are kept.
+          <button title="Reload from disk" onClick={on_reload}><RefreshCw size={14} /></button>
+          <button title="Keep my version" onClick={on_keep}><Check size={14} /></button>
         </div>
       )}
       {notice && <div className="md-missing">{notice}</div>}
       <div className="ed-host" ref={hostRef} />
+      {/* VS Code 상태줄처럼: 왼쪽에 문제·알림, 오른쪽에 줄/칸 · 들여쓰기 · 인코딩 · 줄 끝 · 언어 */}
       <div className="ed-status">
-        <span>{is_json ? 'JSON' : '텍스트'}</span>
-        <select title="저장할 인코딩" value={encoding} onChange={e => { on_encoding(e.target.value); set_dirty(true) }}>
-          {encodings.map(x => <option key={x.value} value={x.value}>{x.label}{x.value === encoding && bom && x.value.startsWith('utf') ? ' BOM' : ''}</option>)}
-        </select>
-        <select title="선택한 인코딩으로 파일을 다시 읽습니다" value="" onChange={e => {
-          if (!e.target.value) return
-          if (!dirty || window.confirm('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(e.target.value)
-        }}>
-          <option value="">다시 열기…</option>
-          {encodings.filter(x => x.value !== 'ascii').map(x => <option key={x.value} value={x.value}>{x.label}</option>)}
-        </select>
-        <button title="저장할 줄 끝을 바꿉니다 (Linux 는 LF)" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
-        {plain && <span title="5MB 를 넘는 파일은 문법 분석·접기를 끄고 일반 텍스트로 엽니다">큰 파일: 문법 분석 끔</span>}
         {problem && <span className="ed-problem">{problem}</span>}
-        <span className="md-spacer">줄 {cursor.line}, 칸 {cursor.col}</span>
+        {plain && <span title="Over 5 MB: syntax and folding are off">Large file</span>}
+        <span className="md-spacer" />
+        <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
+        {is_json && (
+          <select title="Indentation used by Format and Sort keys" value={indent} onChange={e => setIndent(e.target.value as Indent)}>
+            <option value="2">Spaces: 2</option><option value="4">Spaces: 4</option><option value="tab">Tab</option>
+          </select>
+        )}
+        <select title="Encoding" value={`save:${encoding}`} onChange={e => {
+          const [kind, value] = e.target.value.split(':')
+          if (kind === 'save') { on_encoding(value); set_dirty(true) }
+          else if (!dirty || window.confirm('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
+        }}>
+          <optgroup label="Save with Encoding">
+            {encodings.map(x => <option key={x.value} value={`save:${x.value}`}>{x.label}{x.value === encoding && bom && x.value.startsWith('utf') ? ' with BOM' : ''}</option>)}
+          </optgroup>
+          <optgroup label="Reopen with Encoding">
+            {encodings.filter(x => x.value !== 'ascii').map(x => <option key={x.value} value={`reopen:${x.value}`}>{x.label}</option>)}
+          </optgroup>
+        </select>
+        <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
+        <span title="Language">{is_json ? (/\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON') : 'Plain Text'}</span>
       </div>
     </div>
   )

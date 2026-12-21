@@ -63,7 +63,7 @@ export function check_json(text: string): string {
   parse(text, errors, { allowTrailingComma: true })
   if (!errors.length) return ''
   const line = text.slice(0, errors[0].offset).split('\n').length
-  return `JSON 문법 오류 (줄 ${line})`
+  return `JSON error (Ln ${line})`
 }
 
 // 주석과 줄 배치는 그대로 두고 들여쓰기만 맞춘다
