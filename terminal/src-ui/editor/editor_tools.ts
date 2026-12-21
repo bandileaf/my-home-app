@@ -31,6 +31,28 @@ export const indent_fold = foldService.of((state: EditorState, from: number) => 
   return end === null ? null : { from: line.to, to: end }
 })
 
+// .jsonl/.ndjson 용 접기: 줄 끝의 { 나 [ 부터 짝이 되는 닫는 괄호 앞까지를 접는다. JSON 파일의 접기({…})와 같은 모양이다.
+// 문법 분석기는 값이 여러 개 이어진 문서를 다루지 못해서 괄호를 직접 센다 (문자열은 한 줄 안에 있으므로 줄마다 따로 건너뛴다)
+export const bracket_fold = foldService.of((state: EditorState, from: number) => {
+  const line = state.doc.lineAt(from)
+  const open = line.text.trimEnd()
+  if (!open.endsWith('{') && !open.endsWith('[')) return null
+  const start = line.from + open.length
+  let depth = 0
+  for (let n = line.number; n <= state.doc.lines; n++) {
+    const text = state.doc.line(n).text
+    let quoted = false
+    for (let i = n === line.number ? open.length - 1 : 0; i < text.length; i++) {
+      const c = text[i]
+      if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false }
+      else if (c === '"') quoted = true
+      else if (c === '{' || c === '[') depth++
+      else if (c === '}' || c === ']') { depth--; if (depth === 0) return n === line.number ? null : { from: start, to: state.doc.line(n).from + i } }
+    }
+  }
+  return null
+})
+
 // 가장 바깥을 0단계로 보고, level 단계부터 안쪽 덩어리를 모두 접는다 (펼친 채로 두는 것은 level 미만)
 export function fold_to_level(view: EditorView, level: number) {
   const { state } = view

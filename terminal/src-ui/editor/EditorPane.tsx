@@ -6,7 +6,7 @@ import {
   json, keymap, lineNumbers, openSearchPanel, search, searchKeymap, unfoldAll,
 } from 'codemirror'
 import type { Appearance } from '../settings'
-import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, type Indent } from './editor_tools'
+import { bracket_fold, change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
@@ -85,7 +85,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
           history(), search({ top: false }),
-          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), ...(lines ? [json(), jsonc_comments, indent_fold] : is_json ? [json(), jsonc_comments] : [indent_fold])]),
+          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), ...(lines ? [json(), jsonc_comments, bracket_fold] : is_json ? [json(), jsonc_comments] : [indent_fold])]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
             ...searchKeymap, ...(plain ? [] : foldKeymap), ...historyKeymap, ...defaultKeymap, indentWithTab,
