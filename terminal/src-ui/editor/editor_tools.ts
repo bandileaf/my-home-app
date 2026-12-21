@@ -2,7 +2,6 @@ import { applyEdits, createScanner, format, parse, SyntaxKind, type ParseError }
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, foldable, foldEffect, foldService, unfoldAll, type DecorationSet, type EditorState, type ViewUpdate } from 'codemirror'
 
 export type Indent = '2' | '4' | 'tab'
-const indent_text = (indent: Indent) => indent === 'tab' ? '\t' : ' '.repeat(Number(indent))
 
 // JSON 문법 색칠은 주석을 모른다. JSONC 의 // 와 한 줄짜리 /* */ 주석에 색을 입힌다 (문자열 안의 // 는 건너뛴다)
 const comment_mark = Decoration.mark({ class: 'ed-comment' })
@@ -131,32 +130,6 @@ export function minify_json(text: string, lines = false): string {
     out += text.substr(scanner.getTokenOffset(), scanner.getTokenLength())
   }
   return out + (text.endsWith('\n') ? '\n' : '')
-}
-
-function sort_keys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sort_keys)
-  if (value && typeof value === 'object') {
-    const source = value as Record<string, unknown>
-    return Object.fromEntries(Object.keys(source).sort((a, b) => a < b ? -1 : a > b ? 1 : 0).map(k => [k, sort_keys(source[k])]))
-  }
-  return value
-}
-
-// 모든 객체의 키를 이름순으로 정렬한다. 주석은 다시 쓰면서 사라지므로 호출한 쪽에서 has_comment 로 먼저 알린다
-export function sort_json_keys(text: string, indent: Indent, lines = false): string {
-  if (lines) {
-    const bad = check_json(text, true)
-    if (bad) throw new Error(bad)
-    // 한 줄이던 레코드는 한 줄로, 여러 줄이던 레코드는 여러 줄로 둔다
-    return map_records(text, src => {
-      const value = sort_keys(parse(src, [], { allowTrailingComma: true }))
-      return src.includes('\n') ? JSON.stringify(value, null, indent_text(indent)) : JSON.stringify(value)
-    })
-  }
-  const errors: ParseError[] = []
-  const value = parse(text, errors, { allowTrailingComma: true })
-  if (errors.length) throw new Error(check_json(text))
-  return JSON.stringify(sort_keys(value), null, indent_text(indent)) + (text.endsWith('\n') ? '\n' : '')
 }
 
 const by_name = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })

@@ -6,7 +6,7 @@ import {
   json, keymap, lineNumbers, openSearchPanel, search, searchKeymap, unfoldAll,
 } from 'codemirror'
 import type { Appearance } from '../settings'
-import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, sort_json_keys, type Indent } from './editor_tools'
+import { change_lines, check_json, fold_to_level, format_json, has_comment, indent_fold, jsonc_comments, minify_json, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
@@ -157,18 +157,6 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       setNotice(`줄이지 못했습니다: ${e instanceof Error ? e.message : e}`)
     }
   }
-  const run_sort_keys = () => {
-    const view = viewRef.current
-    if (!view || !ok_to_run()) return
-    const current = view.state.doc.toString()
-    try {
-      if (has_comment(current) && !window.confirm('키를 정렬하면 주석이 사라집니다. 계속할까요?')) return
-      replace_all(sort_json_keys(current, indent, lines))
-      setNotice('')
-    } catch (e) {
-      setNotice(`정렬하지 못했습니다: ${e instanceof Error ? e.message : e}`)
-    }
-  }
 
   return (
     <div className="ed-pane" style={vars}>
@@ -185,7 +173,6 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <>
             <button title="Beautify (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
             <button title="Minify (removes comments)" onClick={run_minify}><Minimize2 size={18} /></button>
-            <button title="Sort keys" onClick={run_sort_keys}><ArrowDownAZ size={18} /></button>
           </>
         ) : (
           <>
@@ -211,7 +198,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
         {is_json && (
-          <StatusMenu title="Indentation used by Beautify and Sort keys" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
+          <StatusMenu title="Indentation used by Beautify" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
             groups={[{ items: [{ value: '2', label: 'Spaces: 2' }, { value: '4', label: 'Spaces: 4' }, { value: 'tab', label: 'Tab' }] }]}
             on_pick={v => setIndent(v as Indent)} />
         )}
