@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ask, open } from '@tauri-apps/plugin-dialog'
+import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 export type Profile = { id: string; name: string }
@@ -30,8 +30,6 @@ export const write_autostart = (enabled: boolean) => invoke<void>('write_autosta
 export const minimize_window = () => getCurrentWindow().minimize()
 export const maximize_window = () => getCurrentWindow().toggleMaximize()
 export const close_window = () => getCurrentWindow().close()
-/** 예/아니요를 묻는다. window.confirm 은 Tauri 가 비동기 함수로 바꿔 두어서(항상 참으로 보인다) 쓰지 않는다 */
-export const confirm_box = (message: string) => ask(message, { kind: 'warning', okLabel: '예', cancelLabel: '아니요' })
 
 /** 창을 닫으려 할 때 부른다. false 를 돌려주면 닫지 않는다 */
 export function on_close_requested(allow: () => Promise<boolean>): () => void {

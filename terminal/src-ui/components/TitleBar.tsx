@@ -179,7 +179,7 @@ export function TitleBar(p: Props) {
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
             {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : tab.kind === 'editor' ? <FileCode size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
-            {tab.kind === 'terminal' && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
+            {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             {tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
             <button className="tab-close" title="닫기 (Ctrl+Shift+W)"

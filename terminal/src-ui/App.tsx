@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { detach_tab, close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -11,6 +11,8 @@ import { SettingsPage } from './components/SettingsPage'
 import { TitleBar, type TabInfo } from './components/TitleBar'
 import type { TextFile } from './bridge'
 import { bom_for, read_encoding, save_text } from './editor/save_flow'
+import { ConfirmHost } from './components/ConfirmHost'
+import { ask_choice } from './confirm'
 import { default_settings, file_kind, json_defaults, json_id, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type ProfileSettings, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
@@ -157,9 +159,18 @@ export function App() {
     setState(s => add_terminal(s, profile))
   }
   const open_settings = () => setState(add_settings)
+  // 편집기가 자기 저장 함수를 등록해 둔다 (편집 중인 내용은 편집기 안에만 있다)
+  const editorSavers = useRef<Record<number, () => Promise<boolean>>>({})
+  // 저장하지 않은 편집 탭을 닫기 전에 묻는다. 닫아도 되면 true, 취소하거나 저장하지 못했으면 false
+  const settle_unsaved = async (tab: TabInfo) => {
+    const choice = await ask_choice(`변경 내용을 ${tab.name} 에 저장하시겠습니까?`, { ok: '저장', no: '저장 안 함' })
+    if (choice === 'cancel') return false
+    if (choice === 'no') return true
+    return await editorSavers.current[tab.id]?.() ?? false
+  }
   const close_tab = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
-    if (tab?.dirty && !await confirm_box(`${tab.name} 에 저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?`)) return
+    if (tab?.dirty && !await settle_unsaved(tab)) return
     const path = tab?.path
     if (path) void unwatch_markdown(path)
     setState(s => remove_tab(s, id))
@@ -393,8 +404,10 @@ export function App() {
     }
     // 저장하지 않은 편집 탭이 있으면 창을 닫기 전에 묻는다
     const stop_close = on_close_requested(async () => {
-      const dirty = stateRef.current.tabs.filter(t => t.kind === 'editor' && t.dirty)
-      return dirty.length === 0 || await confirm_box(`저장하지 않은 변경이 있습니다 (${dirty.map(t => t.name).join(', ')}). 저장하지 않고 닫을까요?`)
+      for (const tab of stateRef.current.tabs.filter(t => t.kind === 'editor' && t.dirty)) {
+        if (!await settle_unsaved(tab)) return false
+      }
+      return true
     })
     const stop_drop = on_files_dropped(paths => paths.filter(p => file_kind(p, extRef.current)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
@@ -457,6 +470,7 @@ export function App() {
 
   return (
     <div className={'app accent-' + shown.busyTone} style={{ '--active-bg': activeBackground } as React.CSSProperties}>
+      <ConfirmHost />
       <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
@@ -544,6 +558,9 @@ export function App() {
             <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance} json_theme={shown.profiles[json_id]?.jsonTheme}
+              busy_style={shown.busyStyle} busy_tone={shown.busyTone}
+              on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
+              on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
               pinned={jsonPinned} on_pin={toggle_json_pin} findOptions={findOptions} on_find_options={update_find_options}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {

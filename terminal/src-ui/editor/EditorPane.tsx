@@ -5,10 +5,13 @@ import {
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
   json, keymap, lineNumbers, unfoldAll,
 } from 'codemirror'
-import type { Appearance } from '../settings'
-import { bracket_fold, check_json, fold_to_level, format_json, has_comment, jsonc_comments, minify_json, type Indent } from './editor_tools'
+import type { Appearance, BusyStyle, BusyTone } from '../settings'
+import { bracket_fold, fold_to_level, jsonc_comments, type Indent } from './editor_tools'
+import { run_json_job, type Job } from './json_job'
+import type { JobReply } from './json_worker'
+import { BusyIndicator } from '../components/BusyIndicator'
 import { editor_theme, editor_vars } from './ed_theme'
-import { confirm_box } from '../bridge'
+import { confirm_box } from '../confirm'
 import { FindBox, build_pattern, type FindOptions } from '../components/FindBox'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
@@ -32,6 +35,10 @@ type Props = {
   on_pin: () => void
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
+  busy_style: BusyStyle // 작업 중 아이콘 (설정의 busyStyle, busyTone)
+  busy_tone: BusyTone
+  on_busy: (busy: boolean) => void
+  on_saver: (save: (() => Promise<boolean>) | null) => void // 닫을 때 앱이 부르는 저장 함수를 등록한다
   on_dirty: (dirty: boolean) => void
   on_save: (text: string) => Promise<boolean>  // 취소(표현할 수 없는 글자 등)하면 false
   on_encoding: (encoding: string) => void
@@ -42,7 +49,7 @@ type Props = {
 }
 
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -54,6 +61,15 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
+  const checkJob = useRef<Job<JobReply> | null>(null)
+  // 문법 검사는 워커에서 한다. 새 검사가 시작되면 이전 검사는 멈춘다
+  const check_later = (doc_text: string) => {
+    checkJob.current?.cancel()
+    const job = run_json_job({ op: 'check', text: doc_text })
+    checkJob.current = job
+    job.done.then(r => { if (checkJob.current === job && r.ok) setProblem(r.text ?? '') }, () => {})
+  }
+  const [working, setWorking] = useState(false) // Beautify·Minify 계산 중: 덮개를 띄우고 회전 아이콘을 보인다
   const [beautified, setBeautified] = useState(false) // Beautify 로 펼친 상태면 Minify 로 되돌릴 수 있다
   const [docVersion, setDocVersion] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -76,20 +92,23 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     setDirty(value)
     handlers.current.on_dirty(value)
   }
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     const view = viewRef.current
-    if (!view) return
+    if (!view) return false
     try {
       if (await handlers.current.on_save(view.state.doc.toString())) {
         set_dirty(false)
         setNotice('')
+        return true
       }
     } catch (e) {
       setNotice(`저장하지 못했습니다: ${e}`)
     }
+    return false
   }
   const saveRef = useRef(save)
   saveRef.current = save
+  useEffect(() => { on_saver(() => saveRef.current()); return () => on_saver(null) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let timer = 0
@@ -112,7 +131,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
               setDocVersion(v => v + 1)
               if (!plain) {
                 window.clearTimeout(timer)
-                timer = window.setTimeout(() => setProblem(check_json(u.state.doc.toString())), 300)
+                timer = window.setTimeout(() => check_later(u.state.doc.toString()), 300)
               }
             }
             if (u.selectionSet || u.docChanged) {
@@ -126,8 +145,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     })
     viewRef.current = view
     const show_bar = hide_scroll_bar(view.scrollDOM)
-    if (!plain) setProblem(check_json(text))
-    return () => { window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
+    if (!plain) check_later(text)
+    return () => { checkJob.current?.cancel(); window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 밖에서 바뀐 파일을 다시 읽었을 때: 편집 내용을 디스크 내용으로 바꾼다
@@ -140,7 +159,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     set_dirty(false)
     setBeautified(false)
-    if (!plain) setProblem(check_json(text))
+    if (!plain) check_later(text)
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
@@ -214,27 +233,36 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   // 파일을 끌어다 놓았을 때 CodeMirror 가 그 내용을 글자로 끼워 넣지 못하게 한다 (창이 받아서 새 탭으로 연다)
   const stop_file_drop = (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) e.stopPropagation() }
   const with_view = (fn: (view: EditorView) => void) => () => { const v = viewRef.current; if (v) { fn(v); v.focus() } }
-  const ok_to_run = async () => !plain || await confirm_box('큰 파일이라 시간이 걸리고 그동안 화면이 멈춥니다. 계속할까요?')
-  const run_format = async () => {
+  // Beautify·Minify 는 워커에서 계산한다. 그동안 화면은 멈추지 않고(창 이동, 탭 전환 가능) 작업 중 아이콘이 돈다.
+  // 계산하는 동안 편집기는 덮개로 막고, 그래도 문서가 바뀌었으면 결과를 적용하지 않는다
+  const run_working = async (job: (view: EditorView) => Promise<void>) => {
     const view = viewRef.current
-    if (!view || !await ok_to_run()) return
-    replace_all(format_json(view.state.doc.toString(), indent))
-    setBeautified(true)
+    if (!view || working) return
+    setWorking(true)
+    on_busy(true)
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    try { await job(view) } catch (e) {
+      setNotice(`처리하지 못했습니다: ${e instanceof Error ? e.message : e}`)
+    } finally { setWorking(false); on_busy(false) }
+  }
+  const apply_result = (view: EditorView, before: unknown, reply: JobReply, beautify: boolean) => {
+    if (!reply.ok) { setNotice(reply.error); return }
+    if (view.state.doc !== before) { setNotice('작업하는 동안 내용이 바뀌어 적용하지 않았습니다'); return }
+    replace_all(reply.text ?? '')
+    setBeautified(beautify)
     setNotice('')
   }
-  const run_minify = async () => {
-    const view = viewRef.current
-    if (!view || !await ok_to_run()) return
-    const current = view.state.doc.toString()
-    try {
-      if (has_comment(current) && !await confirm_box('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
-      replace_all(minify_json(current))
-      setBeautified(false)
-      setNotice('')
-    } catch (e) {
-      setNotice(`줄이지 못했습니다: ${e instanceof Error ? e.message : e}`)
-    }
-  }
+  const run_format = () => void run_working(async view => {
+    const before = view.state.doc
+    apply_result(view, before, await run_json_job({ op: 'format', text: before.toString(), indent }).done, true)
+  })
+  const run_minify = () => void run_working(async view => {
+    const before = view.state.doc
+    const text = before.toString()
+    const check = await run_json_job({ op: 'comment', text }).done
+    if (check.ok && check.flag && !await confirm_box('한 줄로 줄이면 주석이 사라집니다.')) return
+    apply_result(view, before, await run_json_job({ op: 'minify', text }).done, false)
+  })
 
   return (
     <div className="ed-pane" style={vars} ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
@@ -259,6 +287,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           on_escape={() => { setQuery(''); inputRef.current?.blur(); viewRef.current?.focus() }}
           on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
       </div>
+      {working && <div className="ed-working"><BusyIndicator style={busy_style} tone={busy_tone} /><span>작업 중…</span></div>}
       {missing && <div className="md-missing">{missing}</div>}
       {external !== null && (
         <div className="md-missing ed-conflict">
@@ -288,7 +317,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           on_pick={async v => {
             const [kind, value] = v.split(':')
             if (kind === 'save') { on_encoding(value); set_dirty(true) }
-            else if (!dirty || await confirm_box('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
+            else if (!dirty || await confirm_box('저장하지 않은 변경이 사라집니다. 다시 열까요?', '다시 열기')) on_reopen(value)
           }} />
         <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
         <span title="Language">{/\.(jsonl|ndjson)$/i.test(path) ? 'JSON Lines' : /\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON'}</span>

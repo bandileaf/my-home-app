@@ -1,7 +1,6 @@
-import { applyEdits, createScanner, format, parse, SyntaxKind, type ParseError } from 'jsonc-parser'
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, foldable, foldEffect, foldService, unfoldAll, type DecorationSet, type EditorState, type ViewUpdate } from 'codemirror'
 
-export type Indent = '2' | '4' | 'tab'
+export type { Indent } from './json_tools'
 
 // JSON 문법 색칠은 주석을 모른다. JSONC 의 // 와 한 줄짜리 /* */ 주석에 색을 입힌다 (문자열 안의 // 는 건너뛴다)
 const comment_mark = Decoration.mark({ class: 'ed-comment' })
@@ -54,82 +53,5 @@ export function fold_to_level(view: EditorView, level: number) {
   if (effects.length) view.dispatch({ effects })
 }
 
-export function has_comment(text: string): boolean {
-  const scanner = createScanner(text, false)
-  for (let kind = scanner.scan(); kind !== SyntaxKind.EOF; kind = scanner.scan()) {
-    if (kind === SyntaxKind.LineCommentTrivia || kind === SyntaxKind.BlockCommentTrivia) return true
-  }
-  return false
-}
-
-// .jsonl/.ndjson 은 JSON 값이 여러 개 이어진 파일이다. 줄 바꿈으로만 나뉘는 것이 아니라 값 하나가 여러 줄에 걸쳐도 되므로,
-// 바깥 괄호가 닫힐 때까지를 한 레코드로 본다
-type Span = { from: number; to: number }
-export function split_records(text: string): Span[] {
-  const scanner = createScanner(text, true)
-  const out: Span[] = []
-  let depth = 0
-  let from = -1
-  for (let kind = scanner.scan(); kind !== SyntaxKind.EOF; kind = scanner.scan()) {
-    const at = scanner.getTokenOffset()
-    const end = at + scanner.getTokenLength()
-    if (from < 0) from = at
-    if (kind === SyntaxKind.OpenBraceToken || kind === SyntaxKind.OpenBracketToken) depth++
-    else if (kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.CloseBracketToken) depth = Math.max(0, depth - 1)
-    if (depth === 0 && kind !== SyntaxKind.CommaToken && kind !== SyntaxKind.ColonToken) { out.push({ from, to: end }); from = -1 }
-  }
-  if (from >= 0) out.push({ from, to: text.length })
-  return out
-}
-
-// 레코드마다 문법을 확인하고, 틀린 것이 있으면 그 레코드가 시작하는 줄을 알려 준다
-function first_error(text: string): number {
-  const check = (src: string, base: number) => {
-    const errors: ParseError[] = []
-    parse(src, errors, { allowTrailingComma: true })
-    return errors.length ? text.slice(0, base + errors[0].offset).split('\n').length : 0
-  }
-  for (const r of split_records(text)) {
-    const line = check(text.slice(r.from, r.to), r.from)
-    if (line) return line
-  }
-  return 0
-}
-
-export function check_json(text: string): string {
-  if (!text.trim()) return ''
-  const line = first_error(text)
-  return line ? `JSON error (Ln ${line})` : ''
-}
-
-// 레코드별로 함수를 적용해 다시 잇는다. 레코드가 여러 줄이면 빈 줄로, 모두 한 줄이면 줄 바꿈으로 구분한다
-function map_records(text: string, fn: (src: string) => string): string {
-  const parts = split_records(text).map(r => fn(text.slice(r.from, r.to)))
-  const multi = parts.some(p => p.includes('\n'))
-  return parts.join(multi ? '\n\n' : '\n') + (text.endsWith('\n') && parts.length ? '\n' : '')
-}
-
-// 주석과 줄 배치는 그대로 두고 들여쓰기만 맞춘다
-// 값이 하나뿐이면 문서 전체를, 여러 개 이어진 파일(.jsonl 등)이면 레코드마다 정리한다 (레코드 사이의 주석은 지워진다)
-export function format_json(text: string, indent: Indent): string {
-  if (split_records(text).length > 1) return map_records(text, src => format_json(src, indent))
-  const edits = format(text, undefined, { tabSize: indent === 'tab' ? 4 : Number(indent), insertSpaces: indent !== 'tab', eol: '\n' })
-  const out = applyEdits(text, edits)
-  // 정리하면서 파일 끝의 줄바꿈이 사라지지 않게 한다
-  return text.endsWith('\n') && !out.endsWith('\n') ? out + '\n' : out
-}
-
-// 줄바꿈·공백·주석을 모두 지워 한 줄로 만든다. 값은 원래 글자 그대로 두고(숫자 모양을 바꾸지 않는다), 문법 오류가 있으면 던진다.
-// 주석이 있으면 한 줄로 합칠 수 없어 지워지므로 호출한 쪽에서 has_comment 로 먼저 알린다
-export function minify_json(text: string): string {
-  const bad = check_json(text)
-  if (bad) throw new Error(bad)
-  if (split_records(text).length > 1) return map_records(text, src => minify_json(src))
-  const scanner = createScanner(text, true)
-  let out = ''
-  for (let kind = scanner.scan(); kind !== SyntaxKind.EOF; kind = scanner.scan()) {
-    out += text.substr(scanner.getTokenOffset(), scanner.getTokenLength())
-  }
-  return out + (text.endsWith('\n') ? '\n' : '')
-}
-
+// 줄 바꿈·들여쓰기·문법 검사는 화면 스레드를 막지 않도록 json_worker 에서 돌린다. 계산 함수는 json_tools.ts 에 있다
+export { check_json, format_json, has_comment, minify_json, split_records } from './json_tools'
