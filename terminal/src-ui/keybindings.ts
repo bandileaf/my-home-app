@@ -43,10 +43,10 @@ export function match_fixed(e: KeyInfo): { action: FixedAction; index: number } 
   return hit?.action ? { action: hit.action, index: hit.index ?? 0 } : null
 }
 
-/** 고정 단축키를 화면에 보이는 글자로 (예: 'Ctrl+Shift+W') */
+/** 고정 단축키를 툴팁·메뉴에 보이는 글자로 (예: 'Ctrl+Shift+W') */
 export function fixed_label(action: FixedAction): string {
   const hit = fixed_shortcuts.find(f => f.action === action)
-  return hit ? format_chord(hit.chord) : ''
+  return hit ? format_chord(hit.chord).replace(/ \+ /g, '+') : '' // 툴팁·메뉴는 공백 없이 (Ctrl+Shift+W)
 }
 
 const modifier_codes = /^(Control|Alt|Shift|Meta|OS)(Left|Right)$/
