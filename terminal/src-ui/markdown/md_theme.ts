@@ -20,7 +20,8 @@ export function md_style(a: Appearance, theme_name?: string): CSSProperties {
   return {
     background: bg, color: fg,
     fontFamily: a.fontFamily, fontSize: a.fontSize, fontWeight: a.fontWeight,
-    ['--md-h' as string]: fg,
+    ['--md-h' as string]: a.foreground ? fg : t.h ?? fg,
+    ['--md-code-fg' as string]: t.codeFg ?? 'inherit',
     ['--md-line' as string]: t.line,
     ['--md-code' as string]: t.code,
     ['--md-pre' as string]: t.pre,

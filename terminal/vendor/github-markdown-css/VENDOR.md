@@ -1,1 +1,1 @@
-github-markdown-css 5.9.0 (MIT, Sindre Sorhus) 의 light / dark / dark-dimmed / dark-high-contrast 테마에서 본문, 링크, 코드, 구분선 색만 가져와 src-ui/settings.ts 의 md_themes 에 옮겨 적었다.
+github-markdown-css 5.9.0 (MIT, Sindre Sorhus) 의 light / dark / dark-dimmed / dark-high-contrast / light-high-contrast 테마, 그리고 raycon/vscode-markdown-style (MIT, Raegon Kim; LICENSE-raycon.md) 의 light-default / dark-material 테마에서 본문, 링크, 제목, 코드, 구분선 색만 가져와 src-ui/settings.ts 의 md_themes 에 옮겨 적었다.

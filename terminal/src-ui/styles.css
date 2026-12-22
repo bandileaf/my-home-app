@@ -277,7 +277,7 @@ button:hover { background: #3a3a3a; }
 .markdown-body ::selection { background: var(--md-sel, #264f78); }
 .markdown-body a { color: var(--md-link, #6cb6ff); text-decoration: none; }
 .markdown-body a:hover { text-decoration: underline; }
-.markdown-body code:not(.hljs) { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .92em; background: var(--md-code, #2d2d2d); padding: .15em .4em; border-radius: 4px; }
+.markdown-body code:not(.hljs) { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .92em; color: var(--md-code-fg, inherit); background: var(--md-code, #2d2d2d); padding: .15em .4em; border-radius: 4px; }
 .markdown-body pre { background: var(--md-pre, #161616); border: 1px solid var(--md-line, #333); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
 .markdown-body pre code:not(.hljs) { background: none; padding: 0; font-size: .9em; }
 .markdown-body pre code.hljs { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .9em; }
