@@ -191,14 +191,14 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
       <div className="expander-head static">
         <div className="card-text">
           <b>{markdown ? '테마' : '색 구성표'}{markdown ? reset('mdTheme', 'foreground', 'background') : reset('scheme', 'foreground', 'background', 'selectionBackground')}</b>
-          <small>{markdown ? '코드 블록의 색(왼쪽)과 문서의 색 테마(오른쪽)입니다.' : '확장하여 전경, 배경 및 선택 배경을 재정의합니다.'}</small>
+          <small>{markdown ? '문서의 색 테마(왼쪽)와 코드 블록의 색 테마(오른쪽)입니다.' : '확장하여 전경, 배경 및 선택 배경을 재정의합니다.'}</small>
         </div>
-        {markdown && code_theme !== undefined && on_code_theme && (
-          <ColorPicker items={code_themes} value={code_theme} on_pick={on_code_theme} field="codeTheme" title="코드 색 테마" />
-        )}
         {markdown
           ? on_md_theme && <ColorPicker items={md_themes} value={md.value} on_pick={on_md_theme} field="mdTheme" title="문서 색 테마" />
           : <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />}
+        {markdown && code_theme !== undefined && on_code_theme && (
+          <ColorPicker items={code_themes} value={code_theme} on_pick={on_code_theme} field="codeTheme" title="코드 색 테마" />
+        )}
         {!markdown && (
           <button data-field="colors" title="색 재정의" onClick={() => setColorsOpen(v => !v)}>
             {colorsOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
