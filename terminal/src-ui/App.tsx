@@ -458,6 +458,7 @@ export function App() {
               {split && (
                 <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
                   <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><BusyIndicator style={shown.busyStyle} tone={shown.busyTone} active={!!busy[tab.id]} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
+                  <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
                 </div>
               )}
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)} start_cwd={tab.cwd}
