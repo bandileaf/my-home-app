@@ -66,6 +66,10 @@ export const md_themes: MdTheme[] = [
   { value: 'material-dark', label: 'Material Dark', dark: true, bg: '#1e1e1e', fg: '#abb2bf', link: '#61afef', line: '#2c323c', code: '#2c323c', pre: '#2c323c', dim: '#5c6370', sel: '#3e4451', h: '#e06c75', codeFg: '#90c378' },
 ]
 export const md_theme_default = 'github-dark'
+// 이름에 맞는 문서 테마. 이름이 없거나 모르는 값이면 기본 테마 (목록 순서와 상관없다)
+export function find_md_theme(name: string | undefined): MdTheme {
+  return md_themes.find(t => t.value === name) ?? md_themes.find(t => t.value === md_theme_default)!
+}
 // 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css)
 export const code_themes = [
   { value: 'github-dark', label: 'GitHub Dark', dark: true },

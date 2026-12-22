@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { md_themes, type Appearance } from '../settings'
+import { find_md_theme, type Appearance } from '../settings'
 
 function parse_hex(c: string): [number, number, number] {
   return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]
@@ -15,7 +15,7 @@ export function is_dark(c: string): boolean {
 
 // 프로필의 모양(글꼴)과 마크다운 색 테마를 문서 스타일로 바꾼다. 전경·배경을 따로 정했으면 그 색을 쓴다
 export function md_style(a: Appearance, theme_name?: string): CSSProperties {
-  const t = md_themes.find(x => x.value === theme_name) ?? md_themes[0]
+  const t = find_md_theme(theme_name)
   const bg = a.background ?? t.bg, fg = a.foreground ?? t.fg
   return {
     background: bg, color: fg,

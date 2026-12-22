@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import hljs from 'highlight.js'
 import { ChevronDown, ChevronUp, Undo2 } from 'lucide-react'
 import type { FontFamily } from '../bridge'
-import { code_themes, md_themes, type Appearance, type CursorStyle } from '../settings'
+import { code_themes, find_md_theme, md_themes, type Appearance, type CursorStyle } from '../settings'
 import { resolve_theme } from '../terminal/appearance'
 import { scheme_names, schemes } from '../terminal/theme'
 import { md_style } from '../markdown/md_theme'
@@ -46,7 +46,7 @@ function MdThemePicker({ value, on_pick }: { value: string; on_pick: (name: stri
       <span className="scheme-name">{t.label}</span>
     </span>
   )
-  const current = md_themes.find(t => t.value === value) ?? md_themes[0]
+  const current = find_md_theme(value)
   return (
     <div className="scheme-select" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
       <button className="scheme-current" data-field="mdTheme" title="문서 색 테마" onClick={() => setOpen(!open)}>
@@ -163,7 +163,7 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
 export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown, json, md_theme, on_md_theme, code_theme, on_code_theme }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false)
   const theme = resolve_theme(value)
-  const md = md_themes.find(t => t.value === md_theme) ?? md_themes[0]
+  const md = find_md_theme(md_theme)
   // 마크다운은 문서 색 테마가 기본값이고 선택 색도 테마가 정한다
   const colors: Partial<Record<'foreground' | 'background' | 'selectionBackground', { label: string; color: string | undefined }>> = markdown ? {
     foreground: { label: '전경', color: value.foreground ?? md.fg },
