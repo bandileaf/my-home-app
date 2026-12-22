@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FontFamily } from '../bridge'
-import { quote_font, split_fonts } from '../font_list'
+import { quote_font, split_fonts, unquote_font } from '../font_list'
 
 type Props = {
   value: string
@@ -11,7 +11,7 @@ type Props = {
 
 // 입력한 글자로 시작하는 글꼴만 보인다. 쉼표로 여러 글꼴을 쓸 수 있으므로 마지막 항목만 비교한다
 function last_name(value: string): string {
-  return (value.split(',').pop() ?? '').trim().replace(/^['"]|['"]$/g, '').toLowerCase()
+  return unquote_font(value.split(',').pop() ?? '').toLowerCase()
 }
 
 // 고른 글꼴을 목록에 반영한다. 직접 입력 중이던 마지막 항목은 고른 글꼴로 바꾸고,

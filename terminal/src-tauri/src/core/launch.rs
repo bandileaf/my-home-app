@@ -92,39 +92,35 @@ fn parse_arguments(text: &str) -> Vec<String> {
     split_words(&expand_env(text.trim()))
 }
 
-fn read_text<'a>(layers: &[&'a Value], key: &str) -> Option<&'a str> {
-    layers.iter().find_map(|v| v.get(key)?.as_str().filter(|s| !s.is_empty()))
+fn read_text<'a>(profile: &'a Value, key: &str) -> Option<&'a str> {
+    profile.get(key)?.as_str().filter(|s| !s.is_empty())
 }
 
 pub fn resolve_launch(settings: &Value, profile_id: &str) -> Result<Launch, String> {
     let null = Value::Null;
     let own = settings.get("profiles").and_then(|p| p.get(profile_id)).unwrap_or(&null);
-    let layers = [own];
 
     let detected: Option<Profile> = profiles::detect_profiles().into_iter().find(|p| p.id == profile_id);
     let (path, args) = match detected {
         Some(p) => (p.path, p.args),
         None if own.get("custom").and_then(Value::as_bool) == Some(true) => {
-            let (program, mut args) = parse_commandline(read_text(&[own], "commandline").unwrap_or(""))?;
-            args.extend(parse_arguments(read_text(&[own], "arguments").unwrap_or("")));
+            let (program, mut args) = parse_commandline(read_text(own, "commandline").unwrap_or(""))?;
+            args.extend(parse_arguments(read_text(own, "arguments").unwrap_or("")));
             (program, args)
         }
         None => return Err(format!("unknown profile: {}", profile_id)),
     };
 
-    let inherit = layers
-        .iter()
-        .find_map(|v| v.get("inheritCwd")?.as_bool())
-        .unwrap_or(false);
+    let inherit = own.get("inheritCwd").and_then(Value::as_bool).unwrap_or(false);
     let cwd = if inherit {
         std::env::current_dir().ok()
     } else {
-        read_text(&layers, "cwd").map(|p| PathBuf::from(expand_env(p)))
+        read_text(own, "cwd").map(|p| PathBuf::from(expand_env(p)))
     };
 
     let mut env = vec![(
         "TERM".to_string(),
-        read_text(&layers, "term").unwrap_or("xterm-256color").to_string(),
+        read_text(own, "term").unwrap_or("xterm-256color").to_string(),
     )];
     if let Some(map) = own.get("env").and_then(Value::as_object) {
         for (key, value) in map {

@@ -81,6 +81,9 @@ export type Settings = Appearance & {
   profiles: Record<string, ProfileSettings>
 }
 
+// 터미널·JSON 편집기의 기본 고정폭 글꼴
+const mono_font_family = 'Consolas, D2Coding, Malgun Gothic, monospace'
+
 export const default_settings: Settings = {
   defaultProfile: 'powershell',
   startup: 'default',
@@ -90,7 +93,7 @@ export const default_settings: Settings = {
   busyTone: 'soft',
   profileOrder: [],
   keybindings: {},
-  fontFamily: 'Consolas, D2Coding, Malgun Gothic, monospace',
+  fontFamily: mono_font_family,
   fontSize: 14,
   fontWeight: 400,
   cursorStyle: 'bar',
@@ -217,7 +220,7 @@ export const markdown_defaults: TextAppearance = {
 }
 
 export const json_defaults: TextAppearance = {
-  fontFamily: 'Consolas, D2Coding, Malgun Gothic, monospace',
+  fontFamily: mono_font_family,
   fontSize: 14,
   fontWeight: 400,
 }
