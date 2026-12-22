@@ -164,7 +164,7 @@ npm run build:exe   # → release/family_terminal.exe
 | 설정 | `Ctrl+,` |
 | 찾기 | `Ctrl+F` |
 | 복사 / 붙여넣기 | `Ctrl+C`(선택 시) / `Ctrl+V`, 우클릭 |
-| 글자 크기 | `Ctrl + +` / `Ctrl + -` / `Ctrl+0` |
+| 글자 크기 (지금 탭만) | `Ctrl + +` / `Ctrl + -` / `Ctrl+0`(설정의 크기로 되돌림) |
 
 ### terminal-settings.json
 
@@ -185,7 +185,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 | `profileOrder` | `string[]` | `[]` | 프로필 순서(프로필 id 목록). 설정의 프로필 목록을 끌어서 바꾸며, 목록에 없는 프로필은 원래 순서대로 뒤에 붙는다 |
 | `busyTone` | `normal` \| `soft` \| `softer` | `soft` | 작업 중 표시 색의 진하기 |
 | `fontFamily` | `string` | `Consolas, D2Coding, Malgun Gothic, monospace` | 글꼴 목록. 쉼표(반각 `,`)로 이어 적으면 왼쪽부터 차례로 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자만 다음 글꼴로 넘어간다. 마지막의 `monospace` 같은 일반 이름은 모두 없을 때의 시스템 대체 글꼴. 이름에 CSS 식별자로 쓸 수 없는 단어(숫자로 시작 등)가 있을 때만 따옴표가 필요하다 |
-| `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시 |
+| `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시. 탭을 열 때의 시작값이며, 글꼴 크기 키로 바꾼 크기는 그 탭 안에서만 쓰이고 저장하지 않는다(글꼴 크기 설정이 바뀌면 모든 탭이 설정 값으로 돌아온다) |
 | `cursorStyle` | `bar` \| `block` \| `underline` | `bar` | 커서 모양 |
 | `scheme` | `string` | `VS Code` | 색 구성표 (`VS Code`, `CGA`, `Campbell`, `Campbell Powershell`, `Dark+`, `Dimidium`, `IBM 5153`, `One Half Dark`, `One Half Light`, `Ottosson`, `Solarized Dark`, `Solarized Light`, `Tango Dark`, `Tango Light`, `Vintage`) |
 | `foreground` `background` `selectionBackground` | `string` | 없음 | 색 구성표의 전경 / 배경 / 선택 배경을 재정의 (`#rrggbb`) |
@@ -222,7 +222,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 
 #### `profiles.markdown` (마크다운 보기)
 
-마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 문서 탭이 활성이면 터미널 대신 이 프로필의 크기가 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400)을 쓴다. 문서의 색은 터미널 색 구성표가 아니라 아래 `mdTheme`(문서)과 `codeTheme`(코드 블록)으로 따로 고르며, 설정의 "마크다운" 페이지에서 고른다. `foreground`·`background` 는 `mdTheme` 의 글자색·배경색을 덮어쓰는 값으로 파일에만 쓸 수 있고 설정 화면에는 없다.
+마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지로 바꾼다. 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)는 활성인 그 문서 탭의 크기만 1pt씩 바꾸며 저장하지 않는다(이 프로필의 크기가 시작값). `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400)을 쓴다. 문서의 색은 터미널 색 구성표가 아니라 아래 `mdTheme`(문서)과 `codeTheme`(코드 블록)으로 따로 고르며, 설정의 "마크다운" 페이지에서 고른다. `foreground`·`background` 는 `mdTheme` 의 글자색·배경색을 덮어쓰는 값으로 파일에만 쓸 수 있고 설정 화면에는 없다.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
@@ -233,7 +233,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 
 #### `profiles.json` (JSON 편집 탭)
 
-JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 모양과 여는 확장자는 예약된 프로필 `profiles.json` 으로 정하며, 새 탭 목록에는 나오지 않고 설정의 "JSON" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 편집기 탭이 활성이면 터미널·마크다운이 아니라 이 프로필의 크기만 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이며, 값이 없으면 JSON 기본값(`Consolas, D2Coding, Malgun Gothic, monospace`, 14, 400)을 쓴다. 배경·글자·JSON 문법 색(키·문자열·숫자·`true`/`false`·주석)은 아래 `jsonTheme` 으로 고르며, 터미널 색 구성표와는 따로 정한다.
+JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 모양과 여는 확장자는 예약된 프로필 `profiles.json` 으로 정하며, 새 탭 목록에는 나오지 않고 설정의 "JSON" 페이지로 바꾼다. 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)는 활성인 그 편집기 탭의 크기만 1pt씩 바꾸며 저장하지 않는다(이 프로필의 크기가 시작값). `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이며, 값이 없으면 JSON 기본값(`Consolas, D2Coding, Malgun Gothic, monospace`, 14, 400)을 쓴다. 배경·글자·JSON 문법 색(키·문자열·숫자·`true`/`false`·주석)은 아래 `jsonTheme` 으로 고르며, 터미널 색 구성표와는 따로 정한다.
 
 | 키 | 타입 | 설명 |
 |----|------|------|

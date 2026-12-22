@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, json_theme_default, list_all_profiles, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -21,9 +21,9 @@ const action_help: Record<string, string> = {
   nextTab: '바로 오른쪽 탭으로 이동합니다. 마지막 탭에서는 첫 번째 탭으로 돌아갑니다.',
   scrollBottom: '위로 올려 본 화면을 가장 아래로 내립니다. 단독 키는 위로 올렸을 때만 동작하고, 아니면 프로그램에 전달됩니다.',
   clearBuffer: '지금 줄만 남기고 화면과 위로 쌓인 기록을 모두 지웁니다.',
-  fontIncrease: '글꼴을 1pt씩 키웁니다. 모든 탭에 적용되고 저장됩니다. 문서 탭에서는 마크다운 글꼴이 바뀝니다.',
-  fontDecrease: '글꼴을 1pt씩 줄입니다. 모든 탭에 적용되고 저장됩니다. 문서 탭에서는 마크다운 글꼴이 바뀝니다.',
-  fontReset: '글꼴 크기를 기본값으로 되돌립니다. 문서 탭에서는 마크다운 글꼴 크기가 되돌아갑니다.',
+  fontIncrease: '지금 탭의 글꼴만 키웁니다(터미널 1px, 문서·편집기 1pt). 이 탭 안에서만 바뀌며 저장하지 않습니다.',
+  fontDecrease: '지금 탭의 글꼴만 줄입니다(터미널 1px, 문서·편집기 1pt). 이 탭 안에서만 바뀌며 저장하지 않습니다.',
+  fontReset: '지금 탭의 글꼴 크기를 설정에 있는 값으로 되돌립니다.',
   nextMonitor: '창을 다음 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
   prevMonitor: '창을 이전 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
 }
@@ -98,20 +98,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
   useEffect(() => { on_preview(draft) }, [draft, on_preview])
   // 저장하지 않고 닫으면 화면을 저장된 값으로 되돌린다
   useEffect(() => () => on_preview(null), [on_preview])
-  // Ctrl+= / Ctrl+- 로 바뀐 크기를 편집 중인 값에도 반영한다
-  useEffect(() => { setDraft(d => ({ ...d, fontSize: settings.fontSize })) }, [settings.fontSize])
-  // 마크다운 도구 줄에서 테마·글꼴·크기를 바꾸면 편집 중인 값에도 반영한다 (나중에 저장할 때 덮어쓰지 않도록)
-  const md_saved = JSON.stringify(markdown_appearance_keys.map(k => settings.profiles[markdown_id]?.[k]))
-  useEffect(() => {
-    const saved = settings.profiles[markdown_id]
-    setDraft(d => ({ ...d, profiles: { ...d.profiles, [markdown_id]: { ...d.profiles[markdown_id], ...Object.fromEntries(markdown_appearance_keys.map(k => [k, saved?.[k]])) } } }))
-  }, [md_saved])  // eslint-disable-line react-hooks/exhaustive-deps
-  // Ctrl+= 로 바뀐 JSON 글꼴 크기도 편집 중인 값에 반영한다
-  const json_saved = JSON.stringify(json_appearance_keys.map(k => settings.profiles[json_id]?.[k]))
-  useEffect(() => {
-    const saved = settings.profiles[json_id]
-    setDraft(d => ({ ...d, profiles: { ...d.profiles, [json_id]: { ...d.profiles[json_id], ...Object.fromEntries(json_appearance_keys.map(k => [k, saved?.[k]])) } } }))
-  }, [json_saved])  // eslint-disable-line react-hooks/exhaustive-deps
   const [revision, setRevision] = useState(0)
   const [autostart, setAutostart] = useState(false)
   const [savedAutostart, setSavedAutostart] = useState(false)

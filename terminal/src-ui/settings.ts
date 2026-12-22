@@ -52,13 +52,11 @@ export type ProfileSettings = ProfileOptions & {
 export const markdown_id = 'markdown'
 export const json_id = 'json'
 // JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
-export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'pinToolbar', 'jsonTheme', 'tabToSpaces', 'tabWidth', 'trimEnd'] as const
 // 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
 export const json_tab_widths = [2, 4, 8] as const
 export const json_tab_width_default = 2
 export const json_extensions_default = ['json', 'jsonc', 'jsonl', 'ndjson']
-export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'foreground', 'background', 'pinToolbar', 'mdTheme', 'codeTheme'] as const
 // 마크다운 문서의 색 테마 (github-markdown-css 5.9.0, MIT. vendor/github-markdown-css 참고). 터미널 색 구성표와는 별개다
 export type MdTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; link: string; line: string; code: string; pre: string; dim: string; sel: string; h?: string; codeFg?: string } // h: 제목 색(없으면 글자색), codeFg: 본문 속 코드의 글자색(없으면 글자색)
 export const md_themes: MdTheme[] = [

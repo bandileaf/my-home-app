@@ -12,7 +12,7 @@ import type { TextFile } from './bridge'
 import { bom_for, read_encoding, save_text } from './editor/save_flow'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
-import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type ProfileSettings, type Settings } from './settings'
+import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
@@ -195,10 +195,6 @@ export function App() {
     setSettings(clean)
     setError('')
   }
-  const apply = (next: Settings) => {
-    setSettings(next)
-    void save_settings(next).catch(e => setError(`설정을 저장하지 못했습니다: ${e}`))
-  }
   const set_mode = (next: Mode) => setMode(next)
 
   // 다른 창(프로세스)이 설정 파일을 바꾸면 다시 읽어 이 창에 맞게 적용한다. 내가 저장해서 생긴 변경은 내용이 같아 건너뛴다.
@@ -213,7 +209,6 @@ export function App() {
     if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) { setSettings(next); setExternalRev(n => n + 1) }
   }
   useEffect(() => on_settings_file_changed(() => { if (started.current) void reload_settings() }), [])  // eslint-disable-line react-hooks/exhaustive-deps
-  const zoom = (size: number) => apply({ ...settings, fontSize: Math.min(Math.max(size, 8), 40) })
 
   useEffect(() => {
     void Promise.all([
@@ -277,21 +272,23 @@ export function App() {
   const mdPinned = mdOwn.pinToolbar !== false
   // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
   useEffect(() => { void apply_code_theme(mdOwn.codeTheme) }, [mdOwn.codeTheme])
-  // 글꼴 크기 키: 문서 탭이 활성이면 마크다운 글꼴(설정의 마크다운 프로필)을 1pt씩, 아니면 터미널 글꼴을 바꾼다
-  // 마크다운·JSON 보기는 각자의 예약 프로필(profiles.markdown / profiles.json)에 크기를 따로 둔다. 터미널 글꼴은 바뀌지 않는다
-  const zoom_view = (id: string, current: Appearance, dpt: number | null) => {
-    if (dpt === null) { update_reserved(id, { fontSize: undefined }); return }
-    const pt = Math.round(current.fontSize * 75) / 100
-    const next = Math.min(Math.max(pt + dpt, 6), 30)
-    update_reserved(id, { fontSize: Math.round(next / 0.75 * 100) / 100 })
+  // 글꼴 크기 키(Ctrl +/-/0)는 지금 탭의 크기만 바꾼다. 이 탭 안의 상태이며 설정에 저장하지 않고 다른 탭·창에도 영향이 없다.
+  // 설정의 글꼴 크기는 탭을 열 때의 시작값이고, 글꼴 크기 설정이 바뀌면 모든 탭의 조절은 버리고 설정 값으로 다시 맞춘다
+  const [zoomPx, setZoomPx] = useState<Record<number, number>>({})
+  const fontKey = JSON.stringify([shown.fontSize, ...Object.entries(shown.profiles).map(([id, p]) => [id, p.fontSize])])
+  useEffect(() => { setZoomPx({}) }, [fontKey])
+  const sized = <T extends { fontSize: number }>(id: number, base: T): T => zoomPx[id] === undefined ? base : { ...base, fontSize: zoomPx[id] }
+  const zoom_tab = (tab: TabInfo, dpt: number | null) => {
+    const base = tab.kind === 'terminal' ? resolve_options(shown, tab.profileId).fontSize : tab.kind === 'markdown' ? mdAppearance.fontSize : tab.kind === 'editor' ? edAppearance.fontSize : null
+    if (base === null) return
+    if (dpt === null) { setZoomPx(z => { const { [tab.id]: _drop, ...rest } = z; return rest }); return }
+    const current = zoomPx[tab.id] ?? base
+    // 터미널은 1px 씩(8~40px), 문서·편집기는 1pt 씩(6~30pt)
+    const next = tab.kind === 'terminal' ? Math.min(Math.max(current + dpt, 8), 40) : Math.round(Math.min(Math.max(Math.round(current * 75) / 100 + dpt, 6), 30) / 0.75 * 100) / 100
+    setZoomPx(z => ({ ...z, [tab.id]: next }))
   }
-  const md_active = activeTab?.kind === 'markdown'
-  const json_active = activeTab?.kind === 'editor'
   const jsonOwn = shown.profiles[json_id] ?? {}
   const jsonPinned = jsonOwn.pinToolbar !== false
-  function update_reserved(id: string, change: ProfileSettings) {
-    apply({ ...settings, profiles: { ...settings.profiles, [id]: { ...settings.profiles[id], ...change } } })
-  }
   const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] ?? {} : undefined
   const releasedActions = !activeOptions ? [] : [...(activeOptions.palette !== true ? ['commandPalette'] : []), ...((activeOptions.quickPalette ?? 'off') === 'off' ? ['quickPalette'] : [])]
   const releasedChords = releasedActions.map(id => bindings[id]).filter(Boolean)
@@ -304,9 +301,7 @@ export function App() {
         return { ...s, activeId: s.tabs[(at + 1) % s.tabs.length].id }
       })
     } else if (terminal_actions.includes(id)) setTermCommand(c => ({ seq: c.seq + 1, id }))
-    else if (id === 'fontIncrease') md_active ? zoom_view(markdown_id, mdAppearance, 1) : json_active ? zoom_view(json_id, edAppearance, 1) : zoom(settings.fontSize + 1)
-    else if (id === 'fontDecrease') md_active ? zoom_view(markdown_id, mdAppearance, -1) : json_active ? zoom_view(json_id, edAppearance, -1) : zoom(settings.fontSize - 1)
-    else if (id === 'fontReset') md_active ? zoom_view(markdown_id, mdAppearance, null) : json_active ? zoom_view(json_id, edAppearance, null) : zoom(default_settings.fontSize)
+    else if (id === 'fontIncrease' || id === 'fontDecrease' || id === 'fontReset') { if (activeTab) zoom_tab(activeTab, id === 'fontReset' ? null : id === 'fontIncrease' ? 1 : -1) }
     else if (id === 'commandPalette' || id === 'quickPalette') { setPaletteQuick(id === 'quickPalette'); setPaletteRequest(n => n + 1) }
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
@@ -486,7 +481,7 @@ export function App() {
                   <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
                 </div>
               )}
-              <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)} start_cwd={tab.cwd}
+              <TerminalPane profileId={tab.profileId} settings={sized(tab.id, resolve_options(shown, tab.profileId))} start_cwd={tab.cwd}
                 on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
                 searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)}
@@ -529,7 +524,7 @@ export function App() {
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pin_start={mdPinned}
              
-              appearance={mdAppearance} md_theme={mdOwn.mdTheme} />
+              appearance={sized(tab.id, mdAppearance)} md_theme={mdOwn.mdTheme} />
           </div>
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'editor' ? null : (
@@ -545,7 +540,7 @@ export function App() {
             )}
             <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance} json_theme={shown.profiles[json_id]?.jsonTheme}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={sized(tab.id, edAppearance)} json_theme={shown.profiles[json_id]?.jsonTheme}
               busy_style={shown.busyStyle} busy_tone={shown.busyTone}
               on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
               on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
