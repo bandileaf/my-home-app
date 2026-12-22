@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 export type FindOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean }
 export const default_find_options: FindOptions = { caseSensitive: false, wholeWord: false, regex: false }
 
-// 단어 경계는 한글도 단어로 보도록 \p{L}\p{N}_ 기준으로 잡는다. 잘못된 정규식이면 null
 export function build_pattern(query: string, options: FindOptions): RegExp | null {
   if (!query) return null
   const core = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -31,7 +30,6 @@ type Props = {
   on_blur?: () => void
 }
 
-// 터미널과 문서 찾기가 같이 쓰는 검색칸. 입력칸 안 오른쪽에 대소문자·단어·정규식 토글이 붙는다
 export function FindBox(p: Props) {
   const toggle = (name: keyof FindOptions) => p.on_options({ ...p.options, [name]: !p.options[name] })
   const option = (name: keyof FindOptions, title: string, label: React.ReactNode) => (
@@ -64,12 +62,10 @@ export function FindBox(p: Props) {
   )
 }
 
-// 찾기 칸 옆의 "현재/전체" 글자. 검색어가 없으면 비우고, 정규식이 잘못됐으면 ?/? 로 보인다
 export function count_label(query: string, invalid: boolean, total: number, current: number): string {
   return !query ? '' : invalid ? '?/?' : total === 0 ? '0/0' : `${current + 1}/${total}`
 }
 
-// 검색어나 옵션이 바뀌었는지 가리는 키 (바뀌면 첫 일치로 이동한다)
 export function pattern_key(pattern: RegExp): string {
   return pattern.flags + '/' + pattern.source
 }

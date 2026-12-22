@@ -20,27 +20,27 @@ import { hide_scroll_bar } from './scroll_bar'
 
 type Props = {
   path: string
-  text: string          // 디스크에 있는 내용(마지막으로 읽거나 저장한 것)
-  rev: number           // 값이 바뀌면 편집 중인 내용을 text 로 바꿔 끼운다 (밖에서 바뀐 파일을 다시 읽을 때)
+  text: string
+  rev: number
   eol: 'crlf' | 'lf'
   bom: boolean
-  encoding: string        // 저장할 인코딩 (열 때 판별한 값, 상태줄에서 바꿀 수 있다)
-  large: boolean         // 큰 파일: 문법 분석·접기를 끄고 일반 텍스트로 연다
+  encoding: string
+  large: boolean
   missing: string
-  external: string | null // 저장하지 않은 변경이 있는데 파일이 밖에서 바뀌었을 때, 디스크의 새 내용
+  external: string | null
   focused: boolean
   searchRequest: number
   appearance: TextAppearance
-  json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
-  tab_spaces: number    // 탭 글자를 바꿀 공백 수. 0 이면 바꾸지 않는다 (열 때·저장할 때 문서를 다듬는다)
-  trim_end: boolean     // 파일 끝의 공백·빈 줄을 지운다
-  pin_start: boolean    // 도구 줄 고정의 시작값 (설정). 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다 (고정하지 않으면 위쪽에 마우스를 올릴 때만 나타난다)
-  busy_style: BusyStyle // 작업 중 아이콘 (설정의 busyStyle, busyTone)
+  json_theme?: string
+  tab_spaces: number
+  trim_end: boolean
+  pin_start: boolean
+  busy_style: BusyStyle
   busy_tone: BusyTone
   on_busy: (busy: boolean) => void
-  on_saver: (save: (() => Promise<boolean>) | null) => void // 닫을 때 앱이 부르는 저장 함수를 등록한다
+  on_saver: (save: (() => Promise<boolean>) | null) => void
   on_dirty: (dirty: boolean) => void
-  on_save: (text: string) => Promise<boolean>  // 취소(표현할 수 없는 글자 등)하면 false
+  on_save: (text: string) => Promise<boolean>
   on_encoding: (encoding: string) => void
   on_eol: (eol: 'crlf' | 'lf') => void
   on_reopen: (encoding: string) => void
@@ -48,16 +48,12 @@ type Props = {
   on_keep: () => void
 }
 
-
 export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pin_start, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
-  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
-  // 들여쓰기: 설정(tabToSpaces·tabWidth)이 시작값이고, 상태줄에서 바꾸면 이 탭의 Beautify·Tab 키·저장할 때의 탭 변환이 모두 따른다
   const [indent, setIndent] = useState<Indent>(tab_spaces > 0 ? String(tab_spaces) : 'tab')
-  // 설정에서 칸 수(또는 탭 변환 여부)가 바뀌면 상태줄 값도 그에 맞춘다
   const settingIndent = tab_spaces > 0 ? String(tab_spaces) : 'tab'
   useEffect(() => { setIndent(settingIndent) }, [settingIndent])
   const tidyOpts = useRef({ tab_spaces, trim_end })
@@ -66,21 +62,20 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const tidy = (src: string) => tidy_text(src, tidyOpts.current.tab_spaces, tidyOpts.current.trim_end)
   const handlers = useRef({ on_dirty, on_save })
   handlers.current = { on_dirty, on_save }
-  const plain = large // 큰 파일은 문법 분석을 쓰지 않는다
+  const plain = large
   const [dirty, setDirty] = useState(false)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
   const checkJob = useRef<Job<JobReply> | null>(null)
-  // 문법 검사는 워커에서 한다. 새 검사가 시작되면 이전 검사는 멈춘다
   const check_later = (doc_text: string) => {
     checkJob.current?.cancel()
     const job = run_json_job({ op: 'check', text: doc_text })
     checkJob.current = job
     job.done.then(r => { if (checkJob.current === job && r.ok) setProblem(r.text ?? '') }, () => {})
   }
-  const [working, setWorking] = useState(false) // Beautify·Minify 계산 중: 덮개를 띄우고 회전 아이콘을 보인다
-  const [shape, setShape] = useState<'beautify' | 'minify' | null>(null) // 마지막으로 적용한 모양. 처음(또는 파일을 다시 읽은 뒤)에는 선택 없음
+  const [working, setWorking] = useState(false)
+  const [shape, setShape] = useState<'beautify' | 'minify' | null>(null)
   const [docVersion, setDocVersion] = useState(0)
   const [query, setQuery] = useState('')
   const { pinned, toggle_pin, revealed, typing, setTyping, paneRef, inputRef, cancel_hide, on_pane_move, on_pane_leave } = use_floating_toolbar(pin_start, query, searchRequest, focused)
@@ -151,13 +146,12 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       }),
     })
     viewRef.current = view
-    if (tidy(text) !== text) set_dirty(true) // 열면서 바뀐 내용은 저장하지 않은 변경으로 표시한다
+    if (tidy(text) !== text) set_dirty(true)
     const show_bar = hide_scroll_bar(view.scrollDOM)
     if (!plain) check_later(text)
     return () => { checkJob.current?.cancel(); window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])
 
-  // 밖에서 바뀐 파일을 다시 읽었을 때: 편집 내용을 디스크 내용으로 바꾼다
   const lastRev = useRef(rev)
   useEffect(() => {
     if (lastRev.current === rev) return
@@ -173,7 +167,6 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
 
   useEffect(() => { viewRef.current?.dispatch({ effects: indentComp.reconfigure(indentUnit.of(indent === 'tab' ? '\t' : ' '.repeat(Number(indent)))) }) }, [indent])
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
-  // 일치하는 곳 찾기. 문서가 바뀌면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
   const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
   const invalid = query !== '' && pattern === null
   const scroll_to = (at: number) => viewRef.current?.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'center' }) })
@@ -212,11 +205,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const view = viewRef.current
     if (view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
   }
-  // 파일을 끌어다 놓았을 때 CodeMirror 가 그 내용을 글자로 끼워 넣지 못하게 한다 (창이 받아서 새 탭으로 연다)
   const stop_file_drop = (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) e.stopPropagation() }
   const with_view = (fn: (view: EditorView) => void) => () => { const v = viewRef.current; if (v) { fn(v); v.focus() } }
-  // Beautify·Minify 는 워커에서 계산한다. 그동안 화면은 멈추지 않고(창 이동, 탭 전환 가능) 작업 중 아이콘이 돈다.
-  // 계산하는 동안 편집기는 덮개로 막고, 그래도 문서가 바뀌었으면 결과를 적용하지 않는다
   const run_working = async (job: (view: EditorView) => Promise<void>) => {
     const view = viewRef.current
     if (!view || working) return
@@ -260,7 +250,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
         ))}
         <span className="md-sep" />
-        {/* 토글 하나: 아이콘은 지금 모양을 보이고(처음엔 꺼진 Beautify), 누르면 다른 모양으로 바꾼다 */}
+        {}
         <button className={shape ? 'on' : ''} aria-pressed={shape !== null}
           title={shape === 'beautify' ? 'Beautified — click to Minify (removes comments)' : shape === 'minify' ? 'Minified — click to Beautify' : 'Beautify (keeps comments)'}
           onClick={shape === 'beautify' ? run_minify : run_format}>
@@ -284,7 +274,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       )}
       {notice && <div className="md-missing">{notice}</div>}
       <div className="ed-host" ref={hostRef} onDropCapture={stop_file_drop} onDragOverCapture={stop_file_drop} />
-      {/* VS Code 상태줄처럼: 왼쪽에 문제·알림, 오른쪽에 줄/칸 · 들여쓰기 · 인코딩 · 줄 끝 · 언어 */}
+      {}
       <div className="ed-status">
         {problem && <span className="ed-problem">{problem}</span>}
         {plain && <span title="Over 50 MB: syntax and folding are off">Large file</span>}

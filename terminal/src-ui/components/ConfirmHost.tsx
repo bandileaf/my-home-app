@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { confirm_event, type Choice, type ConfirmRequest } from '../confirm'
 
-// 확인창을 맨 위에 띄운다. 요청은 한 번에 하나씩 차례로 처리한다
 export function ConfirmHost() {
   const [queue, setQueue] = useState<ConfirmRequest[]>([])
   const okRef = useRef<HTMLButtonElement>(null)

@@ -39,8 +39,7 @@ export function App() {
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
   const [paletteRequest, setPaletteRequest] = useState(0)
-  const [paletteQuick, setPaletteQuick] = useState(false) // 이번 요청이 빠른 팔레트(자동 완성으로 바로 열기)인지
-  // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
+  const [paletteQuick, setPaletteQuick] = useState(false)
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
@@ -69,16 +68,13 @@ export function App() {
     const profile = profiles.find(p => p.id === (profileId ?? settings.defaultProfile)) ?? visibleProfiles[0] ?? profiles[0]
     if (!profile) return
     if (settings.profiles[profile.id]?.admin && !elevated) {
-      // UAC 에서 '아니요' 하면 일반 권한 탭으로 연다
       void open_elevated(profile.id).catch(() => setState(s => add_terminal(s, profile)))
       return
     }
     setState(s => add_terminal(s, profile))
   }
   const open_settings = () => setState(add_settings)
-  // 편집기가 자기 저장 함수를 등록해 둔다 (편집 중인 내용은 편집기 안에만 있다)
   const editorSavers = useRef<Record<number, () => Promise<boolean>>>({})
-  // 저장하지 않은 편집 탭을 닫기 전에 묻는다. 닫아도 되면 true, 취소하거나 저장하지 못했으면 false
   const settle_unsaved = async (tab: EditorTab) => {
     const choice = await ask_choice(`변경 내용을 ${tab.name} 에 저장하시겠습니까?`, { ok: '저장', no: '저장 안 함' })
     if (choice === 'cancel') return false
@@ -91,7 +87,6 @@ export function App() {
     if (tab && is_document(tab)) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
-  // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작한다(원래 세션은 끝난다)
   const cwdReaders = useRef<Record<number, () => Promise<string | null>>>({})
   const detach_current = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
@@ -104,7 +99,6 @@ export function App() {
       setError(`${tab.name} 을 새 창으로 열지 못했습니다: ${e}`)
       return
     }
-    // 모든 탭이 같은 방식이다: 새 창에서 열고 원래 탭은 닫는다. 터미널은 실행 중이던 세션이 끝나고 새 창에서 새로 시작한다
     if (is_document(tab)) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
@@ -126,11 +120,8 @@ export function App() {
       const all = list_all_profiles(found, saved)
       const asked = all.find(p => p.id === info.profile)
       const profile = asked ?? all.find(p => p.id === saved.defaultProfile) ?? found[0]
-      // 탭을 떼어내 연 창(--detached)은 넘긴 탭만 열고 기본 프로필 탭을 따로 만들지 않는다
       if (!profile || (!asked && (saved.startup !== 'default' || info.detached))) { void show_window(); return }
       if (saved.profiles[profile.id]?.admin && !info.elevated) {
-        // 창은 숨겨 둔 채로 관리자 창을 먼저 연다. 열리면 이 창은 한 번도 보이지 않고 닫힌다.
-        // UAC 에서 '아니요' 하면 일반 권한 탭으로 열고 그때 창을 보인다
         void open_elevated(profile.id).then(() => close_window(), () => {
           setState(s => add_terminal(s, profile))
           void show_window()
@@ -142,11 +133,9 @@ export function App() {
     }, e => { setError(String(e)); void show_window() })
   }, [])
 
-  // 명령 팔레트에서 고른 글자를 터미널 입력으로 넣는다. 문서 탭에서 골랐으면 마지막으로 쓰던 터미널로 옮겨 간다
   const lastTerminal = useRef(0)
   const activeTab = state.tabs.find(t => t.id === state.activeId)
   if (activeTab?.kind === 'terminal') lastTerminal.current = activeTab.id
-  // 문서 탭에서 연 팔레트의 History 는 마지막으로 쓰던 터미널 탭의 프로파일 기록을 쓴다
   const read_last_history = () => {
     const tab = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
     return tab?.kind === 'terminal' ? read_history(tab.profileId) : []
@@ -158,20 +147,13 @@ export function App() {
     setTermCommand(c => ({ seq: c.seq + 1, id: 'insert', text }))
   }
 
-  // 사용자가 지정한 키 조합 (저장된 설정 기준)
   const bindings = resolve_bindings(settings.keybindings)
-  // 앱이 Alt+Space 를 쓰는 동안에는 Windows 창 시스템 메뉴가 열리지 않게 한다
   const altSpaceUsed = Object.values(bindings).includes('alt+Space')
   useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
-  // 포커스된 터미널의 프로필이 끈 팔레트 키는 앱이 쓰지 않고 프로그램에 돌려준다
   const mdOwn = shown.profiles[markdown_id] ?? {}
   const mdAppearance = resolve_text_appearance(markdown_defaults, mdOwn)
-  // 도구 줄 고정도 설정(마크다운 프로필의 pinToolbar)과 같은 값이다. 모든 문서 탭이 같이 쓴다
   const mdPinned = mdOwn.pinToolbar !== false
-  // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
   useEffect(() => { void apply_code_theme(mdOwn.codeTheme) }, [mdOwn.codeTheme])
-  // 글꼴 크기 키(Ctrl +/-/0)는 지금 탭의 크기만 바꾼다. 이 탭 안의 상태이며 설정에 저장하지 않고 다른 탭·창에도 영향이 없다.
-  // 설정의 글꼴 크기는 탭을 열 때의 시작값이고, 글꼴 크기 설정이 바뀌면 모든 탭의 조절은 버리고 설정 값으로 다시 맞춘다
   const [zoomPx, setZoomPx] = useState<Record<number, number>>({})
   const fontKey = JSON.stringify([shown.fontSize, ...Object.entries(shown.profiles).map(([id, p]) => [id, p.fontSize])])
   useEffect(() => { setZoomPx({}) }, [fontKey])
@@ -181,7 +163,6 @@ export function App() {
     if (base === null) return
     if (dpt === null) { setZoomPx(z => { const { [tab.id]: _drop, ...rest } = z; return rest }); return }
     const current = zoomPx[tab.id] ?? base
-    // 터미널은 1px 씩(8~40px), 문서·편집기는 1pt 씩(6~30pt)
     const next = tab.kind === 'terminal' ? clamp(current + dpt, terminal_px_range) : pt_to_px(clamp(px_to_pt(current) + dpt, pt_range))
     setZoomPx(z => ({ ...z, [tab.id]: next }))
   }
@@ -205,12 +186,10 @@ export function App() {
     else if (id === 'nextMonitor') void move_to_monitor(1)
     else if (id === 'prevMonitor') void move_to_monitor(-1)
   }
-  // Alt+Space 는 화면이 키 입력으로 받지 못하고 Rust 가 이벤트로 알려 준다. 그 키에 묶인 동작을 실행한다
   const altSpaceRun = useRef<() => void>(() => {})
   altSpaceRun.current = () => {
     const bound = Object.entries(bindings).find(([, chord]) => chord === 'alt+Space')
     if (!bound) return
-    // 프로필이 이 키를 쓰지 않기로 했으면 Alt+Space 가 터미널에서 원래 가는 형태(ESC + Space)로 프로그램에 넘긴다
     if (releasedActions.includes(bound[0])) setTermCommand(c => ({ seq: c.seq + 1, id: 'insert', text: '\x1b ' }))
     else run_action(bound[0])
   }
@@ -239,7 +218,6 @@ export function App() {
   const tabCount = state.tabs.length
   useEffect(() => {
     if (tabCount === 0) setMode('tab')
-    // 칸이 생기거나 닫히면 기본 자동 배치로 돌아간다
     setWeights(w => w.total === tabCount ? w : create_weights(tabCount))
   }, [tabCount])
 
@@ -248,15 +226,12 @@ export function App() {
     ? { ...t, name: (shown.profiles[t.profileId]?.followTitle && titles[t.id]) || profiles.find(p => p.id === t.profileId)?.name || t.name }
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
-  // 편집기(JSON)는 설정의 JSON 프로필(profiles.json)의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 이 값만 바꾼다)
   const edAppearance = resolve_text_appearance(json_defaults, shown.profiles[json_id] ?? {})
   const split = mode === 'split' && state.tabs.length >= 1
-  // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
   const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'
   const showSettings = !split && (active?.kind === 'settings' || active?.kind === 'markdown' || active?.kind === 'editor')
   const current = weights.total === state.tabs.length ? weights : create_weights(state.tabs.length)
   const layout = build_layout(current)
-  // DOM 순서는 생성 순서로 고정한다. 탭 순서가 바뀌어도 xterm 노드가 움직이지 않는다
   const mounted = [...terminals].sort((a, b) => a.id - b.id)
 
   const start_drag = (e: React.PointerEvent<HTMLDivElement>, sash: Sash) => {

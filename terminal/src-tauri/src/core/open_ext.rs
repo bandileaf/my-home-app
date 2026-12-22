@@ -1,5 +1,3 @@
-//! 열 수 있는 파일의 확장자 목록. 화면이 설정(profiles.markdown / profiles.json)에서 읽어 알려 준다 (set_open_extensions).
-//! 화면이 알려 주기 전(시작 직후)에는 기본 목록을 쓴다
 
 use std::path::Path;
 use std::sync::RwLock;
@@ -25,7 +23,6 @@ impl OpenExtensions {
     pub fn is_markdown(&self, path: &Path) -> bool {
         has(&self.markdown, path)
     }
-    /// JSON 과 JSON Lines (둘 다 편집기로 연다)
     pub fn is_json(&self, path: &Path) -> bool {
         has(&self.json, path)
     }

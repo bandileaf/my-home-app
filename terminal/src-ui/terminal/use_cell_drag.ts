@@ -5,7 +5,6 @@ type CellDrag = { id: number; over: number | null; zone: Side | null; x: number;
 
 export const sides: Side[] = ['top', 'bottom', 'left', 'right']
 
-// stage 기준 px. 그리는 위치와 판정 위치가 같아야 하므로 둘 다 이 함수를 쓴다
 export function measure_zone(side: Side, width: number, height: number): Rect {
   const depth = Math.min(56, width * 0.12, height * 0.12)
   const gap = 8
@@ -36,14 +35,12 @@ function find_target(stage: HTMLElement, x: number, y: number, self: number): nu
   return id === self ? null : id
 }
 
-// Split 모드에서 칸의 제목줄을 끌어 다른 칸과 자리를 맞바꾼다
 export function use_cell_drag(stageRef: RefObject<HTMLElement | null>, order: unknown, on_swap: (a: number, b: number) => void, on_dock: (id: number, side: Side) => void) {
   const [drag, setDrag] = useState<CellDrag | null>(null)
   const stop = useRef<(() => void) | null>(null)
   const before = useRef(new Map<number, DOMRect>())
   useEffect(() => () => stop.current?.(), [])
 
-  // 크기를 직접 애니메이션하면 셸에 리사이즈가 반복되므로 transform 으로 옮긴다
   useLayoutEffect(() => {
     const stage = stageRef.current
     if (!stage) return

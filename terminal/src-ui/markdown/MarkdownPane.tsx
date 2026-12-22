@@ -30,7 +30,6 @@ const parser = new Marked({
   },
 })
 
-// http(s)·data·// 로 시작하지 않는 이미지는 문서 옆 파일이다. 화면이 알아서 불러오지 않게 src 를 떼어 두고, 뒤에서 Rust 로 읽어 채운다
 const is_remote = (src: string) => /^([a-z][a-z0-9+.-]+:|\/\/|#)/i.test(src)
 DOMPurify.addHook('afterSanitizeAttributes', node => {
   if (node.tagName !== 'IMG') return
@@ -42,7 +41,6 @@ DOMPurify.addHook('afterSanitizeAttributes', node => {
 })
 
 function render_markdown(text: string): string {
-  // 열람 전용이다. 문서에 섞인 스크립트·이벤트 속성은 정화 단계에서 제거한다
   return DOMPurify.sanitize(parser.parse(text, { async: false }))
 }
 
@@ -51,7 +49,6 @@ function decode_path(src: string) {
   try { return decodeURIComponent(clean) } catch { return clean }
 }
 
-// 문서 찾기: DOM 을 바꾸지 않고 CSS Custom Highlight API 로 칠한다. 문서가 갱신돼도 충돌하지 않는다
 const MAX_MATCHES = 2000
 type HighlightRegistry = { set(name: string, value: unknown): void; delete(name: string): void }
 const highlights = () => (CSS as unknown as { highlights?: HighlightRegistry }).highlights
@@ -73,7 +70,6 @@ function find_ranges(root: HTMLElement, pattern: RegExp): Range[] {
   return ranges
 }
 
-// 칸(탭)마다 강조 이름이 달라야 split 에서 서로의 칠을 지우지 않는다
 type HighlightNames = { all: string; active: string }
 
 function paint_matches(names: HighlightNames, ranges: Range[], current: number) {
@@ -89,7 +85,6 @@ function clear_matches(names: HighlightNames) {
   highlights()?.delete(names.active)
 }
 
-// 강조 색 규칙. 포인트 색은 작업 중 아이콘과 같은 --accent 를 쓴다
 function make_highlight_css(names: HighlightNames): string {
   return `::highlight(${names.all}) { background-color: color-mix(in srgb, var(--accent, #ffae78) 30%, transparent); color: #fff; }\n`
     + `::highlight(${names.active}) { background-color: var(--accent, #ffae78); color: #000; }`
@@ -112,20 +107,19 @@ type Props = {
   on_palette_pick: (text: string) => void
   get_history: () => string[]
   on_open_file: (path: string) => void
-  pin_start: boolean // 도구 줄 고정의 시작값 (설정). 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다
+  pin_start: boolean
   appearance: TextAppearance
-  md_theme?: string // 문서 색 테마 이름 (settings.ts 의 md_themes)
+  md_theme?: string
 }
 
 export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pin_start, appearance, md_theme }: Props) {
-  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
   const bodyRef = useRef<HTMLDivElement>(null)
   const scrollTop = useRef(0)
-  const holding = useRef(false) // 갱신 직후 사용자가 스크롤하기 전까지 원래 위치를 유지한다
+  const holding = useRef(false)
 
   const [query, setQuery] = useState('')
   const { pinned, toggle_pin, revealed, typing, setTyping, paneRef, inputRef, cancel_hide, on_pane_move, on_pane_leave, reveal_toolbar } = use_floating_toolbar(pin_start, query, searchRequest, focused)
@@ -135,7 +129,6 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   const [palette, setPalette] = useState(false)
   const [quick, setQuick] = useState(false)
 
-  // 내용이 바뀌어도 읽던 위치를 유지한다
   useLayoutEffect(() => {
     const body = bodyRef.current
     if (!body) return
@@ -168,17 +161,14 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     }
   }, [html, path])
 
-  // 스크롤바는 평소에 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보인다
   useEffect(() => hide_scroll_bar(bodyRef.current!), [])
 
-  // Alt+Space : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   use_request(paletteRequest, focused, () => {
     reveal_toolbar()
     setQuick(paletteQuick)
     setPalette(open => !open)
   })
 
-  // 일치하는 곳 찾기. 문서가 갱신되면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
   const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
   const invalid = query !== '' && pattern === null
   useEffect(() => {
@@ -192,7 +182,6 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     setCurrent(c => changed ? 0 : Math.min(c, Math.max(found.length - 1, 0)))
     if (changed && found[0]) scroll_to_range(body, found[0])
   }, [html, pattern])
-  // 이 칸의 강조 색 규칙을 넣고, 칸이 닫히면 규칙과 칠을 함께 지운다
   useEffect(() => {
     const style = document.createElement('style')
     style.textContent = make_highlight_css(names)

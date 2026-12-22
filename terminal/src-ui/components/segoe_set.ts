@@ -1,5 +1,3 @@
-// Windows 에 설치된 Segoe Fluent Icons (Windows 10 은 Segoe MDL2 Assets) 의 글자를 그대로 쓴다. 글꼴 파일은 포함하지 않는다
-// 코드 출처: https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font
 export const segoe_set: Record<string, string> = {
   GlobalNavButton: '\uE700',
   Wifi: '\uE701',

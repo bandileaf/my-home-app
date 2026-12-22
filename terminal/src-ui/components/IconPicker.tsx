@@ -36,7 +36,6 @@ export function IconPicker({ profileId, value, on_change, on_browse }: Props) {
   const [listOpen, setListOpen] = useState(false)
   const [index, setIndex] = useState(0)
 
-  // 찾아보기로 밖에서 값이 들어오면 종류를 맞춘다
   const shown = value && detect_kind(value) !== kind ? detect_kind(value) : kind
   const set = shown in icon_sets ? icon_sets[shown as SetKind] : null
   const needle = query.replace(/[\s-]/g, '').toLowerCase()

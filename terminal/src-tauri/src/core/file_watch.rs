@@ -1,6 +1,3 @@
-//! 마크다운 파일 열람: 읽기, 변경 감시, 문서 옆 이미지 읽기.
-//! 파일은 상위 폴더를 감시한다. 에디터가 임시 파일에 쓰고 이름을 바꾸는 방식으로 저장하면
-//! 파일 자체를 감시하던 핸들이 끊기기 때문이다.
 
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashMap;
@@ -16,11 +13,8 @@ const DEBOUNCE: Duration = Duration::from_millis(200);
 #[derive(Default)]
 struct State {
     watcher: Option<RecommendedWatcher>,
-    /// 비교용 키 → 화면이 넘긴 원래 경로
     files: HashMap<String, String>,
-    /// 키 → 마지막 변경 번호 (디바운스용)
     seq: HashMap<String, u64>,
-    /// 감시 중인 폴더 → 그 폴더에서 열린 파일 수
     dirs: HashMap<PathBuf, usize>,
 }
 
@@ -38,11 +32,9 @@ pub fn read_text(path: &str) -> Result<String, String> {
         return Err("파일이 5MB 를 넘습니다".into());
     }
     let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
-    // 편집기와 같은 규칙(BOM → UTF-8 → CP949 → Windows-1252)으로 읽어, CP949 로 저장된 문서도 깨지지 않게 한다
     crate::core::text_file::decode_text(&bytes)
 }
 
-/// 문서 안의 상대 경로 이미지를 문서 폴더 기준으로 읽어 data URL 로 돌려준다
 pub fn read_image(md_path: &str, src: &str) -> Result<String, String> {
     let base = Path::new(md_path).parent().ok_or("문서 폴더를 알 수 없습니다")?;
     let file = base.join(src);
@@ -100,7 +92,6 @@ impl FileWatch {
     }
 }
 
-// 같은 저장에서 이벤트가 여러 번 오므로, 200ms 동안 더 오지 않으면 한 번만 알린다
 fn on_changed(shared: &Arc<Mutex<State>>, app: &AppHandle, changed: &Path) {
     let key = key_of(changed);
     let (original, seq) = {

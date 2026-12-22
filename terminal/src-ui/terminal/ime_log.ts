@@ -1,7 +1,5 @@
 import { write_client_log } from '../bridge'
 
-// 입력이 깨지는 문제를 찾기 위한 진단: 한글 조합(IME)이 끝날 때 조합되지 않은 자모만 남았거나 도중에 끊기면 기록한다.
-// 입력한 내용은 남기지 않고 길이만 남긴다
 export function watch_ime(text_area: HTMLTextAreaElement) {
   let composing = 0
   let sent = 0

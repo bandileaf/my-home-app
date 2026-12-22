@@ -9,7 +9,6 @@ pub struct Launch {
     pub env: Vec<(String, String)>,
 }
 
-// %NAME% 형태의 환경변수를 푼다. 없는 변수는 그대로 둔다
 fn expand_env(text: &str) -> String {
     let parts: Vec<&str> = text.split('%').collect();
     let mut out = String::from(parts[0]);
@@ -66,7 +65,6 @@ fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
     if words.is_empty() {
         return Err("명령줄이 비어 있습니다".into());
     }
-    // 따옴표 없이 적은 "C:\Program Files\...\a.exe" 대응
     if !expanded.starts_with('"') {
         for n in 2..=words.len() {
             let joined = words[..n].join(" ");
@@ -86,8 +84,6 @@ fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
     Ok((program, words))
 }
 
-// 프로필의 '인자' 칸. 명령줄이 길어서 나눠 적은 것이라 명령줄 뒤에 그대로 이어 붙는다.
-// 나중에 ${PATH} 같은 치환을 넣을 때 이 함수만 고치면 된다
 fn parse_arguments(text: &str) -> Vec<String> {
     split_words(&expand_env(text.trim()))
 }

@@ -6,29 +6,25 @@ type Props = {
   value: string
   fonts: FontFamily[]
   on_change: (value: string) => void
-  all_fonts_default?: boolean // 처음부터 모든 글꼴을 보일지 (아니면 고정폭만)
+  all_fonts_default?: boolean
 }
 
-// 입력한 글자로 시작하는 글꼴만 보인다. 쉼표로 여러 글꼴을 쓸 수 있으므로 마지막 항목만 비교한다
 function last_name(value: string): string {
   return unquote_font(value.split(',').pop() ?? '').toLowerCase()
 }
 
-// 고른 글꼴을 목록에 반영한다. 직접 입력 중이던 마지막 항목은 고른 글꼴로 바꾸고,
-// 그냥 고르면 맨 앞에 두고 나머지는 대체용으로 유지한다 (이미 있던 같은 이름은 앞으로 옮긴다)
 function apply_pick(value: string, name: string, typed: boolean): string {
   const parts = split_fonts(value)
   const rest = (typed ? parts.slice(0, -1) : parts).filter(p => p.toLowerCase() !== name.toLowerCase())
   return [name, ...rest].map(quote_font).join(', ')
 }
 
-// 설정의 "글꼴 스타일" 입력. 설정 화면의 글꼴 입력
 export function FontCombo({ value, fonts, on_change, all_fonts_default = false }: Props) {
   const [open, setOpen] = useState(false)
-  const [typed, setTyped] = useState(false) // 글자를 직접 입력한 뒤에만 거른다 (그냥 열면 전체 목록)
+  const [typed, setTyped] = useState(false)
   const [allFonts, setAllFonts] = useState(all_fonts_default)
   const [hangulOnly, setHangulOnly] = useState(false)
-  const [active, setActive] = useState(-1) // 방향키로 강조한 항목
+  const [active, setActive] = useState(-1)
   const listRef = useRef<HTMLUListElement>(null)
   const needle = typed ? last_name(value) : ''
   const listed = fonts.filter(f => (allFonts || f.monospaced) && (!hangulOnly || !!f.korean) && (!needle || f.name.toLowerCase().startsWith(needle) || (f.korean ?? '').startsWith(needle)))
@@ -38,7 +34,6 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false }
     if (!open) { setOpen(true); return }
     if (listed.length) setActive(i => (i < 0 ? (d > 0 ? 0 : listed.length - 1) : (i + d + listed.length) % listed.length))
   }
-  // 라벨을 쓰면 글자를 눌렀을 때 입력칸이 포커스를 잃어 목록이 닫힌다. 줄 전체가 직접 토글한다
   const toggle_check = (field: string, label: string, value: boolean, set: (v: boolean) => void) => (
     <div className="check" role="checkbox" aria-checked={value} onMouseDown={e => e.preventDefault()}
       onClick={() => { set(!value); setActive(-1) }}>

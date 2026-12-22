@@ -17,10 +17,8 @@ pub fn write_log(log_path: &Path, msg: &str) {
     }
 }
 
-/// 경로 비교용 키: 슬래시 방향과 대소문자를 구분하지 않는다 (Windows)
 pub fn path_key(path: &std::path::Path) -> String {
     path.to_string_lossy().replace('/', "\\").to_lowercase()
 }
 
-/// 로그 파일 경로 (관리 상태로 둔다)
 pub struct LogPath(pub std::path::PathBuf);

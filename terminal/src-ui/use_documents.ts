@@ -17,10 +17,7 @@ type Args = {
   settle_unsaved: (tab: EditorTab) => Promise<boolean>
 }
 
-// 문서(마크다운·JSON 등) 열기와 감시: 열 수 있는 확장자를 Rust 에 알리고, 실행 인수·끌어다 놓은 파일을 탭으로 열고, 디스크에서 바뀌면 그 탭을 갱신한다.
-// 창을 닫기 전에 저장하지 않은 편집 탭이 있으면 묻는다
 export function use_documents({ loaded, settings, state, stateRef, setState, setLoading, setError, settle_unsaved }: Args) {
-  // 열 수 있는 확장자: 설정(profiles.markdown / profiles.json)의 목록. Rust 에도 알린 뒤에, 실행할 때 넘긴 파일(family_terminal.exe 문서.md)을 연다
   const ext = open_extensions(settings)
   const extRef = useRef(ext)
   extRef.current = ext
@@ -34,11 +31,9 @@ export function use_documents({ loaded, settings, state, stateRef, setState, set
       void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openFile.current(p)), () => {})
     })
   }, [loaded, extKey])
-  // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
   const openFile = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
   openedPaths.current = state.tabs.flatMap(t => is_document(t) ? [t.path] : [])
-  // 편집기 탭이 지금 쓰는 인코딩(경로 → 인코딩). 파일이 밖에서 바뀌어 다시 읽을 때 같은 인코딩으로 읽는다
   const editorEncodings = useRef<Record<string, string>>({})
   editorEncodings.current = Object.fromEntries(state.tabs.flatMap(t => t.kind === 'editor' ? [[path_key(t.path), t.encoding ?? 'utf-8']] : []))
   useEffect(() => {
@@ -67,7 +62,6 @@ export function use_documents({ loaded, settings, state, stateRef, setState, set
         setError(`${path} 을 열지 못했습니다: ${e}`)
       }
     }
-    // 저장하지 않은 편집 탭이 있으면 창을 닫기 전에 묻는다
     const stop_close = on_close_requested(async () => {
       for (const tab of stateRef.current.tabs.filter((t): t is EditorTab => t.kind === 'editor' && !!t.dirty)) {
         if (!await settle_unsaved(tab)) return false

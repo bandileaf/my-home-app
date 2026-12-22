@@ -28,7 +28,6 @@ async fn list_fonts() -> Result<Vec<core::fonts::FontFamily>, String> {
         .map_err(|e| e.to_string())
 }
 
-// 화면(프런트엔드)에서 로그에 한 줄을 남긴다
 #[tauri::command]
 fn write_client_log(message: String, log: State<'_, LogPath>) {
     system::write_log(&log.0, &format!("[화면] {}", message));
@@ -38,7 +37,6 @@ fn write_client_log(message: String, log: State<'_, LogPath>) {
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
     let profile = read_arg_value(&args, "--profile");
-    // 실행할 때 넘긴 파일 경로 (예: family_terminal.exe 문서.md). 열 수 있는 확장자인지는 화면이 설정을 보고 가린다. 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
     let files: Vec<String> = args.iter().skip(1)
         .map(|a| match std::env::current_dir() {
             Ok(dir) if std::path::Path::new(a.as_str()).is_relative() => dir.join(a).to_string_lossy().into_owned(),
@@ -51,11 +49,8 @@ fn read_window_info() -> Value {
     serde_json::json!({ "elevated": elevation::is_elevated(), "profile": profile, "files": files, "cwd": cwd, "detached": detached })
 }
 
-// 탭을 새 창으로 떼어낸다. 이 앱의 새 프로세스를 부모와 무관하게(부모를 닫아도 계속 실행) 띄우고, 무엇을 열지는 실행 인수로만 넘긴다.
-// 셸(ShellExecute)로 띄워서 부모의 핸들을 물려받지 않는다. 문서·편집기는 같은 파일을, 터미널은 같은 프로필을 같은 폴더에서 새로 시작한다 (실행 중인 세션은 프로세스 사이로 옮길 수 없어 원래 탭이 닫히면 끝난다)
 #[tauri::command]
 fn detach_tab(window: tauri::WebviewWindow, kind: String, profile_id: String, path: String, cwd: String) -> Result<(), String> {
-    // 놓은 자리는 JS 의 화면 좌표가 아니라 지금 커서의 실제 픽셀 위치로 읽는다 (모니터마다 배율이 달라도 맞는다)
     let mut args: Vec<String> = vec!["--detached".into()];
     if let Ok(cursor) = window.cursor_position() {
         args.push("--pos".into());
@@ -69,7 +64,6 @@ fn detach_tab(window: tauri::WebviewWindow, kind: String, profile_id: String, pa
             args.push(path);
         }
         "terminal" => {
-            // 명령줄에 그대로 들어가므로 id 로 쓸 수 있는 문자만 허용한다
             if profile_id.is_empty() || !profile_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
                 return Err(format!("invalid profile id: {}", profile_id));
             }
@@ -97,7 +91,6 @@ struct DirEntryInfo {
     is_dir: bool,
 }
 
-// 명령 팔레트의 경로 완성용: 폴더 안의 항목 이름만 돌려준다 (폴더가 먼저, 이름순). 읽을 수 없으면 빈 목록
 #[tauri::command]
 fn list_dir(path: String) -> Vec<DirEntryInfo> {
     let Ok(read) = std::fs::read_dir(&path) else { return Vec::new() };
@@ -115,22 +108,18 @@ fn read_icon(path: String) -> Result<String, String> {
     core::image::image_data_url(&PathBuf::from(&path), 2 * 1024 * 1024)
 }
 
-// 마크다운 열람: 내용 읽기, 변경 감시, 문서 옆 이미지
 #[tauri::command]
 fn read_markdown(path: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<String, String> {
     if !exts.is_markdown(std::path::Path::new(&path)) { return Err("설정의 마크다운 확장자 목록에 없는 파일입니다".into()) }
     file_watch::read_text(&path)
 }
 
-// 텍스트·JSON 편집: 줄 끝과 BOM 을 알려 주고, 저장할 때 그대로 되돌린다
-// 응답은 바이트 그대로: [메타 길이 4바이트][메타 JSON][UTF-8 본문]. encoding 을 주면 그 인코딩으로 읽는다
 #[tauri::command]
 fn read_text_file(path: String, encoding: Option<String>, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<tauri::ipc::Response, String> {
     if !exts.is_json(std::path::Path::new(&path)) { return Err("설정의 JSON 확장자 목록에 없는 파일입니다".into()) }
     text_file::read(&path, encoding.as_deref()).map(tauri::ipc::Response::new)
 }
 
-// 요청 본문이 화면의 글(UTF-8 바이트)이고, 나머지는 머리글로 받는다 (경로는 퍼센트 인코딩)
 #[tauri::command]
 fn write_text_file(request: tauri::ipc::Request, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<(), String> {
     let tauri::ipc::InvokeBody::Raw(text) = request.body() else { return Err("저장할 내용이 없습니다".into()) };
@@ -220,10 +209,8 @@ async fn spawn_pty(
     cwd: Option<String>,
     manager: State<'_, PtyManager>,
 ) -> Result<u32, String> {
-    // 명령줄은 UI 에서 받지 않고, 감지된 셸이거나 저장된 설정에 있는 프로필만 실행한다
     let saved = settings::load_settings(&path.0).unwrap_or(Value::Null);
     let mut resolved = launch::resolve_launch(&saved, &profile_id)?;
-    // 탭을 떼어내 연 창은 원래 탭이 있던 폴더에서 시작한다 (폴더가 아니면 프로필의 폴더를 쓴다)
     if let Some(dir) = cwd.filter(|d| std::path::Path::new(d).is_dir()) {
         resolved.cwd = Some(PathBuf::from(dir));
     }
@@ -243,14 +230,11 @@ struct OpenEntry {
     modified: u64,
 }
 
-// 열 수 있는 확장자 목록(설정)을 화면이 알려 준다. markdown: 마크다운, json: JSON 과 JSON Lines
 #[tauri::command]
 fn set_open_extensions(markdown: Vec<String>, json: Vec<String>, exts: State<'_, core::open_ext::OpenExtensions>) {
     exts.set(markdown, json);
 }
 
-// 명령 팔레트 Open 용: 폴더 한 곳(하위는 읽지 않음)의 하위 폴더와, 열 수 있는 파일(마크다운·텍스트·JSON)만.
-// 폴더가 먼저 이름순, 그 뒤에 파일이 최근 수정 순. 폴더가 아니거나 읽을 수 없으면 오류
 #[tauri::command]
 async fn list_openable(dir: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<Vec<OpenEntry>, String> {
     let read = std::fs::read_dir(&dir).map_err(|e| e.to_string())?;
@@ -268,7 +252,6 @@ async fn list_openable(dir: String, exts: State<'_, core::open_ext::OpenExtensio
     Ok(list)
 }
 
-// 명령 팔레트용: PATH 의 실행 파일 이름(확장자 뗌) 중 prefix 로 시작하는 것. 읽기 전용
 #[tauri::command]
 async fn list_commands(prefix: String) -> Vec<String> {
     let wanted = prefix.to_lowercase();
@@ -307,7 +290,6 @@ fn kill_pty(id: u32, manager: State<'_, PtyManager>) {
     manager.kill_session(id)
 }
 
-
 pub fn run() {
     let app_dir = system::resolve_app_dir();
     let settings_file = app_dir.join("terminal-settings.json");
@@ -339,7 +321,6 @@ pub fn run() {
             let trace = window.app_handle().state::<MoveTrace>();
             let seen = trace.events.fetch_add(1, Ordering::SeqCst) + 1;
             let handle = window.app_handle().clone();
-            // 끌거나 크기를 바꾸는 동안은 이벤트가 계속 오므로, 0.4초 동안 더 오지 않으면 멈춘 것으로 보고 한 번만 남긴다
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(400));
                 let trace = handle.state::<MoveTrace>();
@@ -385,16 +366,13 @@ pub fn run() {
             unwatch_file,
         ])
         .setup(move |app| {
-            // 다른 창(프로세스)이 저장한 설정을 알아차리도록 설정 파일을 지켜본다. 못 지켜봐도 앱은 그대로 쓴다
             match core::settings_watch::start_watch(app.handle(), settings_file.clone()) {
                 Ok(watch) => { app.manage(watch); }
                 Err(e) => eprintln!("설정 파일 감시를 시작하지 못했습니다: {}", e),
             }
-            // WebView2 는 권한이 다른 프로세스끼리 데이터 폴더를 같이 쓸 수 없다
             let data_name = if elevation::is_elevated() { "webview-data-admin" } else { "webview-data" };
             let data_dir = app_dir.join(data_name);
             let _ = std::fs::create_dir_all(&data_dir);
-            // 어느 쪽으로 열지 정해질 때까지 창을 숨긴다 (관리자 프로필이면 이 창은 보이지 않고 닫힌다)
             let window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family Terminal")
                 .visible(false)
@@ -408,7 +386,6 @@ pub fn run() {
             allow_clipboard_read(&window);
             forward_dropped_files(&window, app.handle().clone());
             block_system_menu_key(&window, app.handle().clone(), app.state::<AltSpaceFlag>().inner().clone());
-            // 화면이 끝내 준비되지 않아도 보이지 않는 프로세스로 남지 않게 한다
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(30));
                 let _ = window.show();

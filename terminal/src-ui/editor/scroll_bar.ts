@@ -1,15 +1,11 @@
-// 스크롤바를 평소에는 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보이게 한다 (마크다운·편집기·터미널·설정 화면이 같이 쓴다).
-// 보이는 상태는 요소에 'bar-on' 클래스로 나타낸다
 
-/** 오른쪽 가장자리(28px)에 마우스가 있는가 */
 export const is_near_edge = (el: Element, clientX: number) => clientX >= el.getBoundingClientRect().right - 28
 
 type Options = {
-  scrollable?: () => boolean // 스크롤할 것이 없으면 보이지 않는다 (기본: 항상 가능)
-  held?: () => boolean       // 참이면 시간이 지나도 숨기지 않는다 (예: 바를 끄는 중)
+  scrollable?: () => boolean
+  held?: () => boolean
 }
 
-/** 한 요소의 스크롤바 표시를 맡는다. show(ms): 그 시간 동안 보임, set_near: 가장자리에 마우스가 있는 동안은 계속 보임 */
 export function create_bar(el: Element, options: Options = {}) {
   let timer = 0
   let near = false
@@ -31,7 +27,6 @@ export function create_bar(el: Element, options: Options = {}) {
   }
 }
 
-/** 요소 하나(스크롤·휠·가장자리 마우스)에 위 규칙을 붙인다. 되돌리는 함수를 돌려준다 */
 export function hide_scroll_bar(body: HTMLElement): () => void {
   const bar = create_bar(body)
   const on_scroll = () => bar.show(1300)

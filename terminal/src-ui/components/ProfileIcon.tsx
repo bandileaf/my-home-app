@@ -8,7 +8,6 @@ import { icon_set, lucide_prefix } from './icon_set'
 import { segoe_prefix, segoe_set } from './segoe_set'
 
 const admin_red = '#e5484d'
-// 관리자 프로필은 PowerShell 과 터미널 아이콘만 빨간색으로 바꾼다
 const admin_family: Record<string, string> = { powershell: admin_powershell, terminal: admin_terminal }
 
 const image_pattern = /\.(png|jpe?g|gif|ico|svg)$/i

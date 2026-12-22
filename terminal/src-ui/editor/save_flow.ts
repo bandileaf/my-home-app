@@ -15,15 +15,12 @@ export const encodings = [
 ] as const
 
 export const encoding_label = (value: string) => encodings.find(e => e.value === value)?.label ?? value
-// 이 인코딩으로 읽을 때 쓰는 이름. ASCII 파일은 UTF-8 로 읽으면 그대로 읽힌다
 export const read_encoding = (value: string) => value === 'ascii' ? 'utf-8' : value
-// UTF-16 은 항상 BOM 을 붙이고, 다른 인코딩으로 바꾸면 BOM 을 없앤다 (UTF-8 BOM 은 열 때 있었던 대로)
 export const bom_for = (encoding: string, current: boolean) => encoding.startsWith('utf-16') ? true : encoding === 'utf-8' ? current : false
 
 const non_ascii = /[^\x00-\x7f]/g
 const count_non_ascii = (text: string) => (text.match(/[^\x00-\x7f]/gu) ?? []).length
 
-// JSON: 문자열 안의 글자는 \uXXXX 로(뜻은 그대로), 주석 같은 그 밖의 글자는 ? 로 바꾼다
 function to_ascii_json(text: string): string {
   const scanner = createScanner(text, false)
   let out = ''
@@ -44,7 +41,6 @@ const to_ascii_text = (text: string) => text.replace(/[^\x00-\x7f]/gu, '?')
 type SaveMeta = { path: string; encoding: string; eol: 'crlf' | 'lf'; bom: boolean; json: boolean }
 type Saved = { text: string; encoding: string; bom: boolean }
 
-// 저장한다. 표현할 수 없는 글자가 있으면 사용자에게 묻고, 취소하면 null. 실제로 쓴 글(ASCII 로 바꾼 경우 달라질 수 있음)을 돌려준다
 export async function save_text(text: string, m: SaveMeta): Promise<Saved | null> {
   let out = text
   let encoding = m.encoding

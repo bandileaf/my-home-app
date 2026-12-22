@@ -4,7 +4,6 @@ import { code_theme_default, json_theme_default, md_theme_default } from '../the
 import { JsonAppearanceEditor, MarkdownAppearanceEditor } from './AppearanceEditor'
 import { cards, ExtensionsInput, Toggle, WidthSelect } from './settings_controls'
 
-// 설정 > 마크다운 / JSON 페이지. own: 그 예약 프로필(profiles.markdown / profiles.json)의 자기 값, patch: 그 프로필 값을 바꾼다
 type PageProps = { own: ProfileSettings; patch: (change: ProfileSettings) => void; fonts: FontFamily[]; revision: number }
 
 export function MarkdownPage({ own, patch, fonts, revision }: PageProps) {

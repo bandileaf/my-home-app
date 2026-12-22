@@ -10,7 +10,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-// 기본 제공 아이콘. 추가하려면 import 하고 여기에 이름을 넣는다
 export const icon_set: Record<string, LucideIcon> = {
   Activity, Anchor, Archive, Atom, BatteryFull, Bell, Bluetooth, Book, Bookmark, Bot, Box, Brain, Briefcase, Bug,
   Calculator, Calendar, Camera, Cast, ChartBar, Cloud, Code, Coffee, Cog, Compass, Cpu, Database, Disc, Download,

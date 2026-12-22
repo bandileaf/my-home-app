@@ -10,7 +10,6 @@ import { TabIcon } from './TabIcon'
 
 import type { TabInfo } from '../tabs'
 
-// out: 탭 줄 밖으로 끌려 나간 상태 (놓으면 새 창으로 분리). dy: 그때 아래로 끌린 거리
 type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean; out: boolean; dy: number }
 
 type Props = {
@@ -26,7 +25,7 @@ type Props = {
   on_select: (id: number) => void
   on_close: (id: number) => void
   on_move: (from: number, to: number) => void
-  on_detach: (id: number) => void // 탭을 창 밖으로 끌어다 놓았다 (새 창으로 분리)
+  on_detach: (id: number) => void
   on_new: (profileId?: string) => void
   on_mode: (mode: Mode) => void
   on_settings: () => void
@@ -65,7 +64,6 @@ export function TitleBar(p: Props) {
       suppressClick.current = true
       const dx = Math.min(Math.max(raw, rects[0].left - self.left), rects[rects.length - 1].right - self.right)
       const to = drop_index(rects, from, 'x', dx)
-      // 탭 줄에서 아래로 충분히 벗어나거나 창 밖으로 나가면 분리할 수 있는 상태가 된다
       const out = detachable && (ev.clientY > strip_bottom + 50 || ev.clientY < -10 || ev.clientX < 0 || ev.clientX > window.innerWidth)
       state = { id, from, to: out ? from : to, dx, width: self.width, settling: false, out, dy: out ? Math.max(0, ev.clientY - strip_bottom) : 0 }
       setDrag(state)
@@ -89,7 +87,6 @@ export function TitleBar(p: Props) {
       const passed = to > from ? rects.slice(from + 1, to + 1) : rects.slice(to, from)
       const offset = passed.reduce((sum, r) => sum + r.width, 0) * Math.sign(to - from)
       setDrag({ ...state, dx: offset, settling: true })
-      // 자리에 안착하는 애니메이션이 끝난 뒤 순서를 확정한다
       timer = window.setTimeout(() => {
         const target = p.tabs[to]
         finish()
@@ -113,7 +110,6 @@ export function TitleBar(p: Props) {
     return { ...style, transform: `translateX(${shift}px)`, transition: 'transform 180ms ease' }
   }
 
-  // ⌄ 버튼 바로 아래에 열고, 창 밖으로 나가면 안쪽으로 당긴다
   useLayoutEffect(() => {
     if (!menuOpen) return
     const place = () => {

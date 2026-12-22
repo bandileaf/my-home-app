@@ -1,6 +1,4 @@
-// 끌어서 순서를 바꾸는 목록(탭 줄, 설정 메뉴)이 같이 쓰는 부분
 
-/** 끌기 동안 창 전체에서 포인터를 따라간다. Esc·포커스 잃음·취소는 cancel 로 알린다. 호출하면 리스너를 모두 떼는 함수를 돌려준다 */
 export function track_pointer(on_move: (e: PointerEvent) => void, on_up: () => void, on_cancel: () => void): () => void {
   const cancel = () => on_cancel()
   const on_key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); on_cancel() } }
@@ -18,7 +16,6 @@ export function track_pointer(on_move: (e: PointerEvent) => void, on_up: () => v
   }
 }
 
-/** 끄는 항목(from)이 delta 만큼 움직였을 때 놓일 자리. 앞쪽 가장자리가 이웃 항목의 절반을 넘으면 자리를 바꾼다 */
 export function drop_index(rects: DOMRect[], from: number, axis: 'x' | 'y', delta: number): number {
   const start = (r: DOMRect) => axis === 'x' ? r.left : r.top
   const end = (r: DOMRect) => axis === 'x' ? r.right : r.bottom

@@ -1,4 +1,3 @@
-// 색 계산 (#rrggbb)
 function parse_hex(c: string): [number, number, number] {
   return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]
 }

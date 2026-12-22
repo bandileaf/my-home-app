@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react'
 import { type TextAppearance } from '../settings'
 import { find_md_theme } from '../themes'
 
-// 프로필의 모양(글꼴)과 마크다운 색 테마를 문서 스타일로 바꾼다
 export function md_style(a: TextAppearance, theme_name?: string): CSSProperties {
   const t = find_md_theme(theme_name)
   return {

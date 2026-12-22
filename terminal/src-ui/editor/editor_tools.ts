@@ -2,7 +2,6 @@ import { Decoration, EditorView, MatchDecorator, ViewPlugin, foldable, foldEffec
 
 export type { Indent } from './json_tools'
 
-// JSON 문법 색칠은 주석을 모른다. JSONC 의 // 와 한 줄짜리 /* */ 주석에 색을 입힌다 (문자열 안의 // 는 건너뛴다)
 const comment_mark = Decoration.mark({ class: 'ed-comment' })
 const comment_matcher = new MatchDecorator({
   regexp: /"(?:[^"\\\n]|\\.)*"|\/\/.*|\/\*.*?\*\//g,
@@ -14,8 +13,6 @@ export const jsonc_comments = ViewPlugin.fromClass(class {
   update(update: ViewUpdate) { this.decorations = comment_matcher.updateDeco(update, this.decorations) }
 }, { decorations: plugin => plugin.decorations })
 
-// .jsonl/.ndjson 용 접기: 줄 끝의 { 나 [ 부터 짝이 되는 닫는 괄호 앞까지를 접는다. JSON 파일의 접기({…})와 같은 모양이다.
-// 문법 분석기는 값이 여러 개 이어진 문서를 다루지 못해서 괄호를 직접 센다 (문자열은 한 줄 안에 있으므로 줄마다 따로 건너뛴다)
 export const bracket_fold = foldService.of((state: EditorState, from: number) => {
   const line = state.doc.lineAt(from)
   const open = line.text.trimEnd()
@@ -36,7 +33,6 @@ export const bracket_fold = foldService.of((state: EditorState, from: number) =>
   return null
 })
 
-// 가장 바깥을 0단계로 보고, level 단계부터 안쪽 덩어리를 모두 접는다 (펼친 채로 두는 것은 level 미만)
 export function fold_to_level(view: EditorView, level: number) {
   const { state } = view
   const ends: number[] = []
@@ -53,8 +49,6 @@ export function fold_to_level(view: EditorView, level: number) {
   if (effects.length) view.dispatch({ effects })
 }
 
-// 열 때·저장할 때 문서를 다듬는다: 탭 글자를 공백으로 바꾸고(tab_spaces 가 0 이면 그대로), 파일 끝의 공백·탭·빈 줄·줄바꿈을 지운다.
-// 끝에서부터 한 글자씩 세어 지운다 (정규식 \s+$ 는 공백이 긴 큰 파일에서 크기의 제곱으로 느려질 수 있다)
 export function tidy_text(text: string, tab_spaces: number, trim_end: boolean): string {
   let out = tab_spaces > 0 && text.includes('\t') ? text.split('\t').join(' '.repeat(tab_spaces)) : text
   if (trim_end) {

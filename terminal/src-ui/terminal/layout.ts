@@ -1,4 +1,3 @@
-// Split 모드 배치: 1=[1], 2=[2], 3=[2,1], 4=[2,2], 5=[3,2], 6=[3,3], 7=[3,2,2] ...
 function count_rows(total: number): number[] {
   if (total <= 0) return []
   const rows = total <= 2 ? 1 : Math.ceil(total / Math.ceil(Math.sqrt(total)))
@@ -6,7 +5,6 @@ function count_rows(total: number): number[] {
 }
 
 export type Side = 'top' | 'bottom' | 'left' | 'right'
-// dock: 한 칸이 한 변을 통째로 차지하고 rows/cols 는 나머지 칸들의 배치. outer 는 [위 또는 왼쪽, 아래 또는 오른쪽] 비중
 type Dock = { side: Side; outer: [number, number] }
 type Weights = { total: number; rows: number[]; cols: number[][]; dock?: Dock }
 export type Rect = { left: number; top: number; width: number; height: number }
@@ -48,7 +46,6 @@ function build_grid(w: Weights, area: Rect): { cells: Rect[]; sashes: Sash[] } {
   return { cells, sashes }
 }
 
-// 좌표는 모두 0~1 비율. cells 는 탭 순서이고, dock 된 칸은 위/왼쪽이면 맨 앞, 아래/오른쪽이면 맨 뒤다
 export function build_layout(w: Weights): { cells: Rect[]; sashes: Sash[] } {
   if (!w.dock) return build_grid(w, { left: 0, top: 0, width: 1, height: 1 })
   const { side, outer } = w.dock

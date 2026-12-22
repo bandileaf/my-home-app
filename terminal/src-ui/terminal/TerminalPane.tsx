@@ -17,7 +17,6 @@ import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, use_shortcuts } from '../shortcuts'
 import { resolve_theme } from './appearance'
 
-// 찾은 곳 표시색. 포인트 색은 작업 중 아이콘과 같은 CSS 변수(--accent)에서 읽는다 (xterm 은 #RRGGBB 형식만 받는다)
 function make_find_decorations(host: HTMLElement) {
   const accent = getComputedStyle(host).getPropertyValue('--accent').trim() || '#ffae78'
   return {
@@ -39,8 +38,8 @@ type Props = {
   on_exit: () => void
   on_title: (title: string) => void
   on_busy: (busy: boolean) => void
-  start_cwd?: string // 시작할 폴더 (탭을 떼어내 연 창). 없으면 프로필의 폴더
-  on_cwd_reader?: (read: (() => Promise<string | null>) | null) => void // 지금 폴더를 읽는 함수를 알려 준다 (탭을 떼어낼 때 쓴다)
+  start_cwd?: string
+  on_cwd_reader?: (read: (() => Promise<string | null>) | null) => void
 }
 
 function decode_base64(data: string): Uint8Array {
@@ -54,7 +53,6 @@ function copy_selection(term: Terminal) {
 
 export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
   const shortcuts = use_shortcuts()
-  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
@@ -84,7 +82,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       scrollback: initial.scrollback,
       allowProposedApi: true,
       windowsPty: { backend: 'conpty' },
-      // 스크롤바 굵기: 기본 14px 의 2/3. 글자 영역이 차지하는 폭도 이 값을 따른다
       overviewRuler: { width: 9 },
     })
     const fit = new FitAddon()
@@ -93,8 +90,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     term.loadAddon(search)
     term.loadAddon(new WebLinksAddon((_e, url) => void open_link(url)))
     term.open(host)
-    // WebGL 로 그린다: █ ░ 같은 블록 문자와 선 문자를 글꼴이 아닌 픽셀에 맞춰 직접 그려서 또렷하다.
-    // 그래픽 가속을 쓸 수 없거나 도중에 잃으면 기본(DOM) 방식으로 돌아간다
     try {
       const webgl = new WebglAddon()
       webgl.onContextLoss(() => { webgl.dispose(); write_client_log('WebGL 컨텍스트를 잃어 DOM 방식으로 돌아감') })
@@ -128,11 +123,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     }
     host.addEventListener('mouseup', on_mouse_up)
 
-    // 스크롤바는 평소에 숨기고(xterm 은 마우스가 터미널 위에 있는 동안 계속 보여 준다), 다음 경우에만 잠시 보인다.
-    // 오른쪽 가장자리에 마우스가 있을 때, 휠을 굴릴 때, 글자가 넘쳐 화면이 스크롤될 때, 바를 끌 때
     const pane = host.parentElement!
     let dragging = false
-    // 위로 쌓인 줄이 없으면(화면이 다 차지 않았으면) 스크롤할 것이 없으므로 보이지 않는다
     const bar = create_bar(pane, { scrollable: () => term.buffer.active.baseY > 0, held: () => dragging })
     const on_pane_move = (e: MouseEvent) => bar.set_near(is_near_edge(pane, e.clientX))
     const on_pane_wheel = () => bar.show(1300)
@@ -158,7 +150,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       if (disposed) return
       if (event.kind === 'data') { busy.note_output(); term.write(decode_base64(event.data)) }
       else {
-        // 정상 종료(코드 0)가 아니면 탭을 남겨서, 실행에 실패한 이유를 읽을 수 있게 한다
         const mode = latest.current.settings.closeOnExit
         if (mode === 'keep' || (mode === 'auto' && event.code !== 0)) term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
         else latest.current.on_exit()
@@ -171,9 +162,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       else void resize_pty(value, term.cols, term.rows).catch(() => {})
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
-    const recorder = create_command_recorder(term, typedFrom, profileId) // typedFrom: 빠른 팔레트가 이미 친 글자를 읽을 수 있게 밖에 둔다
+    const recorder = create_command_recorder(term, typedFrom, profileId)
 
-    // 입력 순서가 바뀌지 않도록 하나씩 보낸다
     term.onTitleChange(title => { latest.current.on_title(title); busy.note_title(title) })
     term.onData(data => {
       if (data === '\r') recorder.record_command()
@@ -227,7 +217,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     if (focused && !searching && !palette) termRef.current?.focus()
   }, [focused, searching, palette])
 
-  // 단독 키(End 등)를 가로챌지 정하는 데 쓴다: 이 터미널이 위로 스크롤되어 있는가
   useEffect(() => {
     if (!focused) return
     const probe = () => { const b = termRef.current?.buffer.active; return !!b && b.viewportY < b.baseY }
@@ -240,8 +229,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     requestAnimationFrame(() => inputRef.current?.select())
   })
 
-  // 지금 터미널이 있는 폴더. PowerShell 은 폴더를 옮겨도 프로세스의 현재 폴더가 바뀌지 않으므로 프롬프트 글자("PS D:\\a>", "D:\\a>")를 먼저 읽고,
-  // 못 읽으면 셸 프로세스의 현재 폴더를 쓴다
   const find_cwd = async (): Promise<string | null> => {
     const term = termRef.current
     if (term) {
@@ -253,13 +240,11 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return ptyRef.current === null ? null : read_pty_cwd(ptyRef.current)
   }
 
-  // 탭을 떼어낼 때 App 이 지금 폴더를 물어볼 수 있게 읽는 함수를 맡겨 둔다
   useEffect(() => {
     on_cwd_reader?.(find_cwd)
     return () => on_cwd_reader?.(null)
   }, [])
 
-  // 터미널 화면 전체(스크롤백 포함)의 단어. 아래쪽(최근 출력)이 앞이고 같은 단어는 한 번만 담는다 (명령 팔레트 Find 용)
   const read_words = (): string[] => {
     const term = termRef.current
     if (!term) return []
@@ -268,7 +253,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const words: string[] = []
     let y = buf.length - 1
     while (y >= 0 && words.length < 5000) {
-      // 줄바꿈으로 끊어진 긴 줄은 이어 붙여서 읽는다
       let top = y
       while (top > 0 && buf.getLine(top)?.isWrapped) top--
       let text = ''
@@ -284,9 +268,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return words
   }
 
-  // 지금 줄에 이미 쳐 둔 글자 (빠른 팔레트가 이어서 완성하려고 읽는다).
-  // 입력을 시작한 자리에서 커서까지가 줄바꿈으로 이어진 한 줄일 때만 그 자리를 믿는다.
-  // bash 의 Tab 후보 목록처럼 프롬프트가 다시 그려졌으면 자리가 낡았으므로, 커서 줄에서 마지막 프롬프트 기호 뒤의 글자만 쓴다
   const read_typed = (): string => {
     const term = termRef.current, from = typedFrom.current
     if (!term) return ''
@@ -307,7 +288,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return prompt ? line.slice(prompt.index! + 2).trimEnd() : ''
   }
 
-  // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   use_request(paletteRequest, focused, () => {
     if (palette) { setPalette(null); return }
     const host = hostRef.current, term = termRef.current
@@ -315,7 +295,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const body = host?.parentElement
     if (!host || !term || !screen || !body) return
     const area = screen.getBoundingClientRect(), whole = body.getBoundingClientRect()
-    // 입력 커서가 있는 칸에 상자의 왼쪽 끝을 맞추고, 커서 줄과 세로 가운데를 맞춘다
     const cell = { w: area.width / term.cols, h: area.height / term.rows }
     const width = Math.min(560, whole.width - 12)
     const left = Math.min(Math.max(6, area.left - whole.left + term.buffer.active.cursorX * cell.w), whole.width - width - 6)
@@ -323,7 +302,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     setPalette({ left, top, width, drop: top > whole.height / 2 ? 'up' : 'down', typed: paletteQuick ? read_typed() : undefined })
   })
 
-  // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
   use_request(command.seq, focused, () => {
     const term = termRef.current
     if (!term) return
@@ -340,7 +318,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     termRef.current?.clearSelection()
   }
 
-  // step: 'incremental' 은 입력하는 동안 현재 위치에서 이어 찾고, 'next' / 'prev' 는 다음·이전 일치로 간다
   const find = (text: string, step: 'incremental' | 'next' | 'prev', options: FindOptions) => {
     const addon = searchRef.current
     if (!addon) return
@@ -355,7 +332,6 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     if (step === 'prev') addon.findPrevious(text, given)
     else addon.findNext(text, { ...given, incremental: step === 'incremental' })
   }
-  // 옵션(Aa, ab, .*)을 바꾸면 바로 다시 찾는다
   useEffect(() => { if (searching && query) find(query, 'incremental', findOptions) }, [findOptions])
   const count_text = !query ? '' : invalid ? '?/?' : !result || result.total === 0 ? '0/0'
     : `${result.current < 0 ? '?' : result.current + 1}/${result.total}`

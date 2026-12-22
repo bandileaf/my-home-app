@@ -27,7 +27,6 @@ pub fn launch_elevated(profile_id: &str) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    // 명령줄에 그대로 들어가므로 id 로 쓸 수 있는 문자만 허용한다
     if profile_id.is_empty() || !profile_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err(format!("invalid profile id: {}", profile_id));
     }
@@ -46,14 +45,12 @@ pub fn launch_elevated(profile_id: &str) -> Result<(), String> {
     }
 }
 
-// 이 앱을 새 독립 프로세스로 띄운다 (권한은 지금 프로세스를 따른다). 셸이 띄우므로 부모의 핸들(PTY 파이프 등)을 물려받지 않고 부모가 끝나도 계속 실행된다
 #[cfg(windows)]
 pub fn launch_detached(args: &[String]) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    // 인수마다 따옴표로 감싼다. 끝의 역슬래시는 닫는 따옴표를 가리지 않게 두 배로 쓴다
     let quote = |a: &str| -> Result<String, String> {
         if a.contains('"') || a.contains('\0') { return Err(format!("열 수 없는 인수입니다: {}", a)); }
         let tail = a.len() - a.trim_end_matches('\\').len();

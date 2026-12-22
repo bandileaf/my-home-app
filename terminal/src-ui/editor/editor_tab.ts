@@ -3,7 +3,6 @@ import { read_text_file } from '../bridge'
 import { bom_for, read_encoding, save_text } from './save_flow'
 import { is_large, patch_tab, type EditorTab, type State } from '../tabs'
 
-// 편집기 탭이 부르는 동작(저장, 인코딩·줄 끝 바꾸기, 다시 열기, 디스크 변경 처리)을 탭 상태에 반영한다
 export function editor_handlers(tab: EditorTab, set_state: Dispatch<SetStateAction<State>>, set_loading: (text: string) => void, set_error: (text: string) => void) {
   const find_tab = (s: State) => s.tabs.find((x): x is EditorTab => x.id === tab.id && x.kind === 'editor')
   return {

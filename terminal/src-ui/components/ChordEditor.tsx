@@ -9,12 +9,10 @@ type Props = {
   on_change: (next: Bindings) => void
 }
 
-// 키 조합 하나를 보여 주고 바꾼다. 칸을 누르면 다음에 누른 조합이 입력된다
 export function ChordEditor({ action, bindings, on_change }: Props) {
   const chord = bindings[action.id] ?? ''
   const [capturing, setCapturing] = useState(false)
   const [message, setMessage] = useState('')
-  // 다른 바인딩과 겹쳤을 때 바꿀지 묻는 상태
   const [pending, setPending] = useState<{ chord: string; conflict: Extract<Conflict, { kind: 'binding' }> } | null>(null)
 
   const shortcuts = use_shortcuts()
@@ -32,7 +30,7 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
         setMessage(''); setPending(null); stop(); on_change({ ...bindings, [action.id]: '' }); return
       }
       const next = read_chord(e)
-      if (!next) return // Ctrl, Alt, Shift 만 누른 상태: 다음 키를 기다린다
+      if (!next) return
       if (!is_valid_chord(next)) { setMessage('Ctrl 또는 Alt 와 함께 눌러 주세요. (End, Home, Page Up/Down, F1~F12 는 단독 가능)'); return }
       const result = assign_chord(bindings, action.id, next)
       if (result.ok) { setMessage(''); setPending(null); stop(); on_change(result.bindings); return }
@@ -46,7 +44,6 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
     return () => { window.removeEventListener('keydown', on_key, true); shortcuts.capturing = false }
   })
 
-  // 칸이 사라지거나 화면을 떠날 때 단축키를 다시 켠다
   useEffect(() => () => { shortcuts.capturing = false }, [])
 
   const begin = () => { setMessage(''); setPending(null); setCapturing(true) }

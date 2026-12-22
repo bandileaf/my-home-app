@@ -1,4 +1,3 @@
-// 다른 프로세스의 현재 폴더 읽기 (명령 팔레트가 '지금 터미널이 있는 폴더'를 알기 위해 쓴다)
 
 #[cfg(windows)]
 pub fn read_process_cwd(pid: u32) -> Option<String> {
@@ -38,7 +37,6 @@ pub fn read_process_cwd(pid: u32) -> Option<String> {
             let status = NtQueryInformationProcess(h, 0, &mut info as *mut BasicInfo as *mut c_void, std::mem::size_of::<BasicInfo>() as u32, &mut ret);
             if status < 0 || info.peb == 0 { return None; }
             let params: usize = read(h, info.peb + 0x20)?;
-            // RTL_USER_PROCESS_PARAMETERS.CurrentDirectory.DosPath (UNICODE_STRING) 은 0x38
             let length: u16 = read(h, params + 0x38)?;
             let buffer: usize = read(h, params + 0x40)?;
             if length == 0 || buffer == 0 || length > 1024 { return None; }

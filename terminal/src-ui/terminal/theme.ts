@@ -1,8 +1,6 @@
 import type { ITheme } from '@xterm/xterm'
 
-// 색상 값 출처: microsoft/terminal (MIT) src/cascadia/TerminalSettingsModel/defaults.json
 export const schemes: Record<string, ITheme> = {
-  // VS Code(Dark Modern) 통합 터미널 색: 배경은 패널 배경(#181818), 글자 #cccccc, 선택 #264f78, ANSI 색은 VS Code 기본값
   'VS Code': {
     background: '#181818', foreground: '#cccccc', cursor: '#cccccc', selectionBackground: '#264f78',
     black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510',
@@ -112,7 +110,6 @@ export const schemes: Record<string, ITheme> = {
 
 export const scheme_names = Object.keys(schemes)
 
-// 예전 이름으로 저장된 설정 호환
 const renamed: Record<string, string> = { 'VSC Dark+': 'Dark+' }
 
 export function resolve_scheme_name(value: unknown): string | undefined {

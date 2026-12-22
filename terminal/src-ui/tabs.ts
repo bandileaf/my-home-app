@@ -3,12 +3,10 @@ import type { Profile } from './bridge'
 import { file_name, same_path } from './path_util'
 import { is_leading, type Side } from './terminal/layout'
 
-// 탭은 종류(kind)마다 가진 값이 다르다. kind 를 확인하면 그 종류의 값만 보인다
 type TabBase = { id: number; name: string }
-export type TerminalTab = TabBase & { kind: 'terminal'; profileId: string; cwd?: string } // cwd: 터미널이 시작할 폴더 (탭을 떼어내 연 창에서만)
+export type TerminalTab = TabBase & { kind: 'terminal'; profileId: string; cwd?: string }
 export type SettingsTab = TabBase & { kind: 'settings' }
 export type MarkdownTab = TabBase & { kind: 'markdown'; path: string; text: string; missing?: string }
-// 편집기 탭: 디스크에서 읽은 내용(text)과 줄 끝·BOM, 저장하지 않은 변경(dirty), 밖에서 바뀐 새 내용(external), 다시 읽기 번호(rev)
 export type EditorTab = TabBase & { kind: 'editor'; path: string; text: string; missing?: string; eol: 'crlf' | 'lf'; bom: boolean; encoding: string; large: boolean; dirty?: boolean; external?: string; rev: number }
 export type DocumentTab = MarkdownTab | EditorTab
 export type TabInfo = TerminalTab | SettingsTab | DocumentTab
@@ -35,8 +33,6 @@ export function add_markdown(state: State, path: string, text: string): State {
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
-
-// 이만큼(글자 수)이 넘으면 문법 분석·접기를 끄고 일반 텍스트로 연다 (편집·찾기·저장은 그대로)
 export const is_large = (text: string) => text.length > 50_000_000
 
 export function add_editor(state: State, path: string, file: TextFile): State {
@@ -45,12 +41,10 @@ export function add_editor(state: State, path: string, file: TextFile): State {
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
-// 문서 탭의 값을 바꾼다 (id 가 문서 탭이 아니면 그대로)
 export function patch_tab(state: State, id: number, patch: Partial<Omit<EditorTab, 'kind'>>): State {
   return { ...state, tabs: state.tabs.map(t => t.id === id && is_document(t) ? { ...t, ...patch } as DocumentTab : t) }
 }
 
-// 편집기 탭의 파일이 디스크에서 바뀌었을 때: 내용이 같으면(내가 저장한 것) 그대로 두고, 저장하지 않은 변경이 없으면 새로 읽고, 있으면 묻는다
 export function merge_disk(state: State, path: string, file: TextFile): State {
   const tab = state.tabs.find((t): t is EditorTab => t.kind === 'editor' && same_path(t.path, path))
   if (!tab) return state
@@ -59,7 +53,6 @@ export function merge_disk(state: State, path: string, file: TextFile): State {
   return patch_tab(state, tab.id, { external: file.text, missing: '' })
 }
 
-// 파일 내용이 바뀌었거나(text) 읽지 못했을 때(missing) 그 경로의 탭에 반영한다. 못 읽으면 마지막 내용은 남긴다
 export function update_file_tab(state: State, path: string, patch: { text?: string; missing: string }): State {
   if (!state.tabs.some(t => is_document(t) && same_path(t.path, path))) return state
   return { ...state, tabs: state.tabs.map(t => is_document(t) && same_path(t.path, path) ? { ...t, ...patch } : t) }

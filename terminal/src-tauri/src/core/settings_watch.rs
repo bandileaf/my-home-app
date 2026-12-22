@@ -1,6 +1,3 @@
-//! 설정 파일 변경 감시. 이 앱은 창마다 별도 프로세스라서, 한 창에서 저장한 설정을 다른 창이 알 수 있게
-//! 각 창이 스스로 설정 파일이 있는 폴더를 지켜보고, 바뀌면 화면에 "settings-file-changed" 를 보낸다.
-//! 에디터가 임시 파일에 쓰고 이름을 바꾸는 방식으로 저장할 수 있어 파일이 아니라 폴더를 감시한다.
 
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -10,7 +7,6 @@ use tauri::{AppHandle, Emitter};
 
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
-/// 이 값을 managed state 로 들고 있는 동안 감시가 계속된다
 pub struct SettingsWatch(#[allow(dead_code)] RecommendedWatcher);
 
 fn is_same_file(a: &Path, b: &Path) -> bool {
@@ -27,7 +23,6 @@ pub fn start_watch(app: &AppHandle, file: PathBuf) -> Result<SettingsWatch, Stri
         if event.kind.is_access() || !event.paths.iter().any(|p| is_same_file(p, &target)) {
             return;
         }
-        // 한 번 저장에 이벤트가 여러 번 오므로, 300ms 동안 더 오지 않으면 한 번만 알린다
         let mine = seq.fetch_add(1, Ordering::SeqCst) + 1;
         let (seq, handle) = (seq.clone(), handle.clone());
         std::thread::spawn(move || {

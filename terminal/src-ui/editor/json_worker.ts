@@ -1,4 +1,3 @@
-// JSON 계산을 화면 스레드 밖에서 한다. 큰 파일을 정리·검사하는 동안에도 화면이 멈추지 않게 하려는 것이다
 import { check_json, format_json, has_comment, minify_json, type Indent } from './json_tools'
 
 export type JobRequest =

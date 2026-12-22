@@ -1,10 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-// 설정·마크다운·편집기 탭이 같이 쓰는 창 틀. 분할 모드에서는 제목줄(끌어서 자리 바꾸기, 닫기)이 붙는다
 type Props = {
   id: number
-  extra_class?: string      // 종류별 CSS 클래스 (예: markdown-view)
+  extra_class?: string
   split: boolean
   active: boolean
   dragging: boolean

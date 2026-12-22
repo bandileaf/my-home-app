@@ -1,7 +1,3 @@
-//! 텍스트·JSON 편집: 읽기(인코딩·줄 끝·BOM 판별)와 저장.
-//! 화면에는 UTF-8 로 바꾼 글, 줄 끝은 \n 으로 통일해 넘기고, 저장할 때 원래(또는 고른) 인코딩·줄 끝·BOM 으로 되돌린다.
-//! 큰 파일(200MB 까지)을 JSON 문자열로 감싸 보내면 느리고 메모리를 많이 쓰므로, 읽기·쓰기 모두 바이트 그대로 주고받는다.
-//! 변경 감시는 마크다운 열람과 같은 것(file_watch)을 쓴다.
 
 use encoding_rs::{Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252};
 use serde::Serialize;
@@ -9,7 +5,6 @@ use std::path::Path;
 
 const MAX_TEXT: u64 = 200 * 1024 * 1024;
 
-// 화면과 주고받는 인코딩 이름. cp949 는 encoding_rs 의 EUC-KR(= windows-949)이다
 fn find_encoding(name: &str) -> Option<&'static Encoding> {
     match name {
         "utf-8" => Some(UTF_8),
@@ -27,12 +22,10 @@ fn find_encoding(name: &str) -> Option<&'static Encoding> {
 #[derive(Serialize)]
 struct Meta {
     encoding: String,
-    /// "crlf" 또는 "lf"
     eol: &'static str,
     bom: bool,
 }
 
-/// 응답 바이트: [메타 JSON 길이(4바이트, 리틀엔디언)][메타 JSON][UTF-8 본문]
 pub fn read(path: &str, forced: Option<&str>) -> Result<Vec<u8>, String> {
     let file = Path::new(path);
     let size = std::fs::metadata(file).map_err(|e| e.to_string())?.len();
@@ -52,12 +45,10 @@ pub fn read(path: &str, forced: Option<&str>) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// 마크다운 열람처럼 인코딩을 고를 일이 없는 곳이 쓰는 읽기: 판별만 하고 본문 문자열만 돌려준다
 pub fn decode_text(bytes: &[u8]) -> Result<String, String> {
     decode(bytes, None).map(|(text, _, _)| text)
 }
 
-// 인코딩을 고르지 않았으면 BOM → 엄격한 UTF-8 → 엄격한 CP949 → Windows-1252(어떤 바이트든 읽힘) 순으로 판별한다
 fn decode(bytes: &[u8], forced: Option<&str>) -> Result<(String, String, bool), String> {
     if let Some(name) = forced.filter(|n| !n.is_empty()) {
         let enc = find_encoding(name).ok_or("알 수 없는 인코딩입니다")?;
@@ -80,7 +71,6 @@ fn decode(bytes: &[u8], forced: Option<&str>) -> Result<(String, String, bool), 
     Ok((text.into_owned(), "windows-1252".into(), false))
 }
 
-/// 저장. 고른 인코딩으로 표현할 수 없는 글자가 있으면 "UNMAPPABLE" 로 시작하는 오류를 돌려주고 아무것도 쓰지 않는다
 pub fn write(path: &str, text: &[u8], encoding: &str, eol: &str, bom: bool) -> Result<(), String> {
     let text = std::str::from_utf8(text).map_err(|_| "화면의 글을 읽지 못했습니다")?;
     let body = if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text.to_string() };
@@ -91,7 +81,6 @@ pub fn write(path: &str, text: &[u8], encoding: &str, eol: &str, bom: bool) -> R
             if bom { out.extend_from_slice(&[0xEF, 0xBB, 0xBF]); }
             out.extend_from_slice(body.as_bytes());
         }
-        // encoding_rs 는 UTF-16 으로 쓰는 기능이 없어서 직접 만든다
         "utf-16le" | "utf-16be" => {
             let le = encoding == "utf-16le";
             if bom { out.extend_from_slice(if le { &[0xFF, 0xFE] } else { &[0xFE, 0xFF] }); }

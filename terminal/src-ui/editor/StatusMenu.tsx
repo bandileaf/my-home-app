@@ -5,13 +5,12 @@ type MenuGroup = { title?: string; items: MenuItem[] }
 
 type Props = {
   title: string
-  label: string // 상태 줄에 보이는 현재 값
+  label: string
   groups: MenuGroup[]
-  current?: string // 현재 값 (목록에서 주황색으로 표시)
+  current?: string
   on_pick: (value: string) => void
 }
 
-/** 상태 줄의 드롭다운. 기본 select 목록은 OS 가 그려서 색을 바꿀 수 없으므로 직접 그린다 */
 export function StatusMenu({ title, label, groups, current, on_pick }: Props) {
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(-1)

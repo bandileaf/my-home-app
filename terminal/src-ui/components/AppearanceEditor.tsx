@@ -13,7 +13,6 @@ import { FontCombo } from './FontCombo'
 
 type Key = keyof Appearance | 'mdTheme' | 'jsonTheme' | 'codeTheme'
 
-// 세 편집기(터미널·마크다운·JSON)가 같이 쓰는 속성과 줄 만들기
 type CommonProps = {
   is_set: (key: Key) => boolean
   on_reset: (keys: Key[]) => void
@@ -35,7 +34,6 @@ function SchemeChip({ name }: { name: string }) {
   )
 }
 
-// 테마 고르기: 구성표 선택기와 같은 모양에서 색 칸 대신 테마의 배경·글자색으로 칠한 이름만 보인다 (문서 색 테마, 코드 색 테마가 같이 쓴다)
 type ColorItem = { value: string; label: string; bg: string; fg: string }
 function ColorPicker({ items, value, on_pick, field, title }: { items: readonly ColorItem[]; value: string; on_pick: (name: string) => void; field: string; title: string }) {
   const [open, setOpen] = useState(false)
@@ -65,7 +63,6 @@ function ColorPicker({ items, value, on_pick, field, title }: { items: readonly 
   )
 }
 
-// 색 구성표 고르기 (설정 화면과 마크다운 도구 줄이 같이 쓴다)
 function SchemePicker({ value, on_pick, on_open }: { value: string; on_pick: (name: string) => void; on_open?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const set_open = (v: boolean) => { setOpen(v); on_open?.(v) }
@@ -95,7 +92,6 @@ const code_samples = [
   { title: '실행 예시', lang: 'bash', text: 'npm install\nnpm run build --silent\nclaude --resume "작업"' },
 ]
 
-// JSON 편집기와 같은 색(편집기가 쓰는 변수)으로 그린 예시
 function JsonPreview({ value, json_theme }: { value: TextAppearance; json_theme?: string }) {
   const c = (name: string, text: string) => <span style={{ color: `var(--ed-${name})` }}>{text}</span>
   return (
@@ -146,7 +142,6 @@ function number_or_unset(text: string): number | undefined {
   return text === '' || !Number.isFinite(n) ? undefined : n
 }
 
-// 입력 중인 글자는 그대로 두고, 포커스를 벗어나면 저장된 값으로 맞춘다
 function NumberInput({ field, value, step, placeholder, on_commit }:
   { field: string; value: number | undefined; step: number; placeholder?: string; on_commit: (v: number | undefined) => void }) {
   const [text, setText] = useState<string | null>(null)
@@ -158,7 +153,6 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
   )
 }
 
-// "기본값으로 되돌리기" 단추와 설정 줄
 function use_rows(is_set: (key: Key) => boolean, on_reset: (keys: Key[]) => void) {
   const reset = (...keys: Key[]) => keys.some(is_set) && (
     <button className="reset" title="기본값으로 되돌리기" data-reset={keys[0]}
@@ -173,7 +167,6 @@ function use_rows(is_set: (key: Key) => boolean, on_reset: (keys: Key[]) => void
   return { reset, row }
 }
 
-// 글꼴 스타일·크기·두께: 세 편집기가 같이 쓴다
 function TextRows({ value, fonts, on_change, row, all_fonts_default, heading = true }: { heading?: boolean; value: TextAppearance; fonts: FontFamily[]; on_change: (change: Partial<TextAppearance>) => void; row: ReturnType<typeof use_rows>['row']; all_fonts_default?: boolean }) {
   return (<>
     {heading && <h2>텍스트</h2>}
@@ -189,7 +182,6 @@ function TextRows({ value, fonts, on_change, row, all_fonts_default, heading = t
   </>)
 }
 
-// 터미널 프로필(그리고 전체 설정)의 모양: 색 구성표, 색 재정의, 글꼴, 커서
 export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: CommonProps & { value: Appearance; on_change: (change: Partial<Appearance>) => void }) {
   const [colorsOpen, setColorsOpen] = useState(false)
   const { reset, row } = use_rows(is_set, on_reset)
@@ -238,7 +230,6 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: 
   )
 }
 
-// 마크다운 프로필의 모양: 문서·코드 블록 색 테마와 글꼴
 export function MarkdownAppearanceEditor({ value, is_set, on_change, on_reset, fonts, md_theme, on_md_theme, code_theme, on_code_theme }: CommonProps & {
   value: TextAppearance; on_change: (change: Partial<TextAppearance>) => void
   md_theme: string; on_md_theme: (name: string) => void; code_theme: string; on_code_theme: (name: string) => void
@@ -262,7 +253,6 @@ export function MarkdownAppearanceEditor({ value, is_set, on_change, on_reset, f
   )
 }
 
-// JSON 프로필의 모양: 편집기 색 테마와 글꼴
 export function JsonAppearanceEditor({ value, is_set, on_change, on_reset, fonts, json_theme, on_json_theme }: CommonProps & {
   value: TextAppearance; on_change: (change: Partial<TextAppearance>) => void
   json_theme: string; on_json_theme: (name: string) => void

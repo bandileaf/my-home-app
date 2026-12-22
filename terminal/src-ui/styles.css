@@ -2,7 +2,6 @@
 html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 body { background: #0c0c0c; color: #e4e4e4; font: 13px 'Segoe UI', 'Malgun Gothic', sans-serif; color-scheme: dark; }
 .app { display: flex; flex-direction: column; height: 100%; }
-/* 포인트 주황: 작업 중 아이콘(.busy)의 --o 와 같은 값을 쓴다 (설정의 작업 중 색조를 따라간다) */
 .app { --accent: #ffae78; }
 .app.accent-normal { --accent: #ff8a3d; }
 .app.accent-soft { --accent: #ffae78; }
@@ -16,7 +15,6 @@ button:hover { background: #3a3a3a; }
 .tab:hover { background: #383838; }
 .tab { position: relative; }
 .tab.active { background: var(--active-bg, #0c0c0c); color: #fff; font-weight: 600; }
-/* 색을 칠한 탭: 비활성은 흐리게, 활성은 선명하게 하고 아래를 터미널과 이어 붙인다 */
 .tab.colored { opacity: .75; color: #9c9c9c; }
 .tab.colored.active { opacity: 1; color: #fff; }
 .tab.colored.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--active-bg, #0c0c0c); }
@@ -34,7 +32,7 @@ button:hover { background: #3a3a3a; }
 .menu-anchor { display: flex; }
 .menu { position: absolute; top: 38px; left: 0; min-width: 340px; max-width: calc(100vw - 8px); padding: 5px; background: #2c2c2c; border: 1px solid #3d3d3d; border-radius: 8px; box-shadow: 0 8px 20px #0009; }
 .menu button { width: 100%; justify-content: flex-start; gap: 12px; padding: 9px 12px; }
-.menu button span:not(.profile-icon) { flex: 1; text-align: left; } /* Segoe 아이콘과 이모지도 span 이라 빼지 않으면 늘어난다 */
+.menu button span:not(.profile-icon) { flex: 1; text-align: left; }
 .menu kbd { font: inherit; font-size: 12px; color: #aaa; }
 .menu hr { border: 0; border-top: 1px solid #3d3d3d; margin: 5px -5px; }
 
@@ -47,7 +45,6 @@ button:hover { background: #3a3a3a; }
 .hidden { visibility: hidden; }
 .pane-title { display: flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; padding: 0 8px; background: #1c1c1c; color: #999; font-size: 11px; user-select: none; }
 .pane.split.active .pane-title { color: #fff; }
-/* 오른쪽 여백은 3px 만 둔다: 스크롤바가 창 오른쪽 끝에 붙어 보이게 한다 */
 .pane-body { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; padding: 8px 3px 8px 8px; }
 .xterm-host { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .sash { position: absolute; z-index: 5; touch-action: none; }
@@ -57,7 +54,6 @@ button:hover { background: #3a3a3a; }
 
 .search-box { position: absolute; top: 6px; right: 18px; z-index: 10; display: flex; max-width: calc(100% - 24px); padding: 4px; background: #252526; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0008; }
 
-/* 찾기 입력칸 (터미널·문서 공용): 입력칸 안 오른쪽에 Aa / ab / .* 토글 */
 .find-box { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .find-box > button { padding: 2px; }
 .find-box > button:disabled { opacity: .4; }
@@ -156,7 +152,6 @@ button:hover { background: #3a3a3a; }
 .scheme-chip { display: flex; align-items: center; gap: 10px; width: 236px; padding: 7px 8px; border-radius: 5px; font-family: Consolas, monospace; text-align: left; }
 .scheme-grid { display: grid; grid-template-columns: repeat(8, 8px); gap: 1px; flex-shrink: 0; }
 .scheme-grid i { width: 8px; height: 8px; border-radius: 1px; }
-/* 색 칸이 없는 칩(문서·코드 색 테마): 닫힌 칩은 좁게, 목록은 이름이 다 보이게 넓게 */
 .color-chip { width: 168px; }
 .scheme-list .color-chip { width: 236px; }
 .scheme-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -196,7 +191,6 @@ button:hover { background: #3a3a3a; }
 .drop-zone { position: absolute; z-index: 9; pointer-events: none; border: 2px dashed #6ea0ff; border-radius: 8px; background: #3b78ff14; transition: background 120ms ease; }
 .drop-zone.over { border-style: solid; background: #3b78ff66; }
 
-/* 작업 중 표시 (탭 아이콘 옆 16px) */
 .busy { --o: #ffae78; --o2: #ffd2a8; --o3: #f08a5a; width: 16px; height: 16px; flex: none; position: relative; display: grid; place-items: center; }
 .busy.busy-tone-normal { --o: #ff8a3d; --o2: #ffc067; --o3: #e5481a; }
 .busy.busy-tone-soft { --o: #ffae78; --o2: #ffd2a8; --o3: #f08a5a; }
@@ -211,7 +205,7 @@ button:hover { background: #3a3a3a; }
 .busy-pulse i::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--o); animation: busy-ping 1.2s ease-out infinite; }
 @keyframes busy-ping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 .braille-dots { display: grid; grid-template-columns: repeat(2, 2.4px); grid-template-rows: repeat(3, 2.6px); gap: 1.6px 2.4px; }
-.braille-dots { transform: translateY(.5px); } /* 아이콘 모양의 세로 중심에 맞춘다 */
+.braille-dots { transform: translateY(.5px); }
 .braille-dots i { border-radius: 50%; }
 .braille-dots i.on { background: var(--o); }
 .busy-bars { display: flex; gap: 2px; align-items: flex-end; justify-content: center; padding-bottom: 1px; box-sizing: border-box; }
@@ -233,15 +227,11 @@ button:hover { background: #3a3a3a; }
 .busy-picker { display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; }
 .busy-picker button { height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: #2f3136; border-radius: 6px; color: #aaa; font-size: 12px; }
 .busy-picker button.selected { border-color: #ffae78; background: #3a2f28; color: #fff; }
-/* 작업 중이 아닐 때도 같은 칸을 차지해 글자가 밀리지 않는다 */
-/* 칸보다 큰 16px 틀이 들어와도 칸이 늘어나지 않게 트랙을 칸 크기로 고정한다 (아니면 틀이 왼쪽 위에 붙는다) */
 .busy-slot { width: 14px; height: 14px; flex: none; display: grid; grid-template: 100% / 100%; place-items: center; }
-/* 아이콘과의 간격 1px, 이름과의 간격 2px (탭 gap 8px, 제목줄 gap 6px 기준) */
 .tab .busy-slot { margin: 0 -6px 0 -7px; }
 .pane-title .busy-slot { margin: 0 -4px 0 -5px; }
 .busy-slot .busy { transform: scale(.85); }
 
-/* 작업(키 바인딩) 페이지 */
 .chord-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 330px; }
 .chord-row { display: flex; align-items: center; gap: 4px; }
 .chord-chip { min-width: 150px; padding: 7px 12px !important; border: 1px solid #4a4a4a !important; border-radius: 6px !important; background: #2f2f2f !important; color: #fff; font: inherit; font-size: 13px; text-align: center; }
@@ -254,15 +244,12 @@ button:hover { background: #3a3a3a; }
 .chord-ask small { color: #ffd2a8; text-align: right; }
 .chord-ask > div { display: flex; gap: 6px; }
 
-/* 스크롤바는 평소에 숨기고 .bar-on 일 때만 보인다 (TerminalPane 이 조건을 정한다) */
 .pane-body .xterm-scrollable-element > .scrollbar { opacity: 0 !important; pointer-events: none !important; transition: opacity 250ms linear !important; }
 .pane-body.bar-on .xterm-scrollable-element > .scrollbar { opacity: 1 !important; pointer-events: auto !important; }
 
-/* 설정 화면: 색·모양은 기본 그대로, 굵기만 얇게(thin) 하고 평소에는 숨긴다. TerminalPane 과 같은 규칙 */
 .settings [data-field="keys-reset-all"] { margin: 14px 0 6px; display: inline-flex; align-items: center; }
 .settings [data-field="keys-reset-all"]:disabled { opacity: .45; }
 
-/* 마크다운 미리보기 (열람 전용) */
 .markdown-view { background: #1e1e1e; }
 .markdown-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 40px; color: #d4d4d4; font-size: 14px; line-height: 1.65; user-select: text; word-break: break-word; }
 .markdown-body > :first-child { margin-top: 0; }
@@ -273,7 +260,6 @@ button:hover { background: #3a3a3a; }
 .markdown-body p, .markdown-body ul, .markdown-body ol, .markdown-body pre, .markdown-body table, .markdown-body blockquote { margin: 0 0 1em; }
 .markdown-body ul, .markdown-body ol { padding-left: 1.6em; }
 .markdown-body li > input[type="checkbox"] { margin-right: .5em; }
-/* 선택 색은 문서 테마를 따른다 */
 .markdown-body ::selection { background: var(--md-sel, #264f78); }
 .markdown-body a { color: var(--md-link, #6cb6ff); text-decoration: none; }
 .markdown-body a:hover { text-decoration: underline; }
@@ -291,19 +277,14 @@ button:hover { background: #3a3a3a; }
 .md-missing { padding: 6px 14px; background: #5a3a12; color: #ffd9a0; font-size: 12px; }
 .md-img-missing { outline: 1px dashed #a55; min-width: 24px; min-height: 24px; }
 
-/* 마크다운 문서 위쪽 도구 줄: 고정이면 문서 위에 항상 있고, 아니면 마우스가 맨 위에 올 때만 겹쳐서 나타난다 */
-.md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; } /* 숨은 도구 줄(위로 밀려난 상태)이 split 칸의 제목줄을 가리지 않게 자른다 */
+.md-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .md-toolbar { display: flex; align-items: center; gap: 4px; height: 38px; flex-shrink: 0; padding: 0 10px; gap: 8px; background: #252526; border-bottom: 1px solid #333; color: #bbb; font-size: 13px; user-select: none; }
 .md-toolbar.floating { position: absolute; left: 0; right: 0; top: 0; z-index: 5; transform: translateY(-100%); transition: transform 140ms ease; box-shadow: 0 2px 8px #0009; pointer-events: none; }
 .md-toolbar.floating.shown { transform: none; pointer-events: auto; }
 .md-toolbar .md-pin { width: 30px; height: 28px; padding: 0; color: #808080; }
 .md-toolbar .md-pin.on { color: var(--accent); }
 .md-spacer { margin-left: auto; }
-/* 문서 찾기 강조 색은 칸마다 MarkdownPane 이 <style> 로 넣는다 (split 에서 칸끼리 칠이 섞이지 않게) */
 
-/* 문서 스크롤바: 얇게 하고 평소에는 숨긴다 (설정 화면·터미널과 같은 규칙) */
-/* 모든 스크롤바는 터미널(xterm)과 같은 모양: 트랙·화살표 없이 반투명 회색 막대만.
-   스크롤 화면(설정·마크다운·편집기)은 평소에 막대를 숨기고 .bar-on 일 때만 보인다 (각 화면이 조건을 정한다) */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
@@ -313,7 +294,6 @@ button:hover { background: #3a3a3a; }
 .settings section:not(.bar-on)::-webkit-scrollbar-thumb, .settings nav:not(.bar-on)::-webkit-scrollbar-thumb,
 .markdown-body:not(.bar-on)::-webkit-scrollbar-thumb, .ed-host .cm-scroller:not(.bar-on)::-webkit-scrollbar-thumb { background: transparent; }
 
-/* 명령 팔레트 */
 .palette-float { position: absolute; z-index: 20; }
 .palette-slot { width: 250px; margin-right: 6px; }
 .palette { position: relative; }
@@ -324,7 +304,6 @@ button:hover { background: #3a3a3a; }
 .palette.has-mode .palette-field input { padding-left: 34px; }
 .palette-icon { position: absolute; left: 10px; top: 50%; margin-top: -8px; width: 16px; height: 16px; display: flex; color: var(--accent); animation: palette-icon-in 320ms ease-out 140ms both; }
 .palette-morph { position: absolute; left: 10px; top: 50%; margin-top: -9px; line-height: 18px; white-space: nowrap; pointer-events: none; color: #ddd; font: 13px/18px 'Segoe UI', sans-serif; transform-origin: left center; animation: palette-squeeze 300ms cubic-bezier(.5, 0, .9, .4) forwards; }
-/* 글자가 흐려지며 왼쪽으로 압축된다 → 그 자리에서 아이콘이 흐릿하게 나타나 밝아진다 */
 @keyframes palette-squeeze {
   0% { transform: scaleX(1); opacity: 1; filter: blur(0); }
   55% { transform: scaleX(.38); opacity: .65; filter: blur(1.5px); }
@@ -352,7 +331,6 @@ button:hover { background: #3a3a3a; }
 .md-preview p { margin: 0; }
 .md-preview pre { margin: 0 0 6px; padding: 10px 12px; border: 1px solid; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
 .md-preview pre code.hljs { font-family: Consolas, monospace; font-size: .92em; }
-/* 글꼴 목록: 세 칸의 폭을 가장 긴 내용에 맞춰 줄이지 않고, 모든 줄이 같은 칸에 맞는다 */
 .combo-list.font-list { display: grid; grid-template-columns: max-content max-content max-content; left: auto; right: 0; width: max-content; min-width: 260px; max-width: min(640px, 92vw); overflow-x: hidden; }
 .combo-list.font-list li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: 0; padding: 6px 4px 6px 10px; }
 .font-item > span { padding: 0 14px; white-space: nowrap; }
@@ -362,9 +340,7 @@ button:hover { background: #3a3a3a; }
 .font-checks .check { cursor: pointer; user-select: none; }
 .font-checks .check input { pointer-events: none; }
 
-
-/* 텍스트·JSON 편집기 */
-.ed-pane { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--ed-bg); } /* 숨은 도구 줄이 위로 밀려나도 잘라낸다 */
+.ed-pane { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--ed-bg); }
 .ed-toolbar { position: static; gap: 6px; }
 .ed-toolbar button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; background: transparent; color: #808080; border: 0; border-radius: 6px; }
 .ed-toolbar button.ed-level { width: 24px; font-size: 12px; font-weight: 600; }
@@ -396,12 +372,10 @@ button:hover { background: #3a3a3a; }
 .st-item { padding: 4px 12px 4px 22px; cursor: default; white-space: nowrap; }
 .st-item.cur { color: var(--accent); }
 .st-item.at { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent); }
-/* 접기 화살표는 VS Code 처럼 평소에 숨기고, 줄 번호 쪽에 마우스를 가져가면 나타난다. 접혀 있는 줄의 화살표는 계속 보인다 */
 .ed-host .cm-foldGutter span { opacity: 0; transition: opacity 120ms; }
 .ed-host .cm-gutters:hover .cm-foldGutter span, .ed-host .cm-foldGutter span[title="Unfold line"] { opacity: 1; }
 .json-preview { margin: 0 0 16px; padding: 12px 14px; white-space: pre; overflow-x: auto; border: 1px solid #ffffff22; border-radius: 6px; background: var(--ed-bg); color: var(--ed-fg); font-family: var(--ed-font); font-size: var(--ed-size); font-weight: var(--ed-weight); line-height: 1.5; }
 
-/* 앱 안 확인창 */
 .confirm-overlay { z-index: 60; }
 .confirm { min-width: 340px; max-width: 470px; padding: 18px 22px 16px; box-shadow: 0 8px 28px #000a; }
 .confirm p { margin: 0; font-size: 14px; line-height: 1.55; word-break: keep-all; }
@@ -409,10 +383,8 @@ button:hover { background: #3a3a3a; }
 .confirm-buttons button { margin: 0; padding: 7px 20px; border-radius: 6px; background: #3a3a3a; color: #e4e4e4; }
 .confirm-buttons button.main { background: var(--accent); color: #111; font-weight: 600; }
 .confirm-buttons button:hover { filter: brightness(1.12); }
-/* 편집기 작업 중 덮개: 계산은 워커에서 하므로 이 아이콘은 계속 움직인다 */
 .ed-working { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #0008; color: #e4e4e4; font-size: 13px; }
 .ed-working .busy { transform: scale(2); margin-bottom: 6px; }
 
-/* 탭을 공백으로 바꾸기: 칸 수 입력칸과 토글을 한 줄에 */
 .tab-spaces { display: flex; align-items: center; gap: 12px; }
 .card .tab-spaces select { width: 90px; }

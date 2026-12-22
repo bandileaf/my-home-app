@@ -58,7 +58,6 @@ impl PtyManager {
             cmd.cwd(dir);
         }
         cmd.env("COLORTERM", "truecolor");
-        // Git Bash --login 이 홈으로 옮기지 않고 cwd 를 유지하게 한다
         cmd.env("CHERE_INVOKING", "1");
         for (key, value) in &launch.env {
             cmd.env(key, value);
@@ -96,7 +95,6 @@ impl PtyManager {
             }
         });
 
-        // ConPTY 는 master 를 닫아야 reader 가 끝나므로 종료 감시는 따로 한다
         let table = Arc::clone(&self.table);
         std::thread::spawn(move || {
             let code = child.wait().map(|s| s.exit_code()).unwrap_or(1);
@@ -109,7 +107,6 @@ impl PtyManager {
         Ok(id)
     }
 
-    /// 이 터미널의 셸이 지금 있는 폴더
     pub fn cwd_session(&self, id: u32) -> Option<String> {
         let pid = self.table.lock().ok()?.sessions.get(&id)?.pid?;
         super::cwd::read_process_cwd(pid)

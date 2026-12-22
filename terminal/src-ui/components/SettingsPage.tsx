@@ -18,7 +18,7 @@ type Props = {
   detected: Profile[]
   on_save: (next: Settings) => Promise<void>
   on_preview: (draft: Settings | null) => void
-  external_rev: number // 다른 프로세스가 설정을 바꿔 다시 읽을 때마다 바뀐다. 편집 중인 값은 버리고 새 설정으로 다시 시작한다
+  external_rev: number
 }
 
 const action_help: Record<string, string> = {
@@ -34,7 +34,6 @@ const action_help: Record<string, string> = {
 
 type Sub = '' | '모양' | '터미널 에뮬레이션' | '고급'
 
-// Windows Terminal 설정과 같은 Segoe Fluent 아이콘
 const glyph = (code: string) => <span className="profile-icon segoe" style={{ fontSize: 18, width: 18, height: 18 }}>{code}</span>
 const sections = [
   { name: '시작', icon: glyph('\uE755') },
@@ -53,7 +52,6 @@ function number_or_unset(text: string): number | undefined {
 export function SettingsPage({ settings, detected, on_save, on_preview, external_rev }: Props) {
   const [draft, setDraft] = useState(settings)
   useEffect(() => { on_preview(draft) }, [draft, on_preview])
-  // 저장하지 않고 닫으면 화면을 저장된 값으로 되돌린다
   useEffect(() => () => on_preview(null), [on_preview])
   const [revision, setRevision] = useState(0)
   const [autostart, setAutostart] = useState(false)
@@ -69,13 +67,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
   const suppressClick = useRef(false)
   useEffect(() => () => stopNavDrag.current?.(), [])
 
-  // 스크롤바는 평소에 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보인다 (터미널 화면과 같은 방식)
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const root = rootRef.current!
     const bars = new Map<Element, ReturnType<typeof create_bar>>()
     const bar_of = (el: Element) => { let b = bars.get(el); if (!b) { b = create_bar(el); bars.set(el, b) } return b }
-    let current: Element | null = null // 마우스가 가장자리에 있는 스크롤 영역
+    let current: Element | null = null
     const scroller = (t: EventTarget | null) => (t as Element | null)?.closest?.('.settings section, .settings nav') ?? null
     const on_scroll = (e: Event) => { const el = scroller(e.target); if (el) bar_of(el).show(1300) }
     const on_wheel = (e: WheelEvent) => { const el = scroller(e.target); if (el) bar_of(el).show(1300) }
@@ -211,7 +208,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
             <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
           </select>) },
     ],
-    // 키 조합은 다른 설정과 같이 저장 버튼을 눌러야 적용된다
     '작업': actions.map(a => ({
       title: a.name,
       description: action_help[a.id] ?? '',
@@ -291,14 +287,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       control: <Toggle value={!!own.hidden} on_change={v => patch_profile(editing, { hidden: v || undefined })} /> },
   ]
 
-  // 전체 설정의 "모양"
   const global_appearance = (
     <AppearanceEditor fonts={fonts} value={draft}
       is_set={key => key in default_settings && draft[key as keyof Appearance] !== default_settings[key as keyof Appearance]}
       on_change={change => patch(change)}
       on_reset={keys => patch(Object.fromEntries(keys.filter(k => k in default_settings).map(k => [k, default_settings[k as keyof Appearance]])))} />
   )
-  // 프로필의 "모양": 자기 값이 없으면 전체 설정 값을 보여준다
   const scoped_appearance = () => (
     <AppearanceEditor key={`${editing}-${revision}`} fonts={fonts}
       value={resolve_appearance(draft, own)}
@@ -365,7 +359,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
     body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}{reset_all}</>
   }
 
-  // 왼쪽 메뉴의 프로필 항목을 끌어서 순서를 바꾼다 (탭 이동과 같은 방식: 끌려 다니다가 이웃의 절반을 넘으면 자리가 바뀐다)
   const start_nav_drag = (e: React.PointerEvent, id: string) => {
     suppressClick.current = false
     if (e.button !== 0 || stopNavDrag.current) return

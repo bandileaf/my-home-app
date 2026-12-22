@@ -8,14 +8,12 @@ export type Mode = 'tab' | 'split'
 export type CursorStyle = 'block' | 'bar' | 'underline'
 export type CloseOnExit = 'close' | 'keep' | 'auto'
 
-// 글꼴 모양 (마크다운·JSON 보기는 이것만 가진다)
 export type TextAppearance = {
   fontFamily: string
   fontSize: number
   fontWeight: number
 }
 
-// 터미널은 글꼴 모양에 색 구성표와 커서가 더 붙는다
 export type Appearance = TextAppearance & {
   scheme: string
   foreground?: string
@@ -24,7 +22,6 @@ export type Appearance = TextAppearance & {
   cursorStyle: CursorStyle
 }
 
-// 프로필에 값이 없는 모양 항목은 전체 설정을 따른다
 export type ProfileOptions = Partial<Appearance> & {
   cwd?: string
   inheritCwd?: boolean
@@ -43,21 +40,19 @@ export type ProfileSettings = ProfileOptions & {
   tabColor?: string
   admin?: boolean
   hidden?: boolean
-  palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
-  quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
-  tabToSpaces?: false // JSON 전용: false 면 탭 글자를 공백으로 바꾸지 않는다 (기본: 열 때·저장할 때 바꾼다)
-  tabWidth?: number // JSON 전용: 탭 하나를 바꿀 공백 수 (2, 4, 8 중 하나, 기본 2)
-  trimEnd?: false // JSON 전용: false 면 파일 끝의 공백·빈 줄을 지우지 않는다 (기본: 열 때·저장할 때 지운다)
-  pinToolbar?: false // 마크다운·JSON 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
-  jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-2026-dark
-  mdTheme?: string // 마크다운 전용: 문서의 색 테마(md_themes 의 이름). 기본 github-dark
-  codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
-  extensions?: string[] // 마크다운·JSON 전용: 이 보기로 여는 파일 확장자 (점 없이). 기본은 아래 *_extensions_default
+  palette?: true
+  quickPalette?: QuickPalette
+  tabToSpaces?: false
+  tabWidth?: number
+  trimEnd?: false
+  pinToolbar?: false
+  jsonTheme?: string
+  mdTheme?: string
+  codeTheme?: string
+  extensions?: string[]
 }
-// 마크다운·JSON 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
 export const markdown_id = 'markdown'
 export const json_id = 'json'
-// 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
 export const json_tab_widths = [2, 4, 8] as const
 export const json_tab_width_default = 2
@@ -81,7 +76,6 @@ export type Settings = Appearance & {
   profiles: Record<string, ProfileSettings>
 }
 
-// 터미널·JSON 편집기의 기본 고정폭 글꼴
 const mono_font_family = 'Consolas, D2Coding, Malgun Gothic, monospace'
 
 export const default_settings: Settings = {
@@ -164,14 +158,13 @@ function normalize_profile(raw: unknown, id: string): ProfileSettings {
   }
   if (md_themes.some(t => t.value === r.mdTheme) && r.mdTheme !== md_theme_default) out.mdTheme = r.mdTheme as string
   if (json_themes.some(t => t.value === r.jsonTheme) && r.jsonTheme !== json_theme_default) out.jsonTheme = r.jsonTheme as string
-  if (id === markdown_id) { delete out.scheme; delete out.selectionBackground } // 마크다운은 터미널 색 구성표를 쓰지 않는다
-  if (id === json_id) { delete out.scheme; delete out.foreground; delete out.background; delete out.selectionBackground } // JSON 은 색 테마(jsonTheme)로 정한다
+  if (id === markdown_id) { delete out.scheme; delete out.selectionBackground }
+  if (id === json_id) { delete out.scheme; delete out.foreground; delete out.background; delete out.selectionBackground }
   if (code_themes.some(t => t.value === r.codeTheme) && r.codeTheme !== code_theme_default) out.codeTheme = r.codeTheme as string
   if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
 }
 
-// 알려진 동작만, 빈 문자열(지정 안 함)이거나 쓸 수 있는 조합일 때만 남긴다
 function normalize_keybindings(value: unknown): Record<string, string> {
   const out: Record<string, string> = {}
   for (const a of actions) {
@@ -181,7 +174,6 @@ function normalize_keybindings(value: unknown): Record<string, string> {
   return out
 }
 
-// 사용자가 손으로 고친 json 이 들어올 수 있으므로 항목별로 검사한다
 export function normalize_settings(raw: unknown): Settings {
   const r = as_record(raw)
   const d = default_settings
@@ -208,7 +200,6 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
     .filter(([id, p]) => p.custom && !detected.some(d => d.id === id))
     .map(([id, p]) => ({ id, name: p.name || id }))
   const all = [...detected, ...custom]
-  // 저장된 순서가 먼저, 순서에 없는 프로필(새로 생긴 것)은 원래 순서대로 뒤에 붙는다
   const rank = (id: string) => { const i = settings.profileOrder.indexOf(id); return i < 0 ? Infinity : i }
   return all.map((p, i) => ({ p, i })).sort((a, b) => (rank(a.p.id) - rank(b.p.id)) || (a.i - b.i)).map(x => x.p)
 }
@@ -225,7 +216,6 @@ export const json_defaults: TextAppearance = {
   fontWeight: 400,
 }
 
-// 확장자 목록을 다듬는다: 쉼표·공백으로 나누고, 앞의 *. 와 점을 떼고, 소문자로 바꾸고, 쓸 수 없는 글자가 든 것과 중복을 버린다
 export function clean_extensions(value: unknown): string[] | undefined {
   const parts = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\s,;]+/) : null
   if (!parts) return undefined
@@ -239,7 +229,6 @@ export function clean_extensions(value: unknown): string[] | undefined {
 }
 
 type OpenExtensions = { markdown: string[]; json: string[] }
-// 설정에서 정한 확장자 목록 (정하지 않았으면 기본값). 같은 확장자가 두 곳에 있으면 마크다운이 이긴다
 export function open_extensions(settings: Settings): OpenExtensions {
   const md = settings.profiles[markdown_id]?.extensions ?? markdown_extensions_default
   const js = settings.profiles[json_id]?.extensions ?? json_extensions_default
@@ -247,7 +236,6 @@ export function open_extensions(settings: Settings): OpenExtensions {
 }
 
 type FileKind = 'markdown' | 'json'
-// 경로가 어느 보기로 열리는지. 열 수 없으면 null
 export function file_kind(path: string, ext: OpenExtensions): FileKind | null {
   const m = /\.([^.\\/]+)$/.exec(path)
   const e = m?.[1].toLowerCase()
@@ -259,7 +247,6 @@ export type TerminalOptions = Appearance & {
   scrollback: number; closeOnExit: CloseOnExit; copyOnSelect: boolean; rightClickPaste: boolean
 }
 
-// 글꼴 모양만 합친다 (마크다운·JSON 보기용)
 export function resolve_text_appearance(base: TextAppearance, ...layers: Partial<TextAppearance>[]): TextAppearance {
   const merged: Partial<TextAppearance> = Object.assign({}, ...layers)
   return {
@@ -294,7 +281,6 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
   }
 }
 
-// 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
   'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme', 'tabToSpaces', 'tabWidth', 'trimEnd', 'pinToolbar',

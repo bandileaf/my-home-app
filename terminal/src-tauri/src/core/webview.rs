@@ -1,9 +1,6 @@
-//! WebView2 / Win32 와 직접 맞닿는 창 동작: 클립보드 읽기 허용, 파일 드롭 전달, Alt+Space 시스템 메뉴 막기.
 
 use tauri::{AppHandle, State};
 
-/// 오른쪽 클릭 붙여넣기가 클립보드를 읽을 때 WebView2 가 묻는 "허용하시겠습니까" 창을 없앤다.
-/// 클립보드 읽기 요청만 자동 허용하고, 다른 권한은 기본 동작(묻기)을 그대로 둔다.
 #[cfg(windows)]
 pub fn allow_clipboard_read(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -29,9 +26,6 @@ pub fn allow_clipboard_read(window: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 pub fn allow_clipboard_read(_window: &tauri::WebviewWindow) {}
 
-// 창에 끌어다 놓은 파일의 경로를 화면에 알린다.
-// wry 의 드롭 처리는 창을 만들 때 있던 자식 창에만 걸리는데, 이 앱은 창을 숨긴 채 만들어서 드롭이 막힌다.
-// 그래서 브라우저 드롭(HTML5)을 쓰고, 화면이 postMessageWithAdditionalObjects 로 넘긴 파일 객체에서 경로를 꺼낸다.
 #[cfg(windows)]
 pub fn forward_dropped_files(window: &tauri::WebviewWindow, app: AppHandle) {
     use tauri::Emitter;
@@ -67,8 +61,6 @@ pub fn forward_dropped_files(window: &tauri::WebviewWindow, app: AppHandle) {
 #[cfg(not(windows))]
 pub fn forward_dropped_files(_window: &tauri::WebviewWindow, _app: AppHandle) {}
 
-// Alt+Space 는 Windows 가 창 시스템 메뉴(이전 크기로/이동/닫기...)를 여는 키다. 앱이 이 키를 쓰는 동안에는 그 메뉴를 막는다.
-// 화면이 키 바인딩을 보고 켜고 끈다. 창 프로시저가 읽을 수 있도록 같은 플래그를 관리 상태(AltSpaceFlag)와 창 프로시저의 사용자 데이터가 함께 가진다
 #[derive(Clone, Default)]
 pub struct AltSpaceFlag(pub std::sync::Arc<std::sync::atomic::AtomicBool>);
 
@@ -79,7 +71,6 @@ pub fn set_alt_space_captured(on: bool, flag: State<'_, AltSpaceFlag>) {
 
 #[cfg(windows)]
 pub fn block_system_menu_key(window: &tauri::WebviewWindow, app: AppHandle, flag: AltSpaceFlag) {
-    // 창 프로시저로 넘기는 데이터: 화면에 알릴 핸들(WebView2 는 Alt+Space 키 입력을 화면에 주지 않고 Windows 가 시스템 메뉴로 처리한다)과 켜짐 플래그
     struct AltSpaceHook { app: AppHandle, flag: AltSpaceFlag }
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
@@ -87,7 +78,6 @@ pub fn block_system_menu_key(window: &tauri::WebviewWindow, app: AppHandle, flag
     const SC_KEYMENU: usize = 0xF100;
 
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, data: usize) -> LRESULT {
-        // 키보드로 연 시스템 메뉴(SC_KEYMENU)이고 lParam 이 공백(' ')이면 Alt+Space
         if msg == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_KEYMENU && lparam == 0x20
             && (*(data as *const AltSpaceHook)).flag.0.load(std::sync::atomic::Ordering::Relaxed) {
             use tauri::Emitter;
@@ -98,7 +88,6 @@ pub fn block_system_menu_key(window: &tauri::WebviewWindow, app: AppHandle, flag
     }
 
     if let Ok(hwnd) = window.hwnd() {
-        // 창이 사는 동안 계속 쓰이므로 돌려받지 않고 둔다 (창마다 하나)
         let hook = Box::into_raw(Box::new(AltSpaceHook { app, flag })) as usize;
         unsafe { SetWindowSubclass(hwnd.0 as HWND, Some(proc), 1, hook); }
     }

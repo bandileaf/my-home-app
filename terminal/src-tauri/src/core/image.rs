@@ -1,4 +1,3 @@
-//! 이미지 파일을 화면(WebView)이 바로 쓸 수 있는 data URL 로 읽는다. 마크다운 문서 옆 이미지와 프로필 아이콘이 같이 쓴다.
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use std::path::Path;
