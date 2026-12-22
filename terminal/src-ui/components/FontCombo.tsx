@@ -7,8 +7,6 @@ type Props = {
   fonts: FontFamily[]
   on_change: (value: string) => void
   all_fonts_default?: boolean // 처음부터 모든 글꼴을 보일지 (아니면 고정폭만)
-  check_in_list?: boolean // "모든 글꼴 표시" 를 입력칸 아래가 아니라 목록 안에 둔다 (좁은 도구 줄용)
-  on_busy?: (busy: boolean) => void
 }
 
 // 입력한 글자로 시작하는 글꼴만 보인다. 쉼표로 여러 글꼴을 쓸 수 있으므로 마지막 항목만 비교한다
@@ -24,21 +22,20 @@ function apply_pick(value: string, name: string, typed: boolean): string {
   return [name, ...rest].map(quote_font).join(', ')
 }
 
-// 설정의 "글꼴 스타일" 입력. 설정 화면과 마크다운 도구 줄이 같이 쓴다
-export function FontCombo({ value, fonts, on_change, all_fonts_default = false, check_in_list = false, on_busy }: Props) {
+// 설정의 "글꼴 스타일" 입력. 설정 화면의 글꼴 입력
+export function FontCombo({ value, fonts, on_change, all_fonts_default = false }: Props) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState(false) // 글자를 직접 입력한 뒤에만 거른다 (그냥 열면 전체 목록)
   const [allFonts, setAllFonts] = useState(all_fonts_default)
   const [hangulOnly, setHangulOnly] = useState(false)
   const [active, setActive] = useState(-1) // 방향키로 강조한 항목
   const listRef = useRef<HTMLUListElement>(null)
-  const set_open = (v: boolean) => { setOpen(v); on_busy?.(v) }
   const needle = typed ? last_name(value) : ''
   const listed = fonts.filter(f => (allFonts || f.monospaced) && (!hangulOnly || !!f.korean) && (!needle || f.name.toLowerCase().startsWith(needle) || (f.korean ?? '').startsWith(needle)))
   useEffect(() => { listRef.current?.querySelector('li.active')?.scrollIntoView({ block: 'nearest' }) }, [active])
-  const pick = (name: string) => { on_change(apply_pick(value, name, typed)); setTyped(false); setActive(-1); set_open(false) }
+  const pick = (name: string) => { on_change(apply_pick(value, name, typed)); setTyped(false); setActive(-1); setOpen(false) }
   const move = (d: number) => {
-    if (!open) { set_open(true); return }
+    if (!open) { setOpen(true); return }
     if (listed.length) setActive(i => (i < 0 ? (d > 0 ? 0 : listed.length - 1) : (i + d + listed.length) % listed.length))
   }
   // 라벨을 쓰면 글자를 눌렀을 때 입력칸이 포커스를 잃어 목록이 닫힌다. 줄 전체가 직접 토글한다
@@ -59,20 +56,19 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
     <div className="field">
       <div className="combo">
         <input type="text" data-field="fontFamily" value={value}
-          onFocus={() => set_open(true)} onBlur={() => { set_open(false); setTyped(false) }} onClick={() => set_open(true)}
+          onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setTyped(false) }} onClick={() => setOpen(true)}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'ArrowDown') { e.preventDefault(); move(1) }
             else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
             else if (e.key === 'Enter') {
               e.preventDefault()
-              if (open && listed[active]) pick(listed[active].name); else set_open(false)
-            } else if (e.key === 'Escape') set_open(false)
+              if (open && listed[active]) pick(listed[active].name); else setOpen(false)
+            } else if (e.key === 'Escape') setOpen(false)
           }}
-          onChange={e => { setTyped(true); setActive(-1); set_open(true); on_change(e.target.value) }} />
-        {open && (listed.length > 0 || check_in_list) && (
+          onChange={e => { setTyped(true); setActive(-1); setOpen(true); on_change(e.target.value) }} />
+        {open && listed.length > 0 && (
           <ul className="combo-list font-list" ref={listRef}>
-            {check_in_list && <li className="muted" onMouseDown={e => e.preventDefault()}>{checkbox}</li>}
             {listed.map((f, i) => (
               <li key={f.name} data-font={f.name} className={'font-item' + (i === active ? ' active selected' : '')}
                 onMouseDown={e => e.preventDefault()}
@@ -85,7 +81,7 @@ export function FontCombo({ value, fonts, on_change, all_fonts_default = false, 
           </ul>
         )}
       </div>
-      {!check_in_list && checkbox}
+      {checkbox}
     </div>
   )
 }

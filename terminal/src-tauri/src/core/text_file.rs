@@ -52,6 +52,11 @@ pub fn read(path: &str, forced: Option<&str>) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// 마크다운 열람처럼 인코딩을 고를 일이 없는 곳이 쓰는 읽기: 판별만 하고 본문 문자열만 돌려준다
+pub fn decode_text(bytes: &[u8]) -> Result<String, String> {
+    decode(bytes, None).map(|(text, _, _)| text)
+}
+
 // 인코딩을 고르지 않았으면 BOM → 엄격한 UTF-8 → 엄격한 CP949 → Windows-1252(어떤 바이트든 읽힘) 순으로 판별한다
 fn decode(bytes: &[u8], forced: Option<&str>) -> Result<(String, String, bool), String> {
     if let Some(name) = forced.filter(|n| !n.is_empty()) {

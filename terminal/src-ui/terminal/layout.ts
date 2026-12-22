@@ -1,5 +1,5 @@
 // Split 모드 배치: 1=[1], 2=[2], 3=[2,1], 4=[2,2], 5=[3,2], 6=[3,3], 7=[3,2,2] ...
-export function count_rows(total: number): number[] {
+function count_rows(total: number): number[] {
   if (total <= 0) return []
   const rows = total <= 2 ? 1 : Math.ceil(total / Math.ceil(Math.sqrt(total)))
   return Array.from({ length: rows }, (_, i) => Math.floor(total / rows) + (i < total % rows ? 1 : 0))
@@ -7,8 +7,8 @@ export function count_rows(total: number): number[] {
 
 export type Side = 'top' | 'bottom' | 'left' | 'right'
 // dock: 한 칸이 한 변을 통째로 차지하고 rows/cols 는 나머지 칸들의 배치. outer 는 [위 또는 왼쪽, 아래 또는 오른쪽] 비중
-export type Dock = { side: Side; outer: [number, number] }
-export type Weights = { total: number; rows: number[]; cols: number[][]; dock?: Dock }
+type Dock = { side: Side; outer: [number, number] }
+type Weights = { total: number; rows: number[]; cols: number[][]; dock?: Dock }
 export type Rect = { left: number; top: number; width: number; height: number }
 export type Sash = { axis: 'x' | 'y'; row: number; index: number; rect: Rect; outer?: boolean; scale: number }
 

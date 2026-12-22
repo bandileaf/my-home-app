@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type MenuItem = { value: string; label: string }
-export type MenuGroup = { title?: string; items: MenuItem[] }
+type MenuItem = { value: string; label: string }
+type MenuGroup = { title?: string; items: MenuItem[] }
 
 type Props = {
   title: string

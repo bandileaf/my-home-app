@@ -1,5 +1,5 @@
 // 프로파일별 명령 기록 (최근 것이 앞, 최대 max_history 개). 이 앱의 localStorage 에 저장한다
-export const max_history = 100
+const max_history = 100
 
 const storage_key = (profile_id: string) => `terminal.history.${profile_id}`
 

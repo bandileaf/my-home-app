@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { use_floating_toolbar } from '../components/use_floating_toolbar'
 import { AlignLeft, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, PanelTop, PanelTopClose, RefreshCw, Save } from 'lucide-react'
 import {
   Compartment, Decoration, EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
@@ -12,7 +13,7 @@ import type { JobReply } from './json_worker'
 import { BusyIndicator } from '../components/BusyIndicator'
 import { editor_theme, editor_vars } from './ed_theme'
 import { confirm_box } from '../confirm'
-import { FindBox, build_pattern, default_find_options, type FindOptions } from '../components/FindBox'
+import { FindBox, build_pattern, count_label, default_find_options, pattern_key, type FindOptions } from '../components/FindBox'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
 import { hide_scroll_bar } from './scroll_bar'
@@ -51,9 +52,6 @@ type Props = {
 export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pin_start, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
-  // 도구 줄 고정은 이 탭 안의 상태다. 설정(pinToolbar)은 시작값이고, 설정이 바뀌면 그 값으로 다시 맞춘다 (핀 버튼은 설정을 건드리지 않는다)
-  const [pinned, setPinned] = useState(pin_start)
-  useEffect(() => { setPinned(pin_start) }, [pin_start])
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -84,14 +82,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const [working, setWorking] = useState(false) // Beautify·Minify 계산 중: 덮개를 띄우고 회전 아이콘을 보인다
   const [shape, setShape] = useState<'beautify' | 'minify' | null>(null) // 마지막으로 적용한 모양. 처음(또는 파일을 다시 읽은 뒤)에는 선택 없음
   const [docVersion, setDocVersion] = useState(0)
-  const [revealed, setRevealed] = useState(false)
-  const [typing, setTyping] = useState(false)
-  const hideTimer = useRef(0)
-  const paneRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const queryRef = useRef('')
-  queryRef.current = query
+  const { pinned, toggle_pin, revealed, typing, setTyping, paneRef, inputRef, cancel_hide, on_pane_move, on_pane_leave } = use_floating_toolbar(pin_start, query, searchRequest, focused)
   const [found, setFound] = useState<{ from: number; to: number }[]>([])
   const [current, setCurrent] = useState(0)
   const lastFind = useRef('')
@@ -123,7 +115,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   }
   const saveRef = useRef(save)
   saveRef.current = save
-  useEffect(() => { on_saver(() => saveRef.current()); return () => on_saver(null) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { on_saver(() => saveRef.current()); return () => on_saver(null) }, [])
 
   useEffect(() => {
     let timer = 0
@@ -163,7 +155,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const show_bar = hide_scroll_bar(view.scrollDOM)
     if (!plain) check_later(text)
     return () => { checkJob.current?.cancel(); window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
-  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   // 밖에서 바뀐 파일을 다시 읽었을 때: 편집 내용을 디스크 내용으로 바꾼다
   const lastRev = useRef(rev)
@@ -177,38 +169,10 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     set_dirty(next !== text)
     setShape(null)
     if (!plain) check_later(text)
-  }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rev])
 
-  useEffect(() => { viewRef.current?.dispatch({ effects: indentComp.reconfigure(indentUnit.of(indent === 'tab' ? '\t' : ' '.repeat(Number(indent)))) }) }, [indent])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { viewRef.current?.dispatch({ effects: indentComp.reconfigure(indentUnit.of(indent === 'tab' ? '\t' : ' '.repeat(Number(indent)))) }) }, [indent])
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
-  // 고정하지 않았을 때: 마우스가 편집기 맨 위에 오면 도구 줄이 나타나고, 벗어나면 잠시 뒤 숨는다 (마크다운과 같은 방식)
-  const cancel_hide = () => { window.clearTimeout(hideTimer.current); hideTimer.current = 0 }
-  const schedule_hide = (ms: number) => {
-    if (hideTimer.current) return
-    hideTimer.current = window.setTimeout(() => {
-      hideTimer.current = 0
-      setRevealed(false)
-      if (queryRef.current === '') inputRef.current?.blur()
-    }, ms)
-  }
-  const on_pane_move = (e: React.MouseEvent) => {
-    if (pinned) return
-    const top = paneRef.current!.getBoundingClientRect().top
-    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
-  }
-  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
-
-  // Ctrl+F: 이 탭이 포커스일 때만 찾기 칸으로 이동한다
-  const lastSearch = useRef(searchRequest)
-  useEffect(() => {
-    if (lastSearch.current === searchRequest) return
-    lastSearch.current = searchRequest
-    if (!focused) return
-    cancel_hide()
-    setRevealed(true)
-    requestAnimationFrame(() => inputRef.current?.select())
-  }, [searchRequest])  // eslint-disable-line react-hooks/exhaustive-deps
-
   // 일치하는 곳 찾기. 문서가 바뀌면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
   const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
   const invalid = query !== '' && pattern === null
@@ -223,26 +187,26 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       if (m[0] === '') { re.lastIndex++; continue }
       list.push({ from: m.index, to: m.index + m[0].length })
     }
-    const key = pattern.flags + '/' + pattern.source
+    const key = pattern_key(pattern)
     const changed = lastFind.current !== key
     lastFind.current = key
     setFound(list)
     setCurrent(c => changed ? 0 : Math.min(c, Math.max(list.length - 1, 0)))
     if (changed && list[0]) scroll_to(list[0].from)
-  }, [pattern, docVersion])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pattern, docVersion])
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
     const marks = found.map((r, i) => Decoration.mark({ class: i === current ? 'cm-find cm-find-active' : 'cm-find' }).range(r.from, r.to))
     view.dispatch({ effects: findComp.reconfigure(EditorView.decorations.of(Decoration.set(marks))) })
-  }, [found, current])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [found, current])
   const go = (step: number) => {
     if (found.length === 0) return
     const next = (current + step + found.length) % found.length
     setCurrent(next)
     scroll_to(found[next].from)
   }
-  const count_text = !query ? '' : invalid ? '?/?' : found.length === 0 ? '0/0' : `${current + 1}/${found.length}`
+  const count_text = count_label(query, invalid, found.length, current)
 
   const replace_all = (next: string) => {
     const view = viewRef.current
@@ -283,9 +247,9 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   })
 
   return (
-    <div className="ed-pane" style={vars} ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
+    <div className="ed-pane" style={vars} ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={on_pane_leave}>
       <div className={'md-toolbar ed-toolbar' + (!pinned ? ' floating' : '') + (!pinned && (revealed || typing) ? ' shown' : '')} onMouseEnter={cancel_hide}>
-        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'} aria-pressed={pinned} onClick={() => setPinned(p => !p)}>
+        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'} aria-pressed={pinned} onClick={toggle_pin}>
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <button className={dirty ? 'on' : ''} title="Save (Ctrl+S)" disabled={!dirty} onClick={() => void save()}><Save size={18} /></button>

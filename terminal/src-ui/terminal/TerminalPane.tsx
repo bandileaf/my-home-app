@@ -9,7 +9,7 @@ import { add_history, read_history } from '../history'
 import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
-import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
+import { is_app_shortcut, use_shortcuts } from '../shortcuts'
 import { resolve_theme } from './appearance'
 
 // 찾은 곳 표시색. 포인트 색은 작업 중 아이콘과 같은 CSS 변수(--accent)에서 읽는다 (xterm 은 #RRGGBB 형식만 받는다)
@@ -48,6 +48,7 @@ function copy_selection(term: Terminal) {
 }
 
 export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
+  const shortcuts = use_shortcuts()
   // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -108,7 +109,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
 
     term.attachCustomKeyEventHandler(e => {
       if (e.type !== 'keydown') return true
-      if (is_app_shortcut(e)) return false
+      if (is_app_shortcut(shortcuts, e)) return false
       if (!e.ctrlKey || e.altKey) return true
       if (e.code === 'KeyC' && term.hasSelection()) {
         e.preventDefault()
@@ -310,8 +311,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   useEffect(() => {
     if (!focused) return
     const probe = () => { const b = termRef.current?.buffer.active; return !!b && b.viewportY < b.baseY }
-    set_scrolled_up(probe)
-    return () => set_scrolled_up(() => false)
+    shortcuts.scrolled_up = probe
+    return () => { shortcuts.scrolled_up = () => false }
   }, [focused])
 
   useEffect(() => {
@@ -339,7 +340,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   useEffect(() => {
     on_cwd_reader?.(find_cwd)
     return () => on_cwd_reader?.(null)
-  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   // 터미널 화면 전체(스크롤백 포함)의 단어. 아래쪽(최근 출력)이 앞이고 같은 단어는 한 번만 담는다 (명령 팔레트 Find 용)
   const read_words = (): string[] => {

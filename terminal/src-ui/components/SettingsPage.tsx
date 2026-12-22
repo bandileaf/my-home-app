@@ -56,7 +56,7 @@ function Toggle({ value, on_change, field }: { value: boolean; on_change: (v: bo
 // 확장자 목록 입력칸: 쉼표로 이어 쓴다. 입력을 마치면(포커스를 잃거나 Enter) 다듬어서 알린다
 function ExtensionsInput({ value, field, on_commit }: { value: string[]; field: string; on_commit: (list: string[]) => void }) {
   const [text, setText] = useState(value.join(', '))
-  useEffect(() => { setText(value.join(', ')) }, [value.join(',')])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setText(value.join(', ')) }, [value.join(',')])
   const commit = () => { const list = clean_extensions(text) ?? []; setText(list.join(', ')); on_commit(list) }
   return <input type="text" data-field={field} value={text} spellCheck={false} placeholder="예: md, markdown"
     onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
@@ -215,7 +215,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
     seenRev.current = external_rev
     cancel()
     setMessage('다른 창에서 설정이 바뀌어, 편집 중이던 값을 버리고 새 설정을 불러왔습니다.')
-  }, [external_rev])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [external_rev])
 
   const browse = (kind: 'folder' | 'program' | 'image', apply: (path: string) => void) => () => {
     void pick_path(kind).then(path => { if (path) apply(path) }, e => setMessage(String(e)))

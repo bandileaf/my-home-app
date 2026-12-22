@@ -51,14 +51,13 @@ export type ProfileSettings = ProfileOptions & {
 // 마크다운·JSON 보기는 목록에 나오지 않는 예약된 프로필이다. 값이 없는 항목은 터미널이 아니라 이 기본값을 쓴다
 export const markdown_id = 'markdown'
 export const json_id = 'json'
-// JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
 // 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
 export const json_tab_widths = [2, 4, 8] as const
 export const json_tab_width_default = 2
 export const json_extensions_default = ['json', 'jsonc', 'jsonl', 'ndjson']
 // 마크다운 문서의 색 테마 (github-markdown-css 5.9.0, MIT. vendor/github-markdown-css 참고). 터미널 색 구성표와는 별개다
-export type MdTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; link: string; line: string; code: string; pre: string; dim: string; sel: string; h?: string; codeFg?: string } // h: 제목 색(없으면 글자색), codeFg: 본문 속 코드의 글자색(없으면 글자색)
+type MdTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; link: string; line: string; code: string; pre: string; dim: string; sel: string; h?: string; codeFg?: string } // h: 제목 색(없으면 글자색), codeFg: 본문 속 코드의 글자색(없으면 글자색)
 export const md_themes: MdTheme[] = [
   { value: 'github-light', label: 'GitHub Light', dark: false, bg: '#ffffff', fg: '#1f2328', link: '#0969da', line: '#d1d9e0', code: '#818b981f', pre: '#f6f8fa', dim: '#59636e', sel: '#0969da33' },
   { value: 'github-dark', label: 'GitHub Dark', dark: true, bg: '#0d1117', fg: '#f0f6fc', link: '#4493f8', line: '#3d444d', code: '#656c7633', pre: '#151b23', dim: '#9198a1', sel: '#4493f84d' },
@@ -77,7 +76,7 @@ export function find_md_theme(name: string | undefined): MdTheme {
 // JSON 편집기의 색 테마. 색은 각 테마의 VS Code 테마 파일에서 JSON 토큰(키, 문자열, 숫자, true/false/null, 주석)에 적용되는 값을 그대로 옮겼다
 // (VS Code 기본 테마(Dark 는 2026 Dark, 나머지는 Dark+/Light+ 등): microsoft/vscode, GitHub: primer/github-vscode-theme, One Dark Pro: Binaryify/OneDark-Pro. 모두 MIT, vendor/vscode-themes 참고).
 // cursor, sel 이 테마에 없으면 글자색과 배경색에서 계산한다
-export type JsonTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; key: string; str: string; num: string; bool: string; com: string; cursor?: string; sel?: string }
+type JsonTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; key: string; str: string; num: string; bool: string; com: string; cursor?: string; sel?: string }
 export const json_themes: JsonTheme[] = [
   { value: 'vscode-2026-dark', label: 'VS Code Dark', dark: true, bg: '#121314', fg: '#bbbebf', key: '#7ee787', str: '#a5d6ff', num: '#b5cea8', bool: '#569cd6', com: '#8b949e', cursor: '#bbbebf', sel: '#276782dd' },
   { value: 'vscode-dark', label: 'VS Code Dark+', dark: true, bg: '#1e1e1e', fg: '#d4d4d4', key: '#9cdcfe', str: '#ce9178', num: '#b5cea8', bool: '#569cd6', com: '#6a9955' },
@@ -106,11 +105,11 @@ export const code_themes = [
   { value: 'intellij-light', label: 'IntelliJ Light', dark: false, bg: '#ffffff', fg: '#000000' },
 ] as const
 export const code_theme_default = 'github-dark'
-export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
+const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
 export type QuickPalette = typeof quick_palettes[number]
 export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', 'orbit', 'prompt', 'breathe', 'grid'] as const
 export type BusyStyle = typeof busy_styles[number]
-export const busy_tones = ['normal', 'soft', 'softer'] as const
+const busy_tones = ['normal', 'soft', 'softer'] as const
 export type BusyTone = typeof busy_tones[number]
 
 export type Settings = Appearance & {
@@ -283,7 +282,7 @@ export function clean_extensions(value: unknown): string[] | undefined {
   return out
 }
 
-export type OpenExtensions = { markdown: string[]; json: string[] }
+type OpenExtensions = { markdown: string[]; json: string[] }
 // 설정에서 정한 확장자 목록 (정하지 않았으면 기본값). 같은 확장자가 두 곳에 있으면 마크다운이 이긴다
 export function open_extensions(settings: Settings): OpenExtensions {
   const md = settings.profiles[markdown_id]?.extensions ?? markdown_extensions_default
@@ -291,7 +290,7 @@ export function open_extensions(settings: Settings): OpenExtensions {
   return { markdown: md, json: js.filter(e => !md.includes(e)) }
 }
 
-export type FileKind = 'markdown' | 'json'
+type FileKind = 'markdown' | 'json'
 // 경로가 어느 보기로 열리는지. 열 수 없으면 null
 export function file_kind(path: string, ext: OpenExtensions): FileKind | null {
   const m = /\.([^.\\/]+)$/.exec(path)

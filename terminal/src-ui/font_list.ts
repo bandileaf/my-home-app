@@ -3,7 +3,7 @@
 // CSS 에서 여러 단어 이름(Malgun Gothic)도 따옴표 없이 쓸 수 있고, 숫자로 시작하는 단어나 특수문자가 있을 때만 따옴표가 필요하다.
 const is_ident = (word: string) => /^-?[A-Za-z_\u0080-\uFFFF][\w\u0080-\uFFFF-]*$/.test(word)
 
-export const unquote_font = (name: string) => name.trim().replace(/^['"]|['"]$/g, '')
+const unquote_font = (name: string) => name.trim().replace(/^['"]|['"]$/g, '')
 export const quote_font = (name: string) => (name.split(/\s+/).every(is_ident) ? name : `'${name}'`)
 
 export function split_fonts(list: string): string[] {

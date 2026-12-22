@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Undo2, X } from 'lucide-react'
 import { assign_chord, format_chord, is_valid_chord, read_chord, type ActionDef, type Bindings, type Conflict } from '../keybindings'
-import { set_capturing } from '../shortcuts'
+import { use_shortcuts } from '../shortcuts'
 
 type Props = {
   action: ActionDef
@@ -17,11 +17,12 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
   // 다른 바인딩과 겹쳤을 때 바꿀지 묻는 상태
   const [pending, setPending] = useState<{ chord: string; conflict: Extract<Conflict, { kind: 'binding' }> } | null>(null)
 
-  const stop = () => { setCapturing(false); set_capturing(false) }
+  const shortcuts = use_shortcuts()
+  const stop = () => { setCapturing(false); shortcuts.capturing = false }
 
   useEffect(() => {
     if (!capturing) return
-    set_capturing(true)
+    shortcuts.capturing = true
     const on_key = (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
@@ -42,11 +43,11 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
       setMessage(''); setPending({ chord: next, conflict: result.conflict }); stop()
     }
     window.addEventListener('keydown', on_key, true)
-    return () => { window.removeEventListener('keydown', on_key, true); set_capturing(false) }
+    return () => { window.removeEventListener('keydown', on_key, true); shortcuts.capturing = false }
   })
 
   // 칸이 사라지거나 화면을 떠날 때 단축키를 다시 켠다
-  useEffect(() => () => set_capturing(false), [])
+  useEffect(() => () => { shortcuts.capturing = false }, [])
 
   const begin = () => { setMessage(''); setPending(null); setCapturing(true) }
   const swap = () => {

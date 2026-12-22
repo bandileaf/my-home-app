@@ -21,10 +21,10 @@ export const read_encoding = (value: string) => value === 'ascii' ? 'utf-8' : va
 export const bom_for = (encoding: string, current: boolean) => encoding.startsWith('utf-16') ? true : encoding === 'utf-8' ? current : false
 
 const non_ascii = /[^\x00-\x7f]/g
-export const count_non_ascii = (text: string) => (text.match(/[^\x00-\x7f]/gu) ?? []).length
+const count_non_ascii = (text: string) => (text.match(/[^\x00-\x7f]/gu) ?? []).length
 
 // JSON: 문자열 안의 글자는 \uXXXX 로(뜻은 그대로), 주석 같은 그 밖의 글자는 ? 로 바꾼다
-export function to_ascii_json(text: string): string {
+function to_ascii_json(text: string): string {
   const scanner = createScanner(text, false)
   let out = ''
   let at = 0
@@ -39,10 +39,10 @@ export function to_ascii_json(text: string): string {
   }
   return out + text.slice(at)
 }
-export const to_ascii_text = (text: string) => text.replace(/[^\x00-\x7f]/gu, '?')
+const to_ascii_text = (text: string) => text.replace(/[^\x00-\x7f]/gu, '?')
 
-export type SaveMeta = { path: string; encoding: string; eol: 'crlf' | 'lf'; bom: boolean; json: boolean }
-export type Saved = { text: string; encoding: string; bom: boolean }
+type SaveMeta = { path: string; encoding: string; eol: 'crlf' | 'lf'; bom: boolean; json: boolean }
+type Saved = { text: string; encoding: string; bom: boolean }
 
 // 저장한다. 표현할 수 없는 글자가 있으면 사용자에게 묻고, 취소하면 null. 실제로 쓴 글(ASCII 로 바꾼 경우 달라질 수 있음)을 돌려준다
 export async function save_text(text: string, m: SaveMeta): Promise<Saved | null> {

@@ -24,7 +24,7 @@ export const actions: ActionDef[] = [
 export const terminal_actions = ['scrollBottom', 'clearBuffer']
 
 // 바꿀 수 없는 앱/터미널 단축키. 여기에 있는 조합은 바인딩으로 지정할 수 없다
-export const fixed_shortcuts: { chord: string; name: string }[] = [
+const fixed_shortcuts: { chord: string; name: string }[] = [
   { chord: 'ctrl+shift+KeyW', name: '현재 탭 닫기' },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ chord: `ctrl+shift+Digit${n}`, name: `${n}번째 프로필로 새 탭 열기` })),
   { chord: 'ctrl+KeyF', name: '찾기' },
@@ -104,14 +104,14 @@ export function resolve_bindings(saved: Bindings | undefined, defs: ActionDef[] 
 export type Conflict = { kind: 'fixed'; name: string } | { kind: 'binding'; id: string; name: string }
 
 /** chord 가 다른 곳에서 이미 쓰이는지. except 는 지금 바꾸는 동작 자신이다 */
-export function find_conflict(chord: string, bindings: Bindings, except: string, defs: ActionDef[] = actions): Conflict | null {
+function find_conflict(chord: string, bindings: Bindings, except: string, defs: ActionDef[] = actions): Conflict | null {
   const fixed = fixed_shortcuts.find(f => f.chord === chord)
   if (fixed) return { kind: 'fixed', name: fixed.name }
   const other = defs.find(a => a.id !== except && bindings[a.id] === chord)
   return other ? { kind: 'binding', id: other.id, name: other.name } : null
 }
 
-export type Assignment =
+type Assignment =
   | { ok: true; bindings: Bindings }
   | { ok: false; conflict: Conflict }
 

@@ -5,7 +5,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 export type Profile = { id: string; name: string }
-export type PtyEvent = { kind: 'data'; data: string } | { kind: 'exit'; code: number }
+type PtyEvent = { kind: 'data'; data: string } | { kind: 'exit'; code: number }
 
 export const list_profiles = () => invoke<Profile[]>('list_profiles')
 
@@ -39,7 +39,7 @@ export function on_close_requested(allow: () => Promise<boolean>): () => void {
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
 export const show_window = () => invoke<void>('show_main_window')
 
-export type WindowInfo = { elevated: boolean; profile: string | null; files: string[]; cwd: string | null; detached: boolean }
+type WindowInfo = { elevated: boolean; profile: string | null; files: string[]; cwd: string | null; detached: boolean }
 export const read_window_info = () => invoke<WindowInfo>('read_window_info')
 // 탭을 새 독립 창(별도 프로세스)으로 연다. 문서·편집기는 path, 터미널은 profileId 와 cwd 로. 놓은 자리는 Rust 가 커서 위치로 읽는다
 export const detach_tab = (kind: string, profileId: string, path: string, cwd: string) =>
@@ -126,7 +126,7 @@ export function on_files_dropped(handler: (paths: string[]) => void): () => void
   }
 }
 
-export const count_monitors = () => invoke<number>('count_monitors')
+const count_monitors = () => invoke<number>('count_monitors')
 export const write_client_log = (message: string) => void invoke<void>('write_client_log', { message }).catch(() => {})
 
 /** step: 1 은 다음 모니터, -1 은 이전 모니터 */

@@ -104,9 +104,6 @@ button:hover { background: #3a3a3a; }
 .toggle input:checked + i { background: #8fcbba; border-color: #8fcbba; }
 .toggle input:checked + i::after { left: 23px; background: #111; }
 .toggle input:focus-visible + i { outline: 2px solid #fff; }
-.scheme-picker { display: flex; flex-direction: column; gap: 8px; }
-.swatches { display: flex; gap: 6px; padding: 8px; border-radius: 6px; border: 1px solid #444; }
-.swatches i { flex: 1; height: 16px; border-radius: 3px; }
 .settings footer { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid #1d1d1d; }
 .json-link { gap: 14px !important; padding: 9px 10px !important; }
 .message { flex: 1; text-align: right; color: #bbb; }

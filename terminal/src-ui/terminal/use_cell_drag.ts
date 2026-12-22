@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Rect, Side } from './layout'
 
-export type CellDrag = { id: number; over: number | null; zone: Side | null; x: number; y: number }
+type CellDrag = { id: number; over: number | null; zone: Side | null; x: number; y: number }
 
 export const sides: Side[] = ['top', 'bottom', 'left', 'right']
 

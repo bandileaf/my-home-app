@@ -14,7 +14,7 @@ import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
 import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type Settings } from './settings'
 import { read_history } from './history'
-import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
+import { is_app_shortcut, use_shortcuts } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
@@ -118,8 +118,6 @@ export function App() {
   const [searchRequest, setSearchRequest] = useState(0)
   const [paletteRequest, setPaletteRequest] = useState(0)
   const [paletteQuick, setPaletteQuick] = useState(false) // 이번 요청이 빠른 팔레트(자동 완성으로 바로 열기)인지
-  // 마크다운 문서 위쪽 도구 줄을 항상 보일지 (끄면 마우스를 위로 올릴 때만 나타난다). 모든 문서 탭이 같이 쓴다
-  // 터미널·문서 찾기가 같이 쓰는 검색 옵션 (대소문자, 단어, 정규식)
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
@@ -195,7 +193,6 @@ export function App() {
     setSettings(clean)
     setError('')
   }
-  const set_mode = (next: Mode) => setMode(next)
 
   // 다른 창(프로세스)이 설정 파일을 바꾸면 다시 읽어 이 창에 맞게 적용한다. 내가 저장해서 생긴 변경은 내용이 같아 건너뛴다.
   // 설정 탭이 열려 있으면 편집 중인 초안을 덮어쓰지 않도록 그 탭을 닫을 때까지 미룬다
@@ -208,7 +205,7 @@ export function App() {
     const next = await load_settings().then(normalize_settings, () => null)
     if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) { setSettings(next); setExternalRev(n => n + 1) }
   }
-  useEffect(() => on_settings_file_changed(() => { if (started.current) void reload_settings() }), [])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => on_settings_file_changed(() => { if (started.current) void reload_settings() }), [])
 
   useEffect(() => {
     void Promise.all([
@@ -292,7 +289,8 @@ export function App() {
   const activeOptions = activeTab?.kind === 'terminal' ? shown.profiles[activeTab.profileId] ?? {} : undefined
   const releasedActions = !activeOptions ? [] : [...(activeOptions.palette !== true ? ['commandPalette'] : []), ...((activeOptions.quickPalette ?? 'off') === 'off' ? ['quickPalette'] : [])]
   const releasedChords = releasedActions.map(id => bindings[id]).filter(Boolean)
-  set_released_chords(releasedChords)
+  const shortcuts = use_shortcuts()
+  useEffect(() => { shortcuts.released_chords = releasedChords }, [releasedChords.join('|')])
   const run_action = (id: string) => {
     if (id === 'nextTab') {
       setState(s => {
@@ -318,9 +316,9 @@ export function App() {
   useEffect(() => on_alt_space(() => altSpaceRun.current()), [])
 
   useEffect(() => {
-    set_user_chords(Object.values(bindings).filter(Boolean))
+    shortcuts.user_chords = Object.values(bindings).filter(Boolean)
     const on_key = (e: KeyboardEvent) => {
-      if (!is_app_shortcut(e)) return
+      if (!is_app_shortcut(shortcuts, e)) return
       e.preventDefault()
       if (e.repeat) return
       const action = match_action(e, bindings)
@@ -351,7 +349,7 @@ export function App() {
       extSynced.current = true
       void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openMarkdown.current(p)), () => {})
     })
-  }, [loaded, extKey])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, extKey])
   // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
   const openMarkdown = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
@@ -459,7 +457,7 @@ export function App() {
         on_close={close_tab}
         on_move={(from, to) => setState(s => move_tab(s, from, to))}
         on_detach={id => void detach_current(id)}
-        on_new={open_terminal} on_mode={set_mode}
+        on_new={open_terminal} on_mode={setMode}
         on_settings={open_settings} on_about={() => setAbout(true)} />
       {error && <div className="error-bar" onClick={() => setError('')}>{error}</div>}
       {loading && <div className="info-bar">{loading}</div>}

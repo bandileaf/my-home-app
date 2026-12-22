@@ -39,8 +39,8 @@ pub fn read_text(path: &str) -> Result<String, String> {
         return Err("파일이 5MB 를 넘습니다".into());
     }
     let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
-    Ok(String::from_utf8_lossy(bytes).into_owned())
+    // 편집기와 같은 규칙(BOM → UTF-8 → CP949 → Windows-1252)으로 읽어, CP949 로 저장된 문서도 깨지지 않게 한다
+    crate::core::text_file::decode_text(&bytes)
 }
 
 /// 문서 안의 상대 경로 이미지를 문서 폴더 기준으로 읽어 data URL 로 돌려준다

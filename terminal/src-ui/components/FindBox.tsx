@@ -63,3 +63,13 @@ export function FindBox(p: Props) {
     </div>
   )
 }
+
+// 찾기 칸 옆의 "현재/전체" 글자. 검색어가 없으면 비우고, 정규식이 잘못됐으면 ?/? 로 보인다
+export function count_label(query: string, invalid: boolean, total: number, current: number): string {
+  return !query ? '' : invalid ? '?/?' : total === 0 ? '0/0' : `${current + 1}/${total}`
+}
+
+// 검색어나 옵션이 바뀌었는지 가리는 키 (바뀌면 첫 일치로 이동한다)
+export function pattern_key(pattern: RegExp): string {
+  return pattern.flags + '/' + pattern.source
+}

@@ -4,8 +4,8 @@ import { list_commands, list_dir, list_openable, type DirEntry, type OpenEntry }
 
 // 명령 팔레트: 입력칸에 '>' 를 치면 명령 목록이 펼쳐지고, 고르면 그 글자가 압축되어 아이콘이 된다.
 // 새 명령은 palette_commands 에 한 줄을 더하고 아래 CommandPalette 의 mode 별 처리에 추가한다
-export type PaletteCommand = { id: string; name: string; icon: LucideIcon }
-export const palette_commands: PaletteCommand[] = [
+type PaletteCommand = { id: string; name: string; icon: LucideIcon }
+const palette_commands: PaletteCommand[] = [
   { id: 'completion', name: 'Completion', icon: TextCursorInput },
   { id: 'history', name: 'History', icon: HistoryIcon },
   { id: 'open', name: 'Open', icon: FileText },

@@ -71,7 +71,7 @@ function ColorPicker({ items, value, on_pick, field, title }: { items: readonly 
 }
 
 // 색 구성표 고르기 (설정 화면과 마크다운 도구 줄이 같이 쓴다)
-export function SchemePicker({ value, on_pick, on_open }: { value: string; on_pick: (name: string) => void; on_open?: (open: boolean) => void }) {
+function SchemePicker({ value, on_pick, on_open }: { value: string; on_pick: (name: string) => void; on_open?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const set_open = (v: boolean) => { setOpen(v); on_open?.(v) }
   return (

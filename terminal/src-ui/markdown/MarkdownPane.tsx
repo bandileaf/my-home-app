@@ -1,11 +1,13 @@
 ﻿import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PanelTop, PanelTopClose } from 'lucide-react'
+import { hide_scroll_bar } from '../editor/scroll_bar'
+import { use_floating_toolbar } from '../components/use_floating_toolbar'
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
 import { CommandPalette } from '../components/CommandPalette'
-import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
+import { build_pattern, count_label, default_find_options, FindBox, pattern_key, type FindOptions } from '../components/FindBox'
 import type { Appearance } from '../settings'
 import { md_style } from './md_theme'
 
@@ -37,7 +39,7 @@ DOMPurify.addHook('afterSanitizeAttributes', node => {
   }
 })
 
-export function render_markdown(text: string): string {
+function render_markdown(text: string): string {
   // 열람 전용이다. 문서에 섞인 스크립트·이벤트 속성은 정화 단계에서 제거한다
   return DOMPurify.sanitize(parser.parse(text, { async: false }))
 }
@@ -116,28 +118,18 @@ type Props = {
 export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pin_start, appearance, md_theme }: Props) {
   // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
-  // 도구 줄 고정은 이 탭 안의 상태다. 설정(pinToolbar)은 시작값이고, 설정이 바뀌면 그 값으로 다시 맞춘다 (핀 버튼은 설정을 건드리지 않는다)
-  const [pinned, setPinned] = useState(pin_start)
-  useEffect(() => { setPinned(pin_start) }, [pin_start])
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
-  const paneRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const scrollTop = useRef(0)
   const holding = useRef(false) // 갱신 직후 사용자가 스크롤하기 전까지 원래 위치를 유지한다
 
-  const [revealed, setRevealed] = useState(false)
-  const [typing, setTyping] = useState(false)
-  const hideTimer = useRef(0)
   const [query, setQuery] = useState('')
-  const queryRef = useRef('')
-  queryRef.current = query
+  const { pinned, toggle_pin, revealed, typing, setTyping, paneRef, inputRef, cancel_hide, on_pane_move, on_pane_leave, reveal_toolbar } = use_floating_toolbar(pin_start, query, searchRequest, focused)
   const [ranges, setRanges] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
   const lastSearch = useRef('')
-  const seenRequest = useRef(searchRequest)
   const seenPalette = useRef(paletteRequest)
   const [palette, setPalette] = useState(false)
   const [quick, setQuick] = useState(false)
@@ -175,72 +167,15 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     }
   }, [html, path])
 
-  // 스크롤바는 평소에 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보인다 (터미널·설정 화면과 같은 방식)
-  useEffect(() => {
-    const body = bodyRef.current!
-    let timer = 0
-    let near = false
-    const show = (ms: number) => {
-      body.classList.add('bar-on')
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => { if (!near) body.classList.remove('bar-on') }, ms)
-    }
-    const on_scroll = () => show(1300)
-    const on_move = (e: MouseEvent) => {
-      const is_near = e.clientX >= body.getBoundingClientRect().right - 28
-      if (is_near === near) return
-      near = is_near
-      show(near ? 1500 : 500)
-    }
-    const on_leave = () => { near = false; show(300) }
-    body.addEventListener('scroll', on_scroll)
-    body.addEventListener('wheel', on_scroll, { passive: true })
-    body.addEventListener('mousemove', on_move)
-    body.addEventListener('mouseleave', on_leave)
-    return () => {
-      body.removeEventListener('scroll', on_scroll)
-      body.removeEventListener('wheel', on_scroll)
-      body.removeEventListener('mousemove', on_move)
-      body.removeEventListener('mouseleave', on_leave)
-      window.clearTimeout(timer)
-    }
-  }, [])
-
-  // 고정하지 않았을 때: 마우스가 문서 맨 위에 오면 도구 줄이 나타나고, 벗어나면 잠시 뒤 숨는다
-  const cancel_hide = () => { window.clearTimeout(hideTimer.current); hideTimer.current = 0 }
-  const schedule_hide = (ms: number) => {
-    if (hideTimer.current) return
-    hideTimer.current = window.setTimeout(() => {
-      hideTimer.current = 0
-      setRevealed(false)
-      // 검색어가 없는데 입력칸에 포커스만 남아 있으면 도구 줄이 계속 떠 있으므로, 마우스가 벗어난 뒤에는 포커스를 풀어 숨긴다
-      if (queryRef.current === '') inputRef.current?.blur()
-    }, ms)
-  }
-  const on_pane_move = (e: React.MouseEvent) => {
-    if (pinned) return
-    const top = paneRef.current!.getBoundingClientRect().top
-    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
-  }
-  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
-
-  // Ctrl+F: 이 탭이 포커스일 때만 검색칸으로 이동한다
-  useEffect(() => {
-    if (searchRequest === seenRequest.current) return
-    seenRequest.current = searchRequest
-    if (!focused) return
-    cancel_hide()
-    setRevealed(true)
-    requestAnimationFrame(() => inputRef.current?.select())
-  }, [searchRequest, focused])
+  // 스크롤바는 평소에 숨기고, 스크롤·휠·오른쪽 가장자리에 마우스가 있을 때만 잠시 보인다
+  useEffect(() => hide_scroll_bar(bodyRef.current!), [])
 
   // Alt+Space : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
   useEffect(() => {
     if (paletteRequest === seenPalette.current) return
     seenPalette.current = paletteRequest
     if (!focused) return
-    cancel_hide()
-    setRevealed(true)
+    reveal_toolbar()
     setQuick(paletteQuick)
     setPalette(open => !open)
   }, [paletteRequest, focused])
@@ -252,7 +187,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     const body = bodyRef.current
     if (!pattern || !body) { setRanges([]); setCurrent(0); lastSearch.current = ''; return }
     const found = find_ranges(body, pattern)
-    const key = pattern.flags + '/' + pattern.source
+    const key = pattern_key(pattern)
     const changed = lastSearch.current !== key
     lastSearch.current = key
     setRanges(found)
@@ -278,7 +213,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
     setCurrent(next)
     if (bodyRef.current) scroll_to_range(bodyRef.current, ranges[next])
   }
-  const count_text = !query ? '' : invalid ? '?/?' : ranges.length === 0 ? '0/0' : `${current + 1}/${ranges.length}`
+  const count_text = count_label(query, invalid, ranges.length, current)
 
   const on_click = (e: React.MouseEvent) => {
     const link = (e.target as HTMLElement).closest('a')
@@ -290,12 +225,12 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   const floating = !pinned
   const shown = revealed || typing || palette
   return (
-    <div className="md-pane" ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
+    <div className="md-pane" ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={on_pane_leave}>
       {missing && <div className="md-missing">{missing}</div>}
       <div className={'md-toolbar' + (floating ? ' floating' : '') + (floating && shown ? ' shown' : '')}
         onMouseEnter={cancel_hide}>
         <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'}
-          aria-pressed={pinned} onClick={() => setPinned(p => !p)}>
+          aria-pressed={pinned} onClick={toggle_pin}>
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
