@@ -6,6 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
 import { read_history } from '../history'
+import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { create_busy_detector } from './busy_detector'
 import { create_command_recorder } from './command_recorder'
 import { watch_ime } from './ime_log'
@@ -132,36 +133,23 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     // 스크롤바는 평소에 숨기고(xterm 은 마우스가 터미널 위에 있는 동안 계속 보여 준다), 다음 경우에만 잠시 보인다.
     // 오른쪽 가장자리에 마우스가 있을 때, 휠을 굴릴 때, 글자가 넘쳐 화면이 스크롤될 때, 바를 끌 때
     const pane = host.parentElement!
-    let barTimer = 0
-    let nearEdge = false
     let dragging = false
-    const show_bar = (ms: number) => {
-      // 위로 쌓인 줄이 없으면(화면이 다 차지 않았으면) 스크롤할 것이 없으므로 보이지 않는다
-      if (term.buffer.active.baseY === 0) { pane.classList.remove('bar-on'); return }
-      pane.classList.add('bar-on')
-      window.clearTimeout(barTimer)
-      barTimer = window.setTimeout(() => { if (!nearEdge && !dragging) pane.classList.remove('bar-on') }, ms)
-    }
-    const on_pane_move = (e: MouseEvent) => {
-      const near = e.clientX >= pane.getBoundingClientRect().right - 28
-      if (near === nearEdge) return
-      nearEdge = near
-      show_bar(near ? 1500 : 500)
-    }
-    const on_pane_leave = () => { nearEdge = false; show_bar(300) }
-    const on_pane_wheel = () => show_bar(1300)
+    // 위로 쌓인 줄이 없으면(화면이 다 차지 않았으면) 스크롤할 것이 없으므로 보이지 않는다
+    const bar = create_bar(pane, { scrollable: () => term.buffer.active.baseY > 0, held: () => dragging })
+    const on_pane_move = (e: MouseEvent) => bar.set_near(is_near_edge(pane, e.clientX))
+    const on_pane_wheel = () => bar.show(1300)
     const on_bar_down = (e: PointerEvent) => {
       if (!(e.target as Element).closest('.scrollbar')) return
       dragging = true
-      show_bar(1500)
+      bar.show(1500)
     }
-    const on_bar_up = () => { if (dragging) { dragging = false; show_bar(800) } }
+    const on_bar_up = () => { if (dragging) { dragging = false; bar.show(800) } }
     pane.addEventListener('mousemove', on_pane_move)
-    pane.addEventListener('mouseleave', on_pane_leave)
+    pane.addEventListener('mouseleave', bar.leave)
     pane.addEventListener('wheel', on_pane_wheel, { passive: true, capture: true })
     pane.addEventListener('pointerdown', on_bar_down, true)
     window.addEventListener('pointerup', on_bar_up)
-    term.onScroll(() => show_bar(1300))
+    term.onScroll(() => bar.show(1300))
 
     const busy = create_busy_detector(next => latest.current.on_busy(next))
 
@@ -213,9 +201,9 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       busy.dispose()
       observer.disconnect()
       host.removeEventListener('mouseup', on_mouse_up)
-      window.clearTimeout(barTimer)
+      bar.dispose()
       pane.removeEventListener('mousemove', on_pane_move)
-      pane.removeEventListener('mouseleave', on_pane_leave)
+      pane.removeEventListener('mouseleave', bar.leave)
       pane.removeEventListener('wheel', on_pane_wheel, true)
       pane.removeEventListener('pointerdown', on_bar_down, true)
       window.removeEventListener('pointerup', on_bar_up)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
 import { clean_extensions, default_settings, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, list_all_profiles, markdown_defaults, markdown_extensions_default, markdown_id, resolve_appearance, resolve_text_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
@@ -117,23 +118,19 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const root = rootRef.current!
-    const timers = new Map<Element, number>()
-    const near = new Set<Element>()
-    const show = (el: Element, ms: number) => {
-      el.classList.add('bar-on')
-      window.clearTimeout(timers.get(el))
-      timers.set(el, window.setTimeout(() => { if (!near.has(el)) el.classList.remove('bar-on') }, ms))
-    }
+    const bars = new Map<Element, ReturnType<typeof create_bar>>()
+    const bar_of = (el: Element) => { let b = bars.get(el); if (!b) { b = create_bar(el); bars.set(el, b) } return b }
+    let current: Element | null = null // 마우스가 가장자리에 있는 스크롤 영역
     const scroller = (t: EventTarget | null) => (t as Element | null)?.closest?.('.settings section, .settings nav') ?? null
-    const on_scroll = (e: Event) => { const el = scroller(e.target); if (el) show(el, 1300) }
-    const on_wheel = (e: WheelEvent) => { const el = scroller(e.target); if (el) show(el, 1300) }
+    const on_scroll = (e: Event) => { const el = scroller(e.target); if (el) bar_of(el).show(1300) }
+    const on_wheel = (e: WheelEvent) => { const el = scroller(e.target); if (el) bar_of(el).show(1300) }
     const on_move = (e: MouseEvent) => {
       const el = scroller(e.target)
-      for (const o of [...near]) if (o !== el) { near.delete(o); show(o, 300) }
+      if (current && current !== el) { bar_of(current).leave(); current = null }
       if (!el) return
-      const is_near = e.clientX >= el.getBoundingClientRect().right - 28
-      if (is_near && !near.has(el)) { near.add(el); show(el, 1500) }
-      else if (!is_near && near.has(el)) { near.delete(el); show(el, 500) }
+      const is_near = is_near_edge(el, e.clientX)
+      bar_of(el).set_near(is_near)
+      current = is_near ? el : null
     }
     root.addEventListener('scroll', on_scroll, true)
     root.addEventListener('wheel', on_wheel, { passive: true, capture: true })
@@ -142,7 +139,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       root.removeEventListener('scroll', on_scroll, true)
       root.removeEventListener('wheel', on_wheel, true)
       root.removeEventListener('mousemove', on_move)
-      timers.forEach(t => window.clearTimeout(t))
+      bars.forEach(b => b.dispose())
     }
   }, [])
   const [fonts, setFonts] = useState<FontFamily[]>([])
