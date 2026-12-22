@@ -70,7 +70,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     job.done.then(r => { if (checkJob.current === job && r.ok) setProblem(r.text ?? '') }, () => {})
   }
   const [working, setWorking] = useState(false) // Beautify·Minify 계산 중: 덮개를 띄우고 회전 아이콘을 보인다
-  const [beautified, setBeautified] = useState(false) // Beautify 로 펼친 상태면 Minify 로 되돌릴 수 있다
+  const [shape, setShape] = useState<'beautify' | 'minify' | null>(null) // 마지막으로 적용한 모양. 처음(또는 파일을 다시 읽은 뒤)에는 선택 없음
   const [docVersion, setDocVersion] = useState(0)
   const [revealed, setRevealed] = useState(false)
   const [typing, setTyping] = useState(false)
@@ -158,7 +158,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     if (!view) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     set_dirty(false)
-    setBeautified(false)
+    setShape(null)
     if (!plain) check_later(text)
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -245,23 +245,23 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       setNotice(`처리하지 못했습니다: ${e instanceof Error ? e.message : e}`)
     } finally { setWorking(false); on_busy(false) }
   }
-  const apply_result = (view: EditorView, before: unknown, reply: JobReply, beautify: boolean) => {
+  const apply_result = (view: EditorView, before: unknown, reply: JobReply, next: 'beautify' | 'minify') => {
     if (!reply.ok) { setNotice(reply.error); return }
     if (view.state.doc !== before) { setNotice('작업하는 동안 내용이 바뀌어 적용하지 않았습니다'); return }
     replace_all(reply.text ?? '')
-    setBeautified(beautify)
+    setShape(next)
     setNotice('')
   }
   const run_format = () => void run_working(async view => {
     const before = view.state.doc
-    apply_result(view, before, await run_json_job({ op: 'format', text: before.toString(), indent }).done, true)
+    apply_result(view, before, await run_json_job({ op: 'format', text: before.toString(), indent }).done, 'beautify')
   })
   const run_minify = () => void run_working(async view => {
     const before = view.state.doc
     const text = before.toString()
     const check = await run_json_job({ op: 'comment', text }).done
     if (check.ok && check.flag && !await confirm_box('한 줄로 줄이면 주석이 사라집니다.')) return
-    apply_result(view, before, await run_json_job({ op: 'minify', text }).done, false)
+    apply_result(view, before, await run_json_job({ op: 'minify', text }).done, 'minify')
   })
 
   return (
@@ -278,8 +278,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
         ))}
         <span className="md-sep" />
-        <button className={beautified ? 'on' : ''} title="Beautify (keeps comments)" aria-pressed={beautified} onClick={run_format}><AlignLeft size={18} /></button>
-        <button title="Minify (removes comments)" disabled={!beautified} onClick={run_minify}><Minimize2 size={18} /></button>
+        <button className={shape === 'beautify' ? 'on' : ''} title="Beautify (keeps comments)" aria-pressed={shape === 'beautify'} onClick={run_format}><AlignLeft size={18} /></button>
+        <button className={shape === 'minify' ? 'on' : ''} title="Minify (removes comments)" aria-pressed={shape === 'minify'} onClick={run_minify}><Minimize2 size={18} /></button>
         <span className="md-sep" />
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
           on_change={setQuery} on_options={on_find_options}
