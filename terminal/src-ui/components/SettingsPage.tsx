@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { drop_index, track_pointer } from './pointer_drag'
 import { cards, EnvEditor, Toggle, type Item } from './settings_controls'
 import { JsonPage, MarkdownPage } from './DocumentSettingsPages'
 import { create_bar, is_near_edge } from '../editor/scroll_bar'
@@ -382,25 +383,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       if (!state && Math.abs(raw) < 5) return
       suppressClick.current = true
       const dy = Math.min(Math.max(raw, rects[0].top - self.top), rects[rects.length - 1].bottom - self.bottom)
-      let to = from
-      rects.forEach((r, i) => {
-        const middle = r.top + r.height / 2
-        if (i > from && self.bottom + dy > middle) to = Math.max(to, i)
-        if (i < from && self.top + dy < middle) to = Math.min(to, i)
-      })
+      const to = drop_index(rects, from, 'y', dy)
       state = { id, from, to, dy, shift, settling: false }
       setNavDrag(state)
     }
-    const detach = () => {
-      window.removeEventListener('pointermove', on_move)
-      window.removeEventListener('pointerup', on_up)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('blur', cancel)
-      window.removeEventListener('keydown', on_key, true)
-    }
     const finish = () => { detach(); window.clearTimeout(timer); stopNavDrag.current = null; setNavDrag(null) }
-    const cancel = () => finish()
-    const on_key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish() } }
+    const detach = track_pointer(on_move, () => on_up(), () => finish())
     const on_up = () => {
       detach()
       if (!state) { finish(); return }
@@ -416,11 +404,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         }
       }, 180)
     }
-    window.addEventListener('pointermove', on_move)
-    window.addEventListener('pointerup', on_up)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('blur', cancel)
-    window.addEventListener('keydown', on_key, true)
     stopNavDrag.current = finish
   }
 

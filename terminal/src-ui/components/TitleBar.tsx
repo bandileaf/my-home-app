@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { drop_index, track_pointer } from './pointer_drag'
 import { AppWindow, ArrowRightLeft, ChevronDown, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
@@ -63,24 +64,11 @@ export function TitleBar(p: Props) {
       if (!state) p.on_select(id)
       suppressClick.current = true
       const dx = Math.min(Math.max(raw, rects[0].left - self.left), rects[rects.length - 1].right - self.right)
-      // 끄는 탭의 앞쪽 가장자리가 이웃 탭의 절반을 넘으면 자리를 바꾼다
-      let to = from
-      rects.forEach((r, i) => {
-        const middle = r.left + r.width / 2
-        if (i > from && self.right + dx > middle) to = Math.max(to, i)
-        if (i < from && self.left + dx < middle) to = Math.min(to, i)
-      })
+      const to = drop_index(rects, from, 'x', dx)
       // 탭 줄에서 아래로 충분히 벗어나거나 창 밖으로 나가면 분리할 수 있는 상태가 된다
       const out = detachable && (ev.clientY > strip_bottom + 50 || ev.clientY < -10 || ev.clientX < 0 || ev.clientX > window.innerWidth)
       state = { id, from, to: out ? from : to, dx, width: self.width, settling: false, out, dy: out ? Math.max(0, ev.clientY - strip_bottom) : 0 }
       setDrag(state)
-    }
-    const remove_listeners = () => {
-      window.removeEventListener('pointermove', on_move)
-      window.removeEventListener('pointerup', on_up)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('blur', cancel)
-      window.removeEventListener('keydown', on_key, true)
     }
     const finish = () => {
       remove_listeners()
@@ -88,13 +76,7 @@ export function TitleBar(p: Props) {
       stopDrag.current = null
       setDrag(null)
     }
-    const cancel = () => finish()
-    const on_key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      ev.stopPropagation()
-      finish()
-    }
+    const remove_listeners = track_pointer(on_move, () => on_up(), () => finish())
     const on_up = () => {
       remove_listeners()
       if (!state) { finish(); return }
@@ -114,11 +96,6 @@ export function TitleBar(p: Props) {
         if (to !== from && target) p.on_move(id, target.id)
       }, 180)
     }
-    window.addEventListener('pointermove', on_move)
-    window.addEventListener('pointerup', on_up)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('blur', cancel)
-    window.addEventListener('keydown', on_key, true)
     stopDrag.current = finish
   }
 
