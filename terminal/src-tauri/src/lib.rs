@@ -4,6 +4,7 @@ use core::profiles::{self, Profile};
 use core::pty::{PtyEvent, PtyManager};
 use core::elevation;
 use core::launch;
+use core::args::{read_arg_value, read_start_position};
 use core::md_watch::{self, MdWatch};
 use core::text_file;
 use core::settings;
@@ -180,22 +181,10 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
     window.set_focus().map_err(text)
 }
 
-// "--이름 값" 꼴의 실행 인수에서 값을 읽는다
-fn read_arg_value(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
-}
-
-// "--pos x,y": 탭을 끌어다 놓은 화면 위치(실제 픽셀)
-fn read_start_position(args: &[String]) -> Option<(i32, i32)> {
-    let text = read_arg_value(args, "--pos")?;
-    let (x, y) = text.split_once(',')?;
-    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
-}
-
 #[tauri::command]
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
-    let profile = args.iter().position(|a| a == "--profile").and_then(|i| args.get(i + 1));
+    let profile = read_arg_value(&args, "--profile");
     // 실행할 때 넘긴 파일 경로 (예: family_terminal.exe 문서.md). 열 수 있는 확장자인지는 화면이 설정을 보고 가린다. 상대 경로는 현재 폴더 기준으로 절대 경로로 바꾼다
     let files: Vec<String> = args.iter().skip(1)
         .map(|a| match std::env::current_dir() {
