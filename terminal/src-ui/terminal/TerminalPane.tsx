@@ -5,7 +5,10 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
-import { add_history, read_history } from '../history'
+import { read_history } from '../history'
+import { create_busy_detector } from './busy_detector'
+import { create_command_recorder } from './command_recorder'
+import { watch_ime } from './ime_log'
 import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
@@ -160,43 +163,14 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     window.addEventListener('pointerup', on_bar_up)
     term.onScroll(() => show_bar(1300))
 
-    // 작업 중 판단: 입력/크기 변경 직후의 출력(에코, 다시 그리기)은 무시하고, 그 밖의 출력이 이어지면 작업 중으로 본다.
-    // 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중, ✳ 로 시작하면 쉬는 중이다 (Claude)
-    let ignoreUntil = performance.now() + 2000
-    let activity = false
-    let titleMode: 'busy' | 'idle' | null = null
-    let shown = false
-    let activityTimer = 0
-    let titleTimer = 0
-    const refresh_busy = () => {
-      const next = titleMode === 'busy' || (titleMode !== 'idle' && activity)
-      if (next === shown) return
-      shown = next
-      latest.current.on_busy(next)
-    }
-    const note_output = () => {
-      if (performance.now() < ignoreUntil) return
-      activity = true
-      window.clearTimeout(activityTimer)
-      activityTimer = window.setTimeout(() => { activity = false; refresh_busy() }, 1500)
-      refresh_busy()
-    }
-    const note_title = (title: string) => {
-      const first = title.codePointAt(0) ?? 0
-      window.clearTimeout(titleTimer)
-      if (first >= 0x2800 && first <= 0x28ff) {
-        titleMode = 'busy'
-        titleTimer = window.setTimeout(() => { titleMode = null; refresh_busy() }, 4000)
-      } else titleMode = first === 0x2733 ? 'idle' : null
-      refresh_busy()
-    }
+    const busy = create_busy_detector(next => latest.current.on_busy(next))
 
     let id: number | null = null
     let disposed = false
     let queue = Promise.resolve()
     const ready = spawn_pty(profileId, term.cols, term.rows, event => {
       if (disposed) return
-      if (event.kind === 'data') { note_output(); term.write(decode_base64(event.data)) }
+      if (event.kind === 'data') { busy.note_output(); term.write(decode_base64(event.data)) }
       else {
         // 정상 종료(코드 0)가 아니면 탭을 남겨서, 실행에 실패한 이유를 읽을 수 있게 한다
         const mode = latest.current.settings.closeOnExit
@@ -211,60 +185,21 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       else void resize_pty(value, term.cols, term.rows).catch(() => {})
     }, err => term.write(`\r\n셸을 시작하지 못했습니다: ${err}\r\n`))
 
-    // 명령 기록: 줄을 칠 때 처음 키를 누른 순간의 커서 위치(= 프롬프트가 끝나는 곳)를 기억해 두고,
-    // Enter 를 누르면 거기서부터 줄 끝까지를 명령으로 저장한다. 프롬프트 모양과 상관없어서 ssh 안에서도 된다.
-    // 화살표로 불러온 명령이나 Tab 완성도 화면에 보이는 최종 글자가 저장된다
-    const anchor = typedFrom // 빠른 팔레트가 이미 친 글자를 읽을 수 있게 밖에 둔다
-    const note_typing = (data: string) => {
-      if (anchor.current) return
-      const user_key = data === '\t' || data === '\x7f' || data === '\x1b[A' || data === '\x1b[B' || data === '\x1bOA' || data === '\x1bOB'
-        || (data.codePointAt(0)! >= 0x20 && data[0] !== '\x1b')
-      if (!user_key) return
-      const buf = term.buffer.active
-      if (buf.type === 'normal') anchor.current = { y: buf.baseY + buf.cursorY, x: buf.cursorX }
-    }
-    const record_command = () => {
-      const from = anchor.current
-      anchor.current = null
-      const buf = term.buffer.active
-      if (!from || buf.type !== 'normal') return
-      let text = ''
-      for (let y = from.y; y < buf.length; y++) {
-        const row = buf.getLine(y)
-        if (!row || (y > from.y && !row.isWrapped)) break
-        text += row.translateToString(!buf.getLine(y + 1)?.isWrapped, y === from.y ? from.x : 0)
-      }
-      add_history(profileId, text)
-    }
+    const recorder = create_command_recorder(term, typedFrom, profileId) // typedFrom: 빠른 팔레트가 이미 친 글자를 읽을 수 있게 밖에 둔다
 
     // 입력 순서가 바뀌지 않도록 하나씩 보낸다
-    term.onTitleChange(title => { latest.current.on_title(title); note_title(title) })
+    term.onTitleChange(title => { latest.current.on_title(title); busy.note_title(title) })
     term.onData(data => {
-      if (data === '\r') record_command()
-      else note_typing(data)
-      ignoreUntil = performance.now() + 400
+      if (data === '\r') recorder.record_command()
+      else recorder.note_typing(data)
+      busy.ignore_for(400)
       queue = queue.then(() => ready).then(value => write_pty(value, data)).catch(error => {
         write_client_log(`[입력] 터미널로 보내지 못함 (${data.length}자): ${error}`)
       })
     })
-    // 입력이 깨지는 문제를 찾기 위한 진단: 한글 조합(IME)이 끝날 때 조합되지 않은 자모만 남았거나 도중에 끊기면 기록한다.
-    // 입력한 내용은 남기지 않고 길이만 남긴다
-    const text_area = term.textarea
-    if (text_area) {
-      let composing = 0
-      let sent = 0
-      text_area.addEventListener('compositionstart', () => { composing = performance.now(); sent = 0 })
-      text_area.addEventListener('compositionupdate', () => { sent++ })
-      text_area.addEventListener('compositionend', e => {
-        const took = Math.round(performance.now() - composing)
-        const jamo = /^[\u3131-\u318e]+$/.test(e.data ?? '')
-        if (jamo || took > 3000) write_client_log(`[입력] 한글 조합 이상: 끝난 글자 ${(e.data ?? '').length}자${jamo ? ' (조합되지 않은 자모)' : ''}, 조합 ${took}ms, 갱신 ${sent}회`)
-        composing = 0
-      })
-      text_area.addEventListener('blur', () => { if (composing) write_client_log(`[입력] 한글 조합 중 포커스를 잃음 (${Math.round(performance.now() - composing)}ms)`); composing = 0 })
-    }
+    if (term.textarea) watch_ime(term.textarea)
     term.onResize(({ cols, rows }) => {
-      ignoreUntil = performance.now() + 600
+      busy.ignore_for(600)
       if (id !== null) void resize_pty(id, cols, rows).catch(() => {})
     })
 
@@ -275,8 +210,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
 
     return () => {
       disposed = true
-      window.clearTimeout(activityTimer)
-      window.clearTimeout(titleTimer)
+      busy.dispose()
       observer.disconnect()
       host.removeEventListener('mouseup', on_mouse_up)
       window.clearTimeout(barTimer)
