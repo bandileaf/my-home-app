@@ -278,8 +278,12 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
           <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
         ))}
         <span className="md-sep" />
-        <button className={shape === 'beautify' ? 'on' : ''} title="Beautify (keeps comments)" aria-pressed={shape === 'beautify'} onClick={run_format}><AlignLeft size={18} /></button>
-        <button className={shape === 'minify' ? 'on' : ''} title="Minify (removes comments)" aria-pressed={shape === 'minify'} onClick={run_minify}><Minimize2 size={18} /></button>
+        {/* 토글 하나: 아이콘은 지금 모양을 보이고(처음엔 꺼진 Beautify), 누르면 다른 모양으로 바꾼다 */}
+        <button className={shape ? 'on' : ''} aria-pressed={shape !== null}
+          title={shape === 'beautify' ? 'Beautified — click to Minify (removes comments)' : shape === 'minify' ? 'Minified — click to Beautify' : 'Beautify (keeps comments)'}
+          onClick={shape === 'beautify' ? run_minify : run_format}>
+          {shape === 'minify' ? <Minimize2 size={18} /> : <AlignLeft size={18} />}
+        </button>
         <span className="md-sep" />
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
           on_change={setQuery} on_options={on_find_options}
