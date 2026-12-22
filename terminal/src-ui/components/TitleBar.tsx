@@ -123,7 +123,7 @@ export function TitleBar(p: Props) {
   }
 
   const tab_style = (tab: TabInfo, index: number): React.CSSProperties => {
-    const color = p.profileSettings[tab.profileId]?.tabColor
+    const color = (tab.kind === 'terminal' ? p.profileSettings[tab.profileId]?.tabColor : undefined)
     const style: React.CSSProperties = color ? { background: color } : {}
     if (!drag) return style
     if (tab.id === drag.id) {
@@ -172,7 +172,7 @@ export function TitleBar(p: Props) {
       <div className="tabstrip" data-tauri-drag-region ref={stripRef}>
         {p.mode === 'tab' && <>
         {p.tabs.map((tab, index) => (
-          <div key={tab.id} className={'tab' + (tab.id === p.activeId ? ' active' : '') + (p.profileSettings[tab.profileId]?.tabColor ? ' colored' : '')}
+          <div key={tab.id} className={'tab' + (tab.id === p.activeId ? ' active' : '') + ((tab.kind === 'terminal' ? p.profileSettings[tab.profileId]?.tabColor : undefined) ? ' colored' : '')}
             style={tab_style(tab, index)}
             onPointerDown={e => start_drag(e, tab.id)}
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
@@ -180,7 +180,7 @@ export function TitleBar(p: Props) {
             <TabIcon tab={tab} profiles={p.profileSettings} />
             {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
-            {tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
+            {tab.kind === 'editor' && tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
             <button className="tab-close" title={`닫기 (${fixed_label('closeTab')})`}
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>
           </div>

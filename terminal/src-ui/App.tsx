@@ -11,7 +11,8 @@ import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar } from './components/TitleBar'
-import { add_settings, add_terminal, move_tab, place_tab, remove_tab, swap_tabs, type State, type TabInfo } from './tabs'
+import { add_settings, add_terminal, move_tab, place_tab, remove_tab, swap_tabs, type EditorTab, type State, type TabInfo } from './tabs'
+import { is_document } from './tabs'
 import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_units'
 import { editor_handlers } from './editor/editor_tab'
 import { ConfirmHost } from './components/ConfirmHost'
@@ -78,7 +79,7 @@ export function App() {
   // 편집기가 자기 저장 함수를 등록해 둔다 (편집 중인 내용은 편집기 안에만 있다)
   const editorSavers = useRef<Record<number, () => Promise<boolean>>>({})
   // 저장하지 않은 편집 탭을 닫기 전에 묻는다. 닫아도 되면 true, 취소하거나 저장하지 못했으면 false
-  const settle_unsaved = async (tab: TabInfo) => {
+  const settle_unsaved = async (tab: EditorTab) => {
     const choice = await ask_choice(`변경 내용을 ${tab.name} 에 저장하시겠습니까?`, { ok: '저장', no: '저장 안 함' })
     if (choice === 'cancel') return false
     if (choice === 'no') return true
@@ -86,9 +87,8 @@ export function App() {
   }
   const close_tab = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
-    if (tab?.dirty && !await settle_unsaved(tab)) return
-    const path = tab?.path
-    if (path) void unwatch_file(path)
+    if (tab?.kind === 'editor' && tab.dirty && !await settle_unsaved(tab)) return
+    if (tab && is_document(tab)) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
   // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작한다(원래 세션은 끝난다)
@@ -96,16 +96,16 @@ export function App() {
   const detach_current = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
     if (!tab || tab.kind === 'settings') return
-    if (tab.dirty) { setError(`${tab.name} 에 저장하지 않은 변경이 있어 분리하지 않았습니다. 먼저 저장하세요.`); return }
+    if (tab.kind === 'editor' && tab.dirty) { setError(`${tab.name} 에 저장하지 않은 변경이 있어 분리하지 않았습니다. 먼저 저장하세요.`); return }
     const cwd = tab.kind === 'terminal' ? await cwdReaders.current[id]?.().catch(() => null) ?? '' : ''
     try {
-      await detach_tab(tab.kind, tab.profileId, tab.path ?? '', cwd)
+      await detach_tab(tab.kind, tab.kind === 'terminal' ? tab.profileId : '', is_document(tab) ? tab.path : '', cwd)
     } catch (e) {
       setError(`${tab.name} 을 새 창으로 열지 못했습니다: ${e}`)
       return
     }
     // 모든 탭이 같은 방식이다: 새 창에서 열고 원래 탭은 닫는다. 터미널은 실행 중이던 세션이 끝나고 새 창에서 새로 시작한다
-    if (tab.path) void unwatch_file(tab.path)
+    if (is_document(tab)) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
   const persist = async (next: Settings) => {
@@ -168,7 +168,7 @@ export function App() {
   // 문서 탭에서 연 팔레트의 History 는 마지막으로 쓰던 터미널 탭의 프로파일 기록을 쓴다
   const read_last_history = () => {
     const tab = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
-    return tab ? read_history(tab.profileId) : []
+    return tab?.kind === 'terminal' ? read_history(tab.profileId) : []
   }
   const insert_into_terminal = (text: string) => {
     const target = state.tabs.find(t => t.id === lastTerminal.current) ?? state.tabs.find(t => t.kind === 'terminal')
@@ -355,7 +355,7 @@ export function App() {
             style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<FileText size={13} />} title={tab.name}
             on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
             on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
-            <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
+            <MarkdownPane text={tab.text} path={tab.path} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openFile.current(path)} pin_start={mdPinned}
              
               appearance={sized(tab.id, mdAppearance)} md_theme={mdOwn.mdTheme} />
@@ -366,7 +366,7 @@ export function App() {
             style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<FileCode size={13} />} title={tab.name} dirty={tab.dirty}
             on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
             on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
-            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
+            <EditorPane path={tab.path} text={tab.text} rev={tab.rev} eol={tab.eol} bom={tab.bom} encoding={tab.encoding} large={tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={sized(tab.id, edAppearance)} json_theme={shown.profiles[json_id]?.jsonTheme}
               busy_style={shown.busyStyle} busy_tone={shown.busyTone}
