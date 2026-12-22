@@ -26,6 +26,7 @@ type Props = {
   focused: boolean
   searchRequest: number
   appearance: Appearance
+  json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
   on_dirty: (dirty: boolean) => void
   on_save: (text: string) => Promise<boolean>  // 취소(표현할 수 없는 글자 등)하면 false
   on_encoding: (encoding: string) => void
@@ -36,7 +37,7 @@ type Props = {
 }
 
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -48,7 +49,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
-  const vars = useMemo(() => editor_vars(appearance), [appearance])
+  const vars = useMemo(() => editor_vars(appearance, json_theme), [appearance, json_theme])
 
   const set_dirty = (value: boolean) => {
     if (dirtyRef.current === value) return

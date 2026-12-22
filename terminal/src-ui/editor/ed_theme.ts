@@ -1,32 +1,30 @@
 import type { CSSProperties } from 'react'
 import { EditorView, HighlightStyle, syntaxHighlighting, tags as t } from 'codemirror'
-import type { Appearance } from '../settings'
+import { find_json_theme, type Appearance } from '../settings'
 import { is_dark, mix } from '../markdown/md_theme'
-import { resolve_theme } from '../terminal/appearance'
 
-// 편집기 색은 모두 CSS 변수로 받는다. 글꼴·색 구성표가 바뀌어도 편집기를 다시 만들지 않고 변수만 바꾼다
-export function editor_vars(a: Appearance): CSSProperties {
-  const th = resolve_theme(a)
-  const bg = th.background ?? '#1e1e1e', fg = th.foreground ?? '#cccccc'
+// 편집기 색은 모두 CSS 변수로 받는다. 글꼴·색 테마가 바뀌어도 편집기를 다시 만들지 않고 변수만 바꾼다
+export function editor_vars(a: Appearance, theme_name?: string): CSSProperties {
+  const t = find_json_theme(theme_name)
+  const { bg, fg } = t
   const dark = is_dark(bg)
-  const pick = (bright: string | undefined, normal: string | undefined, fallback: string) => (dark ? bright : normal) ?? fallback
   return {
     ['--ed-bg' as string]: bg,
     ['--ed-fg' as string]: fg,
     ['--ed-font' as string]: a.fontFamily,
     ['--ed-size' as string]: `${a.fontSize}px`,
     ['--ed-weight' as string]: String(a.fontWeight),
-    ['--ed-cursor' as string]: th.cursor ?? fg,
-    ['--ed-sel' as string]: th.selectionBackground ?? '#ffffff60',
+    ['--ed-cursor' as string]: t.cursor ?? fg,
+    ['--ed-sel' as string]: t.sel ?? mix(bg, fg, .25),
     ['--ed-line' as string]: mix(bg, fg, .07),
     ['--ed-panel' as string]: mix(bg, dark ? '#ffffff' : '#000000', .08),
     ['--ed-gutter-fg' as string]: mix(fg, bg, .55),
-    ['--ed-str' as string]: pick(th.brightGreen, th.green, '#6a9955'),
-    ['--ed-num' as string]: pick(th.brightYellow, th.yellow, '#b5cea8'),
-    ['--ed-bool' as string]: pick(th.brightBlue, th.blue, '#569cd6'),
-    ['--ed-prop' as string]: pick(th.brightCyan, th.cyan, '#9cdcfe'),
-    ['--ed-com' as string]: mix(fg, bg, .5),
-    ['--ed-punct' as string]: mix(fg, bg, .3),
+    ['--ed-str' as string]: t.str,
+    ['--ed-num' as string]: t.num,
+    ['--ed-bool' as string]: t.bool,
+    ['--ed-prop' as string]: t.key,
+    ['--ed-com' as string]: t.com,
+    ['--ed-punct' as string]: fg,
   }
 }
 

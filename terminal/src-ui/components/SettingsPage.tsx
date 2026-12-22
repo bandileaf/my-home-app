@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -337,9 +337,9 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
   // 전체 설정의 "모양"
   const global_appearance = (
     <AppearanceEditor fonts={fonts} value={draft}
-      is_set={key => key !== 'mdTheme' && draft[key] !== default_settings[key]}
+      is_set={key => key !== 'mdTheme' && key !== 'jsonTheme' && draft[key] !== default_settings[key]}
       on_change={change => patch(change)}
-      on_reset={keys => patch(Object.fromEntries(keys.filter(k => k !== 'mdTheme').map(k => [k, default_settings[k as keyof Appearance]])))} />
+      on_reset={keys => patch(Object.fromEntries(keys.filter(k => k !== 'mdTheme' && k !== 'jsonTheme').map(k => [k, default_settings[k as keyof Appearance]])))} />
   )
   // 프로필의 "모양": 자기 값이 없으면 전체 설정 값을 보여준다
   const scoped_appearance = () => (
@@ -411,6 +411,8 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         ])}
         <AppearanceEditor key={`json-${revision}`} fonts={fonts} json
           value={resolve_appearance(json_defaults, json_own)}
+          json_theme={json_own.jsonTheme ?? json_theme_default}
+          on_json_theme={name => patch_profile(json_id, { jsonTheme: name === json_theme_default ? undefined : name })}
           is_set={key => json_own[key] !== undefined}
           on_change={change => patch_profile(json_id, change)}
           on_reset={keys => patch_profile(json_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />

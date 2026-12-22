@@ -142,9 +142,11 @@ npm run build:exe   # → release/family_terminal.exe
 최소화 버튼 왼쪽의 토글 버튼으로 모드를 바꾼다. 항상 Tab 모드로 시작한다.
 
 - **Tab 모드**: 선택한 탭 하나를 전체 화면으로 표시
-- **Split 모드**: 탭 줄이 사라지고, 열려 있는 탭들(설정 포함)이 한 화면에 자동 배치된다 (2개 = 좌우, 3개 = 위 2 + 아래 1, 4개 = 2×2). 새 터미널 탭은 열 수 없고(`Ctrl+,` 설정은 열림), 탭이 모두 닫히면 Tab 모드로 돌아온다. 칸의 제목줄을 다른 칸으로 끌어 놓으면 두 칸의 자리가 바뀌고, 끄는 동안 나타나는 상하좌우 점선 영역에 놓으면 그 칸이 해당 변을 통째로 차지한다
+- **Split 모드**: 탭 줄이 사라지고, 열려 있는 탭들(설정 포함)이 한 화면에 자동 배치된다 (2개 = 좌우, 3개 = 위 2 + 아래 1, 4개 = 2×2). 새 터미널 탭은 열 수 없고(`Ctrl+,` 설정은 열림), 탭이 모두 닫히면 Tab 모드로 돌아온다. 칸마다 제목줄 오른쪽의 X 로 그 칸(탭)을 닫는다. 칸의 제목줄을 다른 칸으로 끌어 놓으면 두 칸의 자리가 바뀌고, 끄는 동안 나타나는 상하좌우 점선 영역에 놓으면 그 칸이 해당 변을 통째로 차지한다
 
 모니터가 2개 이상이면 모드 버튼 옆의 `⇄` 버튼으로 창을 다음 모니터로 옮길 수 있다.
+
+**실행 인수**: `family_terminal.exe [--profile 프로필아이디] [파일 …]`. `--profile` 로 처음에 열 프로필을 정하고(없으면 `defaultProfile`, `startup` 이 `none` 이면 탭 없이 시작), 파일 경로를 넘기면 확장자에 따라 마크다운 미리보기·JSON 편집기 탭으로 연다(확장자 목록은 아래 `profiles.markdown`·`profiles.json`). 상대 경로는 실행한 폴더 기준이다.
 
 **탭을 새 창으로 떼어내기** (Tab 모드): 탭을 탭 줄 아래로 50px 이상 끌어내거나 창 밖으로 끌어 놓으면, 놓은 자리에 새 창이 뜬다. 새 창은 `family_terminal.exe` 를 한 번 더 실행한 **독립 프로세스**라서 원래 창을 닫아도 계속 실행된다. 끄는 도중 Esc 로 취소한다. 설정 탭과 탭이 하나뿐일 때는 떼어낼 수 없다.
 
@@ -153,7 +155,7 @@ npm run build:exe   # → release/family_terminal.exe
 | 마크다운, JSON | 같은 파일을 연다 (저장하지 않은 변경이 있는 JSON 탭은 떼어내지 않고 먼저 저장하라고 알린다) | 닫는다 |
 | 터미널 | 같은 프로필을 **같은 폴더에서 새 세션으로** 시작한다. 실행 중인 세션은 프로세스 사이로 옮길 수 없다 | 닫는다 (실행 중이던 세션은 끝난다) |
 
-새 창을 여는 데 쓰는 내부용 실행 인수: `--detached`(기본 프로필 탭을 만들지 않고 넘긴 탭만 연다), `--pos x,y`(창을 둘 화면 위치, 실제 픽셀), `--cwd 폴더`(터미널이 시작할 폴더). `--profile 아이디` 와 파일 경로는 기존과 같다. 설정 파일 키는 늘지 않는다.
+새 창을 여는 데 쓰는 내부용 실행 인수: `--detached`(기본 프로필 탭을 만들지 않고 넘긴 탭만 연다), `--pos x,y`(창을 둘 화면 위치, 실제 픽셀), `--cwd 폴더`(터미널이 시작할 폴더). `--profile`·파일 경로는 위와 같다. 설정 파일 키는 늘지 않는다.
 
 | 조작 | 키 |
 |------|----|
@@ -167,6 +169,8 @@ npm run build:exe   # → release/family_terminal.exe
 ### terminal-settings.json
 
 설정 화면에서 바꾼 색, 글꼴, 아이콘, 탭 제목, 탭 색은 바로 적용되어 보이고, `저장`해야 파일에 남는다.
+
+창은 하나씩 별도 프로세스라서, 각 창이 이 파일이 있는 폴더를 지켜보다가 다른 창이 저장해 파일이 바뀌면 다시 읽어 자기 화면에 적용한다(내가 저장한 것은 같은 내용이라 건너뛴다). 설정 탭이 열려 있는 창은 편집 중인 값을 덮어쓰지 않도록 그 탭을 닫을 때 반영한다. 이미 시작한 터미널 세션의 시작 폴더·환경변수처럼 세션이 시작될 때 정해진 값은 바뀌지 않는다. 같은 파일을 여러 창이 저장하면 나중에 저장한 쪽이 파일 전체를 쓴다.
 
 exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settings.json` 과는 별개다.
 
@@ -218,7 +222,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 
 #### `profiles.markdown` (마크다운 보기)
 
-마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 문서 탭이 활성이면 터미널 대신 이 프로필의 크기가 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight`, `scheme`, `foreground`, `background`, `selectionBackground` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400, `Dark+`)을 쓴다.
+마크다운 문서 탭의 모양을 정하는 예약된 프로필이다. 새 탭 목록에는 나오지 않고 설정의 "마크다운" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 문서 탭이 활성이면 터미널 대신 이 프로필의 크기가 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이지만, 값이 없으면 터미널이 아니라 마크다운 기본값(맑은 고딕 계열, 14, 400)을 쓴다. 문서의 색은 터미널 색 구성표가 아니라 아래 `mdTheme`(문서)과 `codeTheme`(코드 블록)으로 따로 고르며, 설정의 "마크다운" 페이지에서 고른다. `foreground`·`background` 는 `mdTheme` 의 글자색·배경색을 덮어쓰는 값으로 파일에만 쓸 수 있고 설정 화면에는 없다.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
@@ -229,11 +233,13 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 
 #### `profiles.json` (JSON 편집 탭)
 
-JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 모양과 여는 확장자는 예약된 프로필 `profiles.json` 으로 정하며, 새 탭 목록에는 나오지 않고 설정의 "JSON" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 편집기 탭이 활성이면 터미널·마크다운이 아니라 이 프로필의 크기만 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight`, `scheme`, `foreground`, `background`, `selectionBackground` 는 터미널 프로필과 같은 뜻이며, 값이 없으면 JSON 기본값(`Consolas, D2Coding, Malgun Gothic, monospace`, 14, 400, `VS Code`)을 쓴다. JSON 문법 색(문자열·숫자·키·`true`/`false`)은 고른 색 구성표의 색에서 뽑아 쓴다.
+JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으로 열면 편집기 탭(CodeMirror 6)으로 열린다. 모양과 여는 확장자는 예약된 프로필 `profiles.json` 으로 정하며, 새 탭 목록에는 나오지 않고 설정의 "JSON" 페이지로 바꾼다. 글꼴 크기는 글꼴 크기 키(`fontIncrease`·`fontDecrease`·`fontReset`)로도 바꾸며, 편집기 탭이 활성이면 터미널·마크다운이 아니라 이 프로필의 크기만 1pt씩 바뀐다. `fontFamily`, `fontSize`, `fontWeight` 는 터미널 프로필과 같은 뜻이며, 값이 없으면 JSON 기본값(`Consolas, D2Coding, Malgun Gothic, monospace`, 14, 400)을 쓴다. 배경·글자·JSON 문법 색(키·문자열·숫자·`true`/`false`·주석)은 아래 `jsonTheme` 으로 고르며, 터미널 색 구성표와는 따로 정한다.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `extensions` | `string[]` | JSON 편집기로 여는 확장자(점 없이, 소문자). 기본 `["json", "jsonc", "jsonl", "ndjson"]`. 값이 하나인 파일도, 값이 여러 개 이어진 파일(`.jsonl` 등)도 같은 방식으로 연다 |
+
+| `jsonTheme` | 문자열 | 편집기의 색 테마(VS Code 테마 파일의 JSON 토큰 색, vendor/vscode-themes 참고). 터미널용 `scheme`·`foreground`·`background`·`selectionBackground` 는 JSON 에 쓰이지 않는다(있어도 지워진다). 기본 `vscode-dark`. 값: `vscode-dark`, `github-dark`, `one-dark-pro`, `monokai`(어두움) / `vscode-light`, `github-light`, `solarized-light`(밝음) |
 
 같은 확장자가 마크다운 목록에도 있으면 마크다운이 이긴다. 이 목록에 없는 확장자(`.txt` 등)는 열지 않는다.
 

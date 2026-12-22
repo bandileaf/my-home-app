@@ -541,7 +541,7 @@ export function App() {
             )}
             <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance} json_theme={shown.profiles[json_id]?.jsonTheme}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
                 const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: true })

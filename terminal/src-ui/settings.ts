@@ -40,6 +40,7 @@ export type ProfileSettings = ProfileOptions & {
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
   pinToolbar?: false // 마크다운 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
+  jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-dark
   mdTheme?: string // 마크다운 전용: 문서의 색 테마(md_themes 의 이름). 기본 github-dark
   codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
   extensions?: string[] // 마크다운·JSON 전용: 이 보기로 여는 파일 확장자 (점 없이). 기본은 아래 *_extensions_default
@@ -48,7 +49,7 @@ export type ProfileSettings = ProfileOptions & {
 export const markdown_id = 'markdown'
 export const json_id = 'json'
 // JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
-export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground'] as const
+export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'jsonTheme'] as const
 // 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
 export const json_extensions_default = ['json', 'jsonc', 'jsonl', 'ndjson']
@@ -69,6 +70,23 @@ export const md_theme_default = 'github-dark'
 // 이름에 맞는 문서 테마. 이름이 없거나 모르는 값이면 기본 테마 (목록 순서와 상관없다)
 export function find_md_theme(name: string | undefined): MdTheme {
   return md_themes.find(t => t.value === name) ?? md_themes.find(t => t.value === md_theme_default)!
+}
+// JSON 편집기의 색 테마. 색은 각 테마의 VS Code 테마 파일에서 JSON 토큰(키, 문자열, 숫자, true/false/null, 주석)에 적용되는 값을 그대로 옮겼다
+// (VS Code 기본 테마: microsoft/vscode, GitHub: primer/github-vscode-theme, One Dark Pro: Binaryify/OneDark-Pro. 모두 MIT, vendor/vscode-themes 참고).
+// cursor, sel 이 테마에 없으면 글자색과 배경색에서 계산한다
+export type JsonTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; key: string; str: string; num: string; bool: string; com: string; cursor?: string; sel?: string }
+export const json_themes: JsonTheme[] = [
+  { value: 'vscode-dark', label: 'VS Code Dark+', dark: true, bg: '#1e1e1e', fg: '#d4d4d4', key: '#9cdcfe', str: '#ce9178', num: '#b5cea8', bool: '#569cd6', com: '#6a9955' },
+  { value: 'vscode-light', label: 'VS Code Light+', dark: false, bg: '#ffffff', fg: '#000000', key: '#0451a5', str: '#a31515', num: '#098658', bool: '#0000ff', com: '#008000' },
+  { value: 'github-dark', label: 'GitHub Dark', dark: true, bg: '#24292e', fg: '#e1e4e8', key: '#79b8ff', str: '#9ecbff', num: '#79b8ff', bool: '#79b8ff', com: '#6a737d', cursor: '#c8e1ff', sel: '#3392ff44' },
+  { value: 'github-light', label: 'GitHub Light', dark: false, bg: '#ffffff', fg: '#24292e', key: '#005cc5', str: '#032f62', num: '#005cc5', bool: '#005cc5', com: '#6a737d', cursor: '#044289', sel: '#0366d625' },
+  { value: 'one-dark-pro', label: 'One Dark Pro', dark: true, bg: '#282c34', fg: '#abb2bf', key: '#e06c75', str: '#98c379', num: '#d19a66', bool: '#56b6c2', com: '#7f848e', cursor: '#528bff', sel: '#67769660' },
+  { value: 'monokai', label: 'Monokai', dark: true, bg: '#272822', fg: '#f8f8f2', key: '#66d9ef', str: '#cfcfc2', num: '#ae81ff', bool: '#ae81ff', com: '#88846f', cursor: '#f8f8f0', sel: '#878b9180' },
+  { value: 'solarized-light', label: 'Solarized Light', dark: false, bg: '#fdf6e3', fg: '#657b83', key: '#859900', str: '#2aa198', num: '#d33682', bool: '#b58900', com: '#93a1a1', cursor: '#657b83', sel: '#eee8d5' },
+]
+export const json_theme_default = 'vscode-dark'
+export function find_json_theme(name: string | undefined): JsonTheme {
+  return json_themes.find(t => t.value === name) ?? json_themes.find(t => t.value === json_theme_default)!
 }
 // 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css). bg, fg 는 그 CSS 의 .hljs 색 (선택기 칩 색칠용)
 export const code_themes = [
@@ -177,7 +195,9 @@ function normalize_profile(raw: unknown, id: string): ProfileSettings {
     if (list && (list.length !== fallback.length || list.some((e, i) => e !== fallback[i]))) out.extensions = list
   }
   if (md_themes.some(t => t.value === r.mdTheme) && r.mdTheme !== md_theme_default) out.mdTheme = r.mdTheme as string
+  if (json_themes.some(t => t.value === r.jsonTheme) && r.jsonTheme !== json_theme_default) out.jsonTheme = r.jsonTheme as string
   if (id === markdown_id) { delete out.scheme; delete out.selectionBackground } // 마크다운은 터미널 색 구성표를 쓰지 않는다
+  if (id === json_id) { delete out.scheme; delete out.foreground; delete out.background; delete out.selectionBackground } // JSON 은 색 테마(jsonTheme)로 정한다
   if (code_themes.some(t => t.value === r.codeTheme) && r.codeTheme !== code_theme_default) out.codeTheme = r.codeTheme as string
   if (quick_palettes.includes(r.quickPalette as QuickPalette) && r.quickPalette !== 'off') out.quickPalette = r.quickPalette as QuickPalette
   return out
@@ -303,7 +323,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 // 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'codeTheme',
+  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {

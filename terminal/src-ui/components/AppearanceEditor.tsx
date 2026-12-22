@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import hljs from 'highlight.js'
 import { ChevronDown, ChevronUp, Undo2 } from 'lucide-react'
 import type { FontFamily } from '../bridge'
-import { code_themes, find_md_theme, md_themes, type Appearance, type CursorStyle } from '../settings'
+import { code_themes, find_json_theme, find_md_theme, json_themes, md_themes, type Appearance, type CursorStyle } from '../settings'
 import { resolve_theme } from '../terminal/appearance'
 import { scheme_names, schemes } from '../terminal/theme'
 import { md_style } from '../markdown/md_theme'
@@ -11,14 +11,16 @@ import { FontCombo } from './FontCombo'
 
 type Props = {
   value: Appearance
-  is_set: (key: keyof Appearance | 'mdTheme') => boolean
+  is_set: (key: keyof Appearance | 'mdTheme' | 'jsonTheme') => boolean
   on_change: (change: Partial<Appearance>) => void
-  on_reset: (keys: (keyof Appearance | 'mdTheme')[]) => void
+  on_reset: (keys: (keyof Appearance | 'mdTheme' | 'jsonTheme')[]) => void
   fonts: FontFamily[]
   markdown?: boolean // 마크다운 프로필: 미리보기를 문서 모양으로, 커서 항목은 숨긴다
   json?: boolean // JSON 프로필: 미리보기를 JSON 편집기 모양으로, 커서 항목은 숨긴다
   md_theme?: string // 마크다운 프로필: 문서 색 테마 (터미널 색 구성표 대신 쓴다)
   on_md_theme?: (name: string) => void
+  json_theme?: string // JSON 프로필: 편집기 색 테마 (터미널 색 구성표 대신 쓴다)
+  on_json_theme?: (name: string) => void
   code_theme?: string // 마크다운 프로필: 코드 블록 색 테마 (색 구성표 옆에 같이 고른다)
   on_code_theme?: (name: string) => void
 }
@@ -99,10 +101,10 @@ const code_samples = [
 ]
 
 // JSON 편집기와 같은 색(편집기가 쓰는 변수)으로 그린 예시
-function JsonPreview({ value }: { value: Appearance }) {
+function JsonPreview({ value, json_theme }: { value: Appearance; json_theme?: string }) {
   const c = (name: string, text: string) => <span style={{ color: `var(--ed-${name})` }}>{text}</span>
   return (
-    <div className="json-preview" style={editor_vars(value)}>
+    <div className="json-preview" style={editor_vars(value, json_theme)}>
       {c('punct', '{')}{'\n  '}{c('com', '// 주석 예시')}{'\n  '}{c('prop', '"name"')}{c('punct', ': ')}{c('str', '"family"')}{c('punct', ',')}{'\n  '}
       {c('prop', '"size"')}{c('punct', ': ')}{c('num', '14')}{c('punct', ',')}{'\n  '}{c('prop', '"active"')}{c('punct', ': ')}{c('bool', 'true')}{c('punct', ',')}{'\n  '}
       {c('prop', '"tags"')}{c('punct', ': [')}{c('str', '"가나다"')}{c('punct', ', ')}{c('str', '"abc"')}{c('punct', ']')}{'\n'}{c('punct', '}')}
@@ -161,7 +163,7 @@ function NumberInput({ field, value, step, placeholder, on_commit }:
   )
 }
 
-export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown, json, md_theme, on_md_theme, code_theme, on_code_theme }: Props) {
+export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, markdown, json, md_theme, on_md_theme, json_theme, on_json_theme, code_theme, on_code_theme }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false)
   const theme = resolve_theme(value)
   const md = find_md_theme(md_theme)
@@ -175,7 +177,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
     selectionBackground: { label: '선택 배경', color: value.selectionBackground ?? schemes[value.scheme].selectionBackground },
   }
 
-  const reset = (...keys: (keyof Appearance | 'mdTheme')[]) => keys.some(is_set) && (
+  const reset = (...keys: (keyof Appearance | 'mdTheme' | 'jsonTheme')[]) => keys.some(is_set) && (
     <button className="reset" title="기본값으로 되돌리기" data-reset={keys[0]}
       onClick={e => { e.stopPropagation(); on_reset(keys) }}><Undo2 size={14} /></button>
   )
@@ -190,22 +192,24 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
     <div className="card expander">
       <div className="expander-head static">
         <div className="card-text">
-          <b>{markdown ? '테마' : '색 구성표'}{markdown ? reset('mdTheme', 'foreground', 'background') : reset('scheme', 'foreground', 'background', 'selectionBackground')}</b>
-          <small>{markdown ? '문서의 색 테마(왼쪽)와 코드 블록의 색 테마(오른쪽)입니다.' : '확장하여 전경, 배경 및 선택 배경을 재정의합니다.'}</small>
+          <b>{markdown || json ? '테마' : '색 구성표'}{markdown ? reset('mdTheme', 'foreground', 'background') : json ? reset('jsonTheme') : reset('scheme', 'foreground', 'background', 'selectionBackground')}</b>
+          <small>{markdown ? '문서의 색 테마(왼쪽)와 코드 블록의 색 테마(오른쪽)입니다.' : json ? 'JSON 편집기의 색 테마입니다.' : '확장하여 전경, 배경 및 선택 배경을 재정의합니다.'}</small>
         </div>
         {markdown
           ? on_md_theme && <ColorPicker items={md_themes} value={md.value} on_pick={on_md_theme} field="mdTheme" title="문서 색 테마" />
-          : <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />}
+          : json
+            ? on_json_theme && <ColorPicker items={json_themes} value={find_json_theme(json_theme).value} on_pick={on_json_theme} field="jsonTheme" title="JSON 색 테마" />
+            : <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />}
         {markdown && code_theme !== undefined && on_code_theme && (
           <ColorPicker items={code_themes} value={code_theme} on_pick={on_code_theme} field="codeTheme" title="코드 색 테마" />
         )}
-        {!markdown && (
+        {!markdown && !json && (
           <button data-field="colors" title="색 재정의" onClick={() => setColorsOpen(v => !v)}>
             {colorsOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
           </button>
         )}
       </div>
-      {colorsOpen && !markdown && (
+      {colorsOpen && !markdown && !json && (
         <div className="expander-body colors">
           {(Object.keys(colors) as ('foreground' | 'background' | 'selectionBackground')[]).map(key => (
             <label key={key}>
@@ -224,7 +228,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
   return (
     <div className="appearance">
       {markdown && scheme_card}
-      {markdown ? <MarkdownPreview value={value} md_theme={md_theme} /> : json ? <JsonPreview value={value} /> : <Preview value={value} />}
+      {markdown ? <MarkdownPreview value={value} md_theme={md_theme} /> : json ? <JsonPreview value={value} json_theme={json_theme} /> : <Preview value={value} />}
       <h2>텍스트</h2>
       {!markdown && scheme_card}
       {row('fontFamily', '글꼴 스타일', '쉼표(,)로 이어 적으면 왼쪽부터 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어갑니다.',
