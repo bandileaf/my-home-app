@@ -240,7 +240,7 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 | `extensions` | `string[]` | JSON 편집기로 여는 확장자(점 없이, 소문자). 기본 `["json", "jsonc", "jsonl", "ndjson"]`. 값이 하나인 파일도, 값이 여러 개 이어진 파일(`.jsonl` 등)도 같은 방식으로 연다 |
 
 | `pinToolbar` | `false` | `false` 면 시작할 때 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정. 도구 줄의 핀 버튼으로도 바꾸며, 모든 JSON 탭이 같이 쓴다 |
-| `jsonTheme` | 문자열 | 편집기의 색 테마(VS Code 테마 파일의 JSON 토큰 색, vendor/vscode-themes 참고). 터미널용 `scheme`·`foreground`·`background`·`selectionBackground` 는 JSON 에 쓰이지 않는다(있어도 지워진다). 기본 `vscode-dark`. 값: `vscode-dark`, `github-dark`, `one-dark-pro`, `monokai`(어두움) / `vscode-light`, `github-light`, `solarized-light`(밝음) |
+| `jsonTheme` | 문자열 | 편집기의 색 테마(VS Code 테마 파일의 JSON 토큰 색, vendor/vscode-themes 참고). 터미널용 `scheme`·`foreground`·`background`·`selectionBackground` 는 JSON 에 쓰이지 않는다(있어도 지워진다). 기본 `vscode-dark`. 값: `vscode-2026-dark`(VS Code 의 새 기본 "VS Code Dark"), `vscode-dark`(Dark+), `github-dark`, `one-dark-pro`, `monokai`(어두움) / `vscode-light`, `github-light`, `solarized-light`(밝음) |
 
 같은 확장자가 마크다운 목록에도 있으면 마크다운이 이긴다. 이 목록에 없는 확장자(`.txt` 등)는 열지 않는다.
 

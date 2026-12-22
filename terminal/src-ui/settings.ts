@@ -72,10 +72,11 @@ export function find_md_theme(name: string | undefined): MdTheme {
   return md_themes.find(t => t.value === name) ?? md_themes.find(t => t.value === md_theme_default)!
 }
 // JSON 편집기의 색 테마. 색은 각 테마의 VS Code 테마 파일에서 JSON 토큰(키, 문자열, 숫자, true/false/null, 주석)에 적용되는 값을 그대로 옮겼다
-// (VS Code 기본 테마: microsoft/vscode, GitHub: primer/github-vscode-theme, One Dark Pro: Binaryify/OneDark-Pro. 모두 MIT, vendor/vscode-themes 참고).
+// (VS Code 기본 테마(Dark 는 2026 Dark, 나머지는 Dark+/Light+ 등): microsoft/vscode, GitHub: primer/github-vscode-theme, One Dark Pro: Binaryify/OneDark-Pro. 모두 MIT, vendor/vscode-themes 참고).
 // cursor, sel 이 테마에 없으면 글자색과 배경색에서 계산한다
 export type JsonTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; key: string; str: string; num: string; bool: string; com: string; cursor?: string; sel?: string }
 export const json_themes: JsonTheme[] = [
+  { value: 'vscode-2026-dark', label: 'VS Code Dark', dark: true, bg: '#121314', fg: '#bbbebf', key: '#7ee787', str: '#a5d6ff', num: '#b5cea8', bool: '#569cd6', com: '#8b949e', cursor: '#bbbebf', sel: '#276782dd' },
   { value: 'vscode-dark', label: 'VS Code Dark+', dark: true, bg: '#1e1e1e', fg: '#d4d4d4', key: '#9cdcfe', str: '#ce9178', num: '#b5cea8', bool: '#569cd6', com: '#6a9955' },
   { value: 'vscode-light', label: 'VS Code Light+', dark: false, bg: '#ffffff', fg: '#000000', key: '#0451a5', str: '#a31515', num: '#098658', bool: '#0000ff', com: '#008000' },
   { value: 'github-dark', label: 'GitHub Dark', dark: true, bg: '#24292e', fg: '#e1e4e8', key: '#79b8ff', str: '#9ecbff', num: '#79b8ff', bool: '#79b8ff', com: '#6a737d', cursor: '#c8e1ff', sel: '#3392ff44' },
