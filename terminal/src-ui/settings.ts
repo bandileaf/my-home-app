@@ -56,10 +56,11 @@ export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight',
 // 마크다운 문서의 색 테마 (github-markdown-css 5.9.0, MIT. vendor/github-markdown-css 참고). 터미널 색 구성표와는 별개다
 export type MdTheme = { value: string; label: string; dark: boolean; bg: string; fg: string; link: string; line: string; code: string; pre: string; dim: string; sel: string }
 export const md_themes: MdTheme[] = [
+  { value: 'github-light', label: 'GitHub Light', dark: false, bg: '#ffffff', fg: '#1f2328', link: '#0969da', line: '#d1d9e0', code: '#818b981f', pre: '#f6f8fa', dim: '#59636e', sel: '#0969da33' },
   { value: 'github-dark', label: 'GitHub Dark', dark: true, bg: '#0d1117', fg: '#f0f6fc', link: '#4493f8', line: '#3d444d', code: '#656c7633', pre: '#151b23', dim: '#9198a1', sel: '#4493f84d' },
   { value: 'github-dark-dimmed', label: 'GitHub Dark Dimmed', dark: true, bg: '#212830', fg: '#f0f6fc', link: '#478be6', line: '#3d444d', code: '#656c7633', pre: '#262c36', dim: '#9198a1', sel: '#478be64d' },
   { value: 'github-dark-high-contrast', label: 'GitHub Dark High Contrast', dark: true, bg: '#010409', fg: '#ffffff', link: '#74b9ff', line: '#b7bdc8', code: '#212830', pre: '#151b23', dim: '#b7bdc8', sel: '#74b9ff4d' },
-  { value: 'github-light', label: 'GitHub Light', dark: false, bg: '#ffffff', fg: '#1f2328', link: '#0969da', line: '#d1d9e0', code: '#818b981f', pre: '#f6f8fa', dim: '#59636e', sel: '#0969da33' },
+  { value: 'github-light-high-contrast', label: 'GitHub Light High Contrast', dark: false, bg: '#ffffff', fg: '#0e1116', link: '#0349b4', line: '#454c54', code: '#818b981f', pre: '#f6f8fa', dim: '#4b535d', sel: '#0349b433' },
 ]
 export const md_theme_default = 'github-dark'
 // 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css)

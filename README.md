@@ -215,7 +215,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settin
 |----|------|------|
 | `pinToolbar` | `false` | `false` 면 시작할 때 문서 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정 |
 | `extensions` | `string[]` | 마크다운 미리보기로 여는 파일 확장자(점 없이, 소문자). 기본 `["md", "markdown"]`. 끌어다 놓기·실행 인수·명령 팔레트 Open 에 같이 쓰인다. 설정의 "마크다운" 페이지에서 쉼표로 이어 쓴다 |
-| `mdTheme` | 문자열 | 문서의 색 테마(github-markdown-css 의 색). 터미널용 `scheme` 은 마크다운에 쓰이지 않는다(있어도 지워진다). 기본 `github-dark`. 값: `github-dark`, `github-dark-dimmed`, `github-dark-high-contrast`(어두움) / `github-light`(밝음). `foreground`·`background` 키로 테마 색을 덮을 수는 있지만 설정 화면에는 없다 |
+| `mdTheme` | 문자열 | 문서의 색 테마(github-markdown-css 의 색). 터미널용 `scheme` 은 마크다운에 쓰이지 않는다(있어도 지워진다). 기본 `github-dark`. 값(설정 화면의 순서): `github-light`, `github-dark`(기본), `github-dark-dimmed`, `github-dark-high-contrast`, `github-light-high-contrast`. `foreground`·`background` 키로 테마 색을 덮을 수는 있지만 설정 화면에는 없다 |
 | `codeTheme` | 문자열 | 코드 블록의 색 테마(highlight.js 기본 테마). 문서 색 테마와는 따로 고른다. 기본 `github-dark`. 값: `github-dark`, `atom-one-dark`, `monokai`, `vs2015`, `nord`, `tokyo-night-dark`(어두움) / `github`, `atom-one-light`, `vs`, `intellij-light`(밝음) |
 
 #### `profiles.json` (JSON 편집 탭)
