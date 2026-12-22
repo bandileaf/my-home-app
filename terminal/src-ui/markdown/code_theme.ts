@@ -1,4 +1,4 @@
-import { code_theme_default, code_themes } from '../settings'
+import { code_theme_default, code_themes } from '../themes'
 
 // 테마 CSS 는 전역 .hljs 규칙이라 하나만 켜 둔다. 고른 테마만 읽어서(vite ?inline) <style> 하나에 넣는다
 const sheets = import.meta.glob('../../vendor/highlight.js/styles/*.css', { query: '?inline', import: 'default' }) as Record<string, () => Promise<string>>

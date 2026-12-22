@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
-import { find_md_theme, type Appearance } from '../settings'
+import { type Appearance } from '../settings'
+import { find_md_theme } from '../themes'
 
 // 프로필의 모양(글꼴)과 마크다운 색 테마를 문서 스타일로 바꾼다. 전경·배경을 따로 정했으면 그 색을 쓴다
 export function md_style(a: Appearance, theme_name?: string): CSSProperties {
