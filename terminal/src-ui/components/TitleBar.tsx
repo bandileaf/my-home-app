@@ -6,10 +6,12 @@ import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 
 export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown' | 'editor'; profileId: string; name: string; text?: string; path?: string; missing?: string
+  cwd?: string // 터미널 탭이 시작할 폴더 (탭을 떼어내 연 창에서만)
   // editor 탭: 디스크에서 읽은 내용(text)과 줄 끝·BOM, 저장하지 않은 변경(dirty), 밖에서 바뀐 새 내용(external), 다시 읽기 번호(rev)
   eol?: 'crlf' | 'lf'; bom?: boolean; encoding?: string; large?: boolean; dirty?: boolean; external?: string; rev?: number }
 
-type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean }
+// out: 탭 줄 밖으로 끌려 나간 상태 (놓으면 새 창으로 분리). dy: 그때 아래로 끌린 거리
+type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean; out: boolean; dy: number }
 
 type Props = {
   tabs: TabInfo[]
@@ -24,6 +26,7 @@ type Props = {
   on_select: (id: number) => void
   on_close: (id: number) => void
   on_move: (from: number, to: number) => void
+  on_detach: (id: number) => void // 탭을 창 밖으로 끌어다 놓았다 (새 창으로 분리)
   on_new: (profileId?: string) => void
   on_mode: (mode: Mode) => void
   on_settings: () => void
@@ -49,13 +52,15 @@ export function TitleBar(p: Props) {
     const rects = [...stripRef.current!.querySelectorAll('.tab')].map(n => n.getBoundingClientRect())
     const from = p.tabs.findIndex(t => t.id === id)
     const self = rects[from]
-    const startX = e.clientX
+    const startX = e.clientX, startY = e.clientY
+    const detachable = p.tabs[from]?.kind !== 'settings' && p.tabs.length > 1
+    const strip_bottom = stripRef.current!.getBoundingClientRect().bottom
     let state: DragState | null = null
     let timer = 0
 
     const on_move = (ev: PointerEvent) => {
       const raw = ev.clientX - startX
-      if (!state && Math.abs(raw) < 5) return
+      if (!state && Math.hypot(raw, ev.clientY - startY) < 5) return
       if (!state) p.on_select(id)
       suppressClick.current = true
       const dx = Math.min(Math.max(raw, rects[0].left - self.left), rects[rects.length - 1].right - self.right)
@@ -66,10 +71,12 @@ export function TitleBar(p: Props) {
         if (i > from && self.right + dx > middle) to = Math.max(to, i)
         if (i < from && self.left + dx < middle) to = Math.min(to, i)
       })
-      state = { id, from, to, dx, width: self.width, settling: false }
+      // 탭 줄에서 아래로 충분히 벗어나거나 창 밖으로 나가면 분리할 수 있는 상태가 된다
+      const out = detachable && (ev.clientY > strip_bottom + 50 || ev.clientY < -10 || ev.clientX < 0 || ev.clientX > window.innerWidth)
+      state = { id, from, to: out ? from : to, dx, width: self.width, settling: false, out, dy: out ? Math.max(0, ev.clientY - strip_bottom) : 0 }
       setDrag(state)
     }
-    const detach = () => {
+    const remove_listeners = () => {
       window.removeEventListener('pointermove', on_move)
       window.removeEventListener('pointerup', on_up)
       window.removeEventListener('pointercancel', cancel)
@@ -77,7 +84,7 @@ export function TitleBar(p: Props) {
       window.removeEventListener('keydown', on_key, true)
     }
     const finish = () => {
-      detach()
+      remove_listeners()
       window.clearTimeout(timer)
       stopDrag.current = null
       setDrag(null)
@@ -90,8 +97,13 @@ export function TitleBar(p: Props) {
       finish()
     }
     const on_up = () => {
-      detach()
+      remove_listeners()
       if (!state) { finish(); return }
+      if (state.out) {
+        finish()
+        p.on_detach(id)
+        return
+      }
       const { to } = state
       const passed = to > from ? rects.slice(from + 1, to + 1) : rects.slice(to, from)
       const offset = passed.reduce((sum, r) => sum + r.width, 0) * Math.sign(to - from)
@@ -116,7 +128,7 @@ export function TitleBar(p: Props) {
     const style: React.CSSProperties = color ? { background: color } : {}
     if (!drag) return style
     if (tab.id === drag.id) {
-      return { ...style, transform: `translateX(${drag.dx}px)`, zIndex: 2, position: 'relative',
+      return { ...style, transform: `translate(${drag.dx}px, ${drag.dy}px)`, zIndex: 2, position: 'relative', opacity: drag.out ? .6 : 1,
         background: color ?? 'var(--active-bg, #0c0c0c)', transition: drag.settling ? 'transform 180ms ease' : 'none' }
     }
     let shift = 0

@@ -153,6 +153,20 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
             c.x >= p.x as f64 && c.x < (p.x + s.width as i32) as f64 && c.y >= p.y as f64 && c.y < (p.y + s.height as i32) as f64
         }).cloned()
     });
+    // 탭을 끌어다 놓아 만든 창은 놓은 자리에서 시작한다 (그 자리가 있는 모니터의 작업 영역 안으로 당긴다)
+    let args: Vec<String> = std::env::args().collect();
+    if let Some((px, py)) = read_start_position(&args) {
+        let at = monitors.iter().find(|m| {
+            let (p, s) = (m.position(), m.size());
+            px >= p.x && px < p.x + s.width as i32 && py >= p.y && py < p.y + s.height as i32
+        });
+        if let Some(monitor) = at {
+            window.set_position(tauri::PhysicalPosition::new(px - 80, py - 16)).map_err(text)?;
+            clamp_into_area(&window, *monitor.work_area())?;
+            window.show().map_err(text)?;
+            return window.set_focus().map_err(text);
+        }
+    }
     let target = under_cursor.or(window.primary_monitor().map_err(text)?).or_else(|| monitors.first().cloned());
     if let Some(monitor) = target {
         let area = *monitor.work_area();
@@ -167,6 +181,18 @@ fn show_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
     window.set_focus().map_err(text)
 }
 
+// "--이름 값" 꼴의 실행 인수에서 값을 읽는다
+fn read_arg_value(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+// "--pos x,y": 탭을 끌어다 놓은 화면 위치(실제 픽셀)
+fn read_start_position(args: &[String]) -> Option<(i32, i32)> {
+    let text = read_arg_value(args, "--pos")?;
+    let (x, y) = text.split_once(',')?;
+    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+}
+
 #[tauri::command]
 fn read_window_info() -> Value {
     let args: Vec<String> = std::env::args().collect();
@@ -179,7 +205,43 @@ fn read_window_info() -> Value {
         })
         .filter(|a| std::path::Path::new(a).is_file())
         .collect();
-    serde_json::json!({ "elevated": elevation::is_elevated(), "profile": profile, "files": files })
+    let cwd = read_arg_value(&args, "--cwd").filter(|d| std::path::Path::new(d).is_dir());
+    let detached = args.iter().any(|a| a == "--detached");
+    serde_json::json!({ "elevated": elevation::is_elevated(), "profile": profile, "files": files, "cwd": cwd, "detached": detached })
+}
+
+// 탭을 새 창으로 떼어낸다. 이 앱의 새 프로세스를 부모와 무관하게(부모를 닫아도 계속 실행) 띄우고, 무엇을 열지는 실행 인수로만 넘긴다.
+// 셸(ShellExecute)로 띄워서 부모의 핸들을 물려받지 않는다. 문서·편집기는 같은 파일을, 터미널은 같은 프로필을 같은 폴더에서 새로 시작한다 (실행 중인 세션은 프로세스 사이로 옮길 수 없다)
+#[tauri::command]
+fn detach_tab(window: tauri::WebviewWindow, kind: String, profile_id: String, path: String, cwd: String) -> Result<(), String> {
+    // 놓은 자리는 JS 의 화면 좌표가 아니라 지금 커서의 실제 픽셀 위치로 읽는다 (모니터마다 배율이 달라도 맞는다)
+    let mut args: Vec<String> = vec!["--detached".into()];
+    if let Ok(cursor) = window.cursor_position() {
+        args.push("--pos".into());
+        args.push(format!("{},{}", cursor.x.round() as i32, cursor.y.round() as i32));
+    }
+    match kind.as_str() {
+        "markdown" | "editor" => {
+            if !std::path::Path::new(&path).is_file() {
+                return Err(format!("파일을 찾을 수 없습니다: {}", path));
+            }
+            args.push(path);
+        }
+        "terminal" => {
+            // 명령줄에 그대로 들어가므로 id 로 쓸 수 있는 문자만 허용한다
+            if profile_id.is_empty() || !profile_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                return Err(format!("invalid profile id: {}", profile_id));
+            }
+            args.push("--profile".into());
+            args.push(profile_id);
+            if std::path::Path::new(&cwd).is_dir() {
+                args.push("--cwd".into());
+                args.push(cwd);
+            }
+        }
+        _ => return Err(format!("분리할 수 없는 탭입니다: {}", kind)),
+    }
+    elevation::launch_detached(&args)
 }
 
 #[tauri::command]
@@ -329,11 +391,16 @@ async fn spawn_pty(
     cols: u16,
     rows: u16,
     channel: Channel<PtyEvent>,
+    cwd: Option<String>,
     manager: State<'_, PtyManager>,
 ) -> Result<u32, String> {
     // 명령줄은 UI 에서 받지 않고, 감지된 셸이거나 저장된 설정에 있는 프로필만 실행한다
     let saved = settings::load_settings(&path.0).unwrap_or(Value::Null);
-    let resolved = launch::resolve_launch(&saved, &profile_id)?;
+    let mut resolved = launch::resolve_launch(&saved, &profile_id)?;
+    // 탭을 떼어내 연 창은 원래 탭이 있던 폴더에서 시작한다 (폴더가 아니면 프로필의 폴더를 쓴다)
+    if let Some(dir) = cwd.filter(|d| std::path::Path::new(d).is_dir()) {
+        resolved.cwd = Some(PathBuf::from(dir));
+    }
     manager.spawn_session(&resolved, cols, rows, channel)
 }
 
@@ -571,6 +638,7 @@ pub fn run() {
             write_autostart,
             read_window_info,
             open_elevated,
+            detach_tab,
             read_icon,
             list_dir,
             list_commands,

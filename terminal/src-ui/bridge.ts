@@ -10,10 +10,10 @@ export type PtyEvent = { kind: 'data'; data: string } | { kind: 'exit'; code: nu
 export const list_profiles = () => invoke<Profile[]>('list_profiles')
 
 export function spawn_pty(profileId: string, cols: number, rows: number,
-                          on_event: (e: PtyEvent) => void) {
+                          on_event: (e: PtyEvent) => void, cwd?: string) {
   const channel = new Channel<PtyEvent>()
   channel.onmessage = on_event
-  return invoke<number>('spawn_pty', { profileId, cols, rows, channel })
+  return invoke<number>('spawn_pty', { profileId, cols, rows, channel, cwd: cwd ?? null })
 }
 
 export const write_pty = (id: number, data: string) => invoke<void>('write_pty', { id, data })
@@ -41,8 +41,11 @@ export function on_close_requested(allow: () => Promise<boolean>): () => void {
 // 창은 숨긴 채로 시작하므로 준비가 끝나면 이것으로 보인다
 export const show_window = () => invoke<void>('show_main_window')
 
-export type WindowInfo = { elevated: boolean; profile: string | null; files: string[] }
+export type WindowInfo = { elevated: boolean; profile: string | null; files: string[]; cwd: string | null; detached: boolean }
 export const read_window_info = () => invoke<WindowInfo>('read_window_info')
+// 탭을 새 독립 창(별도 프로세스)으로 연다. 문서·편집기는 path, 터미널은 profileId 와 cwd 로. 놓은 자리는 Rust 가 커서 위치로 읽는다
+export const detach_tab = (kind: string, profileId: string, path: string, cwd: string) =>
+  invoke<void>('detach_tab', { kind, profileId, path, cwd })
 export const open_elevated = (profileId: string) => invoke<void>('open_elevated', { profileId })
 export const read_icon = (path: string) => invoke<string>('read_icon', { path })
 

@@ -36,6 +36,8 @@ type Props = {
   on_exit: () => void
   on_title: (title: string) => void
   on_busy: (busy: boolean) => void
+  start_cwd?: string // 시작할 폴더 (탭을 떼어내 연 창). 없으면 프로필의 폴더
+  on_cwd_reader?: (read: (() => Promise<string | null>) | null) => void // 지금 폴더를 읽는 함수를 알려 준다 (탭을 떼어낼 때 쓴다)
 }
 
 function decode_base64(data: string): Uint8Array {
@@ -47,7 +49,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -200,7 +202,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
         if (mode === 'keep' || (mode === 'auto' && event.code !== 0)) term.write(`\r\n[프로세스가 종료되었습니다 (코드 ${event.code})]\r\n`)
         else latest.current.on_exit()
       }
-    })
+    }, start_cwd)
     ready.then(value => {
       id = value
       ptyRef.current = value
@@ -332,6 +334,12 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     }
     return ptyRef.current === null ? null : read_pty_cwd(ptyRef.current)
   }
+
+  // 탭을 떼어낼 때 App 이 지금 폴더를 물어볼 수 있게 읽는 함수를 맡겨 둔다
+  useEffect(() => {
+    on_cwd_reader?.(find_cwd)
+    return () => on_cwd_reader?.(null)
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 터미널 화면 전체(스크롤백 포함)의 단어. 아래쪽(최근 출력)이 앞이고 같은 단어는 한 번만 담는다 (명령 팔레트 Find 용)
   const read_words = (): string[] => {

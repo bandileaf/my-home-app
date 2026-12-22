@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { detach_tab, close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -22,8 +22,8 @@ import { measure_zone, sides, use_cell_drag } from './terminal/use_cell_drag'
 
 type State = { tabs: TabInfo[]; activeId: number; nextId: number }
 
-function add_terminal(state: State, profile: Profile): State {
-  const tab: TabInfo = { id: state.nextId, kind: 'terminal', profileId: profile.id, name: profile.name }
+function add_terminal(state: State, profile: Profile, cwd?: string): State {
+  const tab: TabInfo = { id: state.nextId, kind: 'terminal', profileId: profile.id, name: profile.name, cwd }
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
@@ -164,6 +164,24 @@ export function App() {
     if (path) void unwatch_markdown(path)
     setState(s => remove_tab(s, id))
   }
+  // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 문서·편집기 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작하고 원래 탭은 그대로 둔다
+  const cwdReaders = useRef<Record<number, () => Promise<string | null>>>({})
+  const detach_current = async (id: number) => {
+    const tab = state.tabs.find(t => t.id === id)
+    if (!tab || tab.kind === 'settings') return
+    if (tab.dirty) { setError(`${tab.name} 에 저장하지 않은 변경이 있어 분리하지 않았습니다. 먼저 저장하세요.`); return }
+    const cwd = tab.kind === 'terminal' ? await cwdReaders.current[id]?.().catch(() => null) ?? '' : ''
+    try {
+      await detach_tab(tab.kind, tab.profileId, tab.path ?? '', cwd)
+    } catch (e) {
+      setError(`${tab.name} 을 새 창으로 열지 못했습니다: ${e}`)
+      return
+    }
+    if (tab.kind !== 'terminal') {
+      if (tab.path) void unwatch_markdown(tab.path)
+      setState(s => remove_tab(s, id))
+    }
+  }
   const persist = async (next: Settings) => {
     const clean = normalize_settings(next)
     await save_settings(clean)
@@ -195,7 +213,8 @@ export function App() {
       const all = list_all_profiles(found, saved)
       const asked = all.find(p => p.id === info.profile)
       const profile = asked ?? all.find(p => p.id === saved.defaultProfile) ?? found[0]
-      if (!profile || (!asked && saved.startup !== 'default')) { void show_window(); return }
+      // 탭을 떼어내 연 창(--detached)은 넘긴 탭만 열고 기본 프로필 탭을 따로 만들지 않는다
+      if (!profile || (!asked && (saved.startup !== 'default' || info.detached))) { void show_window(); return }
       if (saved.profiles[profile.id]?.admin && !info.elevated) {
         // 창은 숨겨 둔 채로 관리자 창을 먼저 연다. 열리면 이 창은 한 번도 보이지 않고 닫힌다.
         // UAC 에서 '아니요' 하면 일반 권한 탭으로 열고 그때 창을 보인다
@@ -204,7 +223,7 @@ export function App() {
           void show_window()
         })
       } else {
-        setState(s => add_terminal(s, profile))
+        setState(s => add_terminal(s, profile, info.cwd ?? undefined))
         void show_window()
       }
     }, e => { setError(String(e)); void show_window() })
@@ -420,6 +439,7 @@ export function App() {
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
         on_move={(from, to) => setState(s => move_tab(s, from, to))}
+        on_detach={id => void detach_current(id)}
         on_new={open_terminal} on_mode={set_mode}
         on_settings={open_settings} on_about={() => setAbout(true)} />
       {error && <div className="error-bar" onClick={() => setError('')}>{error}</div>}
@@ -441,7 +461,8 @@ export function App() {
                   <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><BusyIndicator style={shown.busyStyle} tone={shown.busyTone} active={!!busy[tab.id]} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
                 </div>
               )}
-              <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)}
+              <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)} start_cwd={tab.cwd}
+                on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
                 searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)} findOptions={findOptions} on_find_options={update_find_options}
                 command={termCommand}

@@ -46,6 +46,35 @@ pub fn launch_elevated(profile_id: &str) -> Result<(), String> {
     }
 }
 
+// 이 앱을 새 독립 프로세스로 띄운다 (권한은 지금 프로세스를 따른다). 셸이 띄우므로 부모의 핸들(PTY 파이프 등)을 물려받지 않고 부모가 끝나도 계속 실행된다
+#[cfg(windows)]
+pub fn launch_detached(args: &[String]) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    // 인수마다 따옴표로 감싼다. 끝의 역슬래시는 닫는 따옴표를 가리지 않게 두 배로 쓴다
+    let quote = |a: &str| -> Result<String, String> {
+        if a.contains('"') || a.contains('\0') { return Err(format!("열 수 없는 인수입니다: {}", a)); }
+        let tail = a.len() - a.trim_end_matches('\\').len();
+        Ok(format!("\"{}{}\"", a, "\\".repeat(tail)))
+    };
+    let quoted: Result<Vec<String>, String> = args.iter().map(|a| quote(a)).collect();
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let file = wide(exe.as_os_str());
+    let verb = wide(std::ffi::OsStr::new("open"));
+    let params = wide(std::ffi::OsStr::new(&quoted?.join(" ")));
+    let result = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), params.as_ptr(), std::ptr::null(), SW_SHOWNORMAL)
+    };
+    if result as isize > 32 { Ok(()) } else { Err("새 창을 열지 못했습니다".into()) }
+}
+
+#[cfg(not(windows))]
+pub fn launch_detached(_args: &[String]) -> Result<(), String> {
+    Err("unsupported platform".into())
+}
+
 #[cfg(not(windows))]
 pub fn is_elevated() -> bool {
     false
