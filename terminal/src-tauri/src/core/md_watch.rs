@@ -2,7 +2,6 @@
 //! 파일은 상위 폴더를 감시한다. 에디터가 임시 파일에 쓰고 이름을 바꾸는 방식으로 저장하면
 //! 파일 자체를 감시하던 핸들이 끊기기 때문이다.
 
-use base64::{engine::general_purpose::STANDARD, Engine};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -29,7 +28,7 @@ struct State {
 pub struct MdWatch(Arc<Mutex<State>>);
 
 fn key_of(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "\\").to_lowercase()
+    crate::core::system::path_key(path)
 }
 
 pub fn read_text(path: &str) -> Result<String, String> {
@@ -47,23 +46,7 @@ pub fn read_text(path: &str) -> Result<String, String> {
 pub fn read_image(md_path: &str, src: &str) -> Result<String, String> {
     let base = Path::new(md_path).parent().ok_or("문서 폴더를 알 수 없습니다")?;
     let file = base.join(src);
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let mime = match ext.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "bmp" => "image/bmp",
-        "ico" => "image/x-icon",
-        "svg" => "image/svg+xml",
-        _ => return Err("지원하지 않는 이미지 형식".into()),
-    };
-    let size = std::fs::metadata(&file).map_err(|e| e.to_string())?.len();
-    if size > MAX_IMAGE {
-        return Err("이미지가 10MB 를 넘습니다".into());
-    }
-    let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
-    Ok(format!("data:{};base64,{}", mime, STANDARD.encode(bytes)))
+    crate::core::image::image_data_url(&file, MAX_IMAGE)
 }
 
 impl MdWatch {

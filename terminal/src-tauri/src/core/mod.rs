@@ -1,6 +1,7 @@
 pub mod cwd;
 pub mod elevation;
 pub mod fonts;
+pub mod image;
 pub mod launch;
 pub mod md_watch;
 pub mod open_ext;

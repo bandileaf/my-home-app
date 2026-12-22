@@ -14,7 +14,7 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 pub struct SettingsWatch(#[allow(dead_code)] RecommendedWatcher);
 
 fn is_same_file(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().replace('/', "\\").to_lowercase() == b.to_string_lossy().replace('/', "\\").to_lowercase()
+    crate::core::system::path_key(a) == crate::core::system::path_key(b)
 }
 
 pub fn start_watch(app: &AppHandle, file: PathBuf) -> Result<SettingsWatch, String> {

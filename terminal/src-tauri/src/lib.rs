@@ -7,7 +7,6 @@ use core::launch;
 use core::md_watch::{self, MdWatch};
 use core::text_file;
 use core::settings;
-use base64::{engine::general_purpose::STANDARD, Engine};
 use core::system;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -271,22 +270,7 @@ fn list_dir(path: String) -> Vec<DirEntryInfo> {
 
 #[tauri::command]
 fn read_icon(path: String) -> Result<String, String> {
-    let file = PathBuf::from(&path);
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let mime = match ext.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "ico" => "image/x-icon",
-        "svg" => "image/svg+xml",
-        _ => return Err("지원하지 않는 이미지 형식".into()),
-    };
-    let size = std::fs::metadata(&file).map_err(|e| e.to_string())?.len();
-    if size > 2 * 1024 * 1024 {
-        return Err("이미지가 2MB 를 넘습니다".into());
-    }
-    let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
-    Ok(format!("data:{};base64,{}", mime, STANDARD.encode(bytes)))
+    core::image::image_data_url(&PathBuf::from(&path), 2 * 1024 * 1024)
 }
 
 // 마크다운 열람: 내용 읽기, 변경 감시, 문서 옆 이미지
