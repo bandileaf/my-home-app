@@ -5,10 +5,7 @@ import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 
-export type TabInfo = { id: number; kind: 'terminal' | 'settings' | 'markdown' | 'editor'; profileId: string; name: string; text?: string; path?: string; missing?: string
-  cwd?: string // 터미널 탭이 시작할 폴더 (탭을 떼어내 연 창에서만)
-  // editor 탭: 디스크에서 읽은 내용(text)과 줄 끝·BOM, 저장하지 않은 변경(dirty), 밖에서 바뀐 새 내용(external), 다시 읽기 번호(rev)
-  eol?: 'crlf' | 'lf'; bom?: boolean; encoding?: string; large?: boolean; dirty?: boolean; external?: string; rev?: number }
+import type { TabInfo } from '../tabs'
 
 // out: 탭 줄 밖으로 끌려 나간 상태 (놓으면 새 창으로 분리). dy: 그때 아래로 끌린 거리
 type DragState = { id: number; from: number; to: number; dx: number; width: number; settling: boolean; out: boolean; dy: number }

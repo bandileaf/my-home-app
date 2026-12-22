@@ -1,5 +1,6 @@
 ﻿import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PanelTop, PanelTopClose } from 'lucide-react'
+import { dir_name } from '../path_util'
 import { hide_scroll_bar } from '../editor/scroll_bar'
 import { use_floating_toolbar } from '../components/use_floating_toolbar'
 import { Marked } from 'marked'
@@ -237,7 +238,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
         {palette && (
           <div className="palette-slot">
             <CommandPalette drop="down" get_history={get_history} quick={quick ? '' : undefined}
-              get_cwd={() => Promise.resolve(path.replace(/[\\/][^\\/]*$/, '') || null)}
+              get_cwd={() => Promise.resolve(dir_name(path) || null)}
               on_open={file => { setPalette(false); on_open_file(file) }} on_close={() => setPalette(false)}
               on_pick={text => { setPalette(false); on_palette_pick(text) }} />
           </div>

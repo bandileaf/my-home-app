@@ -7,8 +7,9 @@ import { MarkdownPane } from './markdown/MarkdownPane'
 import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
-import { TitleBar, type TabInfo } from './components/TitleBar'
-import type { TextFile } from './bridge'
+import { TitleBar } from './components/TitleBar'
+import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, patch_tab, is_large, place_tab, remove_tab, swap_tabs, update_markdown, type State, type TabInfo } from './tabs'
+import { file_name, path_key, same_path } from './path_util'
 import { bom_for, read_encoding, save_text } from './editor/save_flow'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
@@ -18,91 +19,8 @@ import { is_app_shortcut, use_shortcuts } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
-import { build_layout, create_weights, is_leading, move_sash, type Rect, type Sash, type Side } from './terminal/layout'
+import { build_layout, create_weights, move_sash, type Rect, type Sash } from './terminal/layout'
 import { measure_zone, sides, use_cell_drag } from './terminal/use_cell_drag'
-
-type State = { tabs: TabInfo[]; activeId: number; nextId: number }
-
-function add_terminal(state: State, profile: Profile, cwd?: string): State {
-  const tab: TabInfo = { id: state.nextId, kind: 'terminal', profileId: profile.id, name: profile.name, cwd }
-  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
-}
-
-function add_settings(state: State): State {
-  const existing = state.tabs.find(t => t.kind === 'settings')
-  if (existing) return { ...state, activeId: existing.id }
-  const tab: TabInfo = { id: state.nextId, kind: 'settings', profileId: '', name: '설정' }
-  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
-}
-
-function add_markdown(state: State, path: string, text: string): State {
-  const name = path.split(/[\\/]/).pop() || path
-  const tab: TabInfo = { id: state.nextId, kind: 'markdown', profileId: '', name, text, path }
-  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
-}
-
-
-// 이만큼(글자 수)이 넘으면 문법 분석·접기를 끄고 일반 텍스트로 연다 (편집·찾기·저장은 그대로)
-const is_large = (text: string) => text.length > 50_000_000
-
-function add_editor(state: State, path: string, file: TextFile): State {
-  const name = path.split(/[\\/]/).pop() || path
-  const tab: TabInfo = { id: state.nextId, kind: 'editor', profileId: '', name, text: file.text, path, eol: file.eol, bom: file.bom, encoding: file.encoding, large: is_large(file.text), rev: 0 }
-  return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
-}
-
-function patch_tab(state: State, id: number, patch: Partial<TabInfo>): State {
-  return { ...state, tabs: state.tabs.map(t => t.id === id ? { ...t, ...patch } : t) }
-}
-
-// 편집기 탭의 파일이 디스크에서 바뀌었을 때: 내용이 같으면(내가 저장한 것) 그대로 두고, 저장하지 않은 변경이 없으면 새로 읽고, 있으면 묻는다
-function merge_disk(state: State, path: string, file: TextFile): State {
-  const tab = state.tabs.find(t => t.kind === 'editor' && t.path && same_path(t.path, path))
-  if (!tab) return state
-  if (tab.text === file.text) return tab.missing || tab.external !== undefined ? patch_tab(state, tab.id, { missing: '', external: undefined }) : state
-  if (!tab.dirty) return patch_tab(state, tab.id, { text: file.text, eol: file.eol, bom: file.bom, large: is_large(file.text), rev: (tab.rev ?? 0) + 1, missing: '', external: undefined })
-  return patch_tab(state, tab.id, { external: file.text, missing: '' })
-}
-const same_path = (a: string, b: string) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
-
-// 파일 내용이 바뀌었거나(text) 읽지 못했을 때(missing) 그 경로의 탭에 반영한다. 못 읽으면 마지막 내용은 남긴다
-function update_markdown(state: State, path: string, patch: { text?: string; missing: string }): State {
-  if (!state.tabs.some(t => t.path && same_path(t.path, path))) return state
-  return { ...state, tabs: state.tabs.map(t => t.path && same_path(t.path, path) ? { ...t, ...patch } : t) }
-}
-
-function remove_tab(state: State, id: number): State {
-  const at = state.tabs.findIndex(t => t.id === id)
-  if (at < 0) return state
-  const tabs = state.tabs.filter(t => t.id !== id)
-  const activeId = state.activeId === id ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? 0) : state.activeId
-  return { ...state, tabs, activeId }
-}
-
-function move_tab(state: State, from: number, to: number): State {
-  const a = state.tabs.findIndex(t => t.id === from)
-  const b = state.tabs.findIndex(t => t.id === to)
-  if (a < 0 || b < 0 || a === b) return state
-  const tabs = [...state.tabs]
-  tabs.splice(b, 0, ...tabs.splice(a, 1))
-  return { ...state, tabs }
-}
-
-function swap_tabs(state: State, first: number, second: number): State {
-  const a = state.tabs.findIndex(t => t.id === first)
-  const b = state.tabs.findIndex(t => t.id === second)
-  if (a < 0 || b < 0 || a === b) return state
-  const tabs = [...state.tabs]
-  ;[tabs[a], tabs[b]] = [tabs[b], tabs[a]]
-  return { ...state, tabs, activeId: first }
-}
-
-function place_tab(state: State, id: number, side: Side): State {
-  const tab = state.tabs.find(t => t.id === id)
-  if (!tab) return state
-  const rest = state.tabs.filter(t => t.id !== id)
-  return { ...state, tabs: is_leading(side) ? [tab, ...rest] : [...rest, tab], activeId: id }
-}
 
 function to_style(rect: Rect): React.CSSProperties {
   const pct = (v: number) => `${v * 100}%`
@@ -356,7 +274,7 @@ export function App() {
   openedPaths.current = state.tabs.flatMap(t => t.path ? [t.path] : [])
   // 편집기 탭이 지금 쓰는 인코딩(경로 → 인코딩). 파일이 밖에서 바뀌어 다시 읽을 때 같은 인코딩으로 읽는다
   const editorEncodings = useRef<Record<string, string>>({})
-  editorEncodings.current = Object.fromEntries(state.tabs.flatMap(t => t.kind === 'editor' && t.path ? [[t.path.replace(/\//g, '\\').toLowerCase(), t.encoding ?? 'utf-8']] : []))
+  editorEncodings.current = Object.fromEntries(state.tabs.flatMap(t => t.kind === 'editor' && t.path ? [[path_key(t.path), t.encoding ?? 'utf-8']] : []))
   useEffect(() => {
     const open_markdown = openMarkdown.current = async (path: string) => {
       const known = openedPaths.current.find(p => same_path(p, path))
@@ -366,7 +284,7 @@ export function App() {
       }
       try {
         if (file_kind(path, extRef.current) !== 'markdown') {
-          setLoading(`${path.split(/[\\/]/).pop()} 불러오는 중…`)
+          setLoading(`${file_name(path)} 불러오는 중…`)
           try {
             const file = await read_text_file(path)
             await watch_markdown(path)
@@ -393,7 +311,7 @@ export function App() {
     const stop_drop = on_files_dropped(paths => paths.filter(p => file_kind(p, extRef.current)).forEach(p => void open_markdown(p)))
     const stop_change = on_markdown_changed(path => {
       if (file_kind(path, extRef.current) !== 'markdown') {
-        read_text_file(path, read_encoding(editorEncodings.current[path.replace(/\//g, '\\').toLowerCase()] ?? 'utf-8')).then(
+        read_text_file(path, read_encoding(editorEncodings.current[path_key(path)] ?? 'utf-8')).then(
           file => setState(s => merge_disk(s, path, file)),
           () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
         )
