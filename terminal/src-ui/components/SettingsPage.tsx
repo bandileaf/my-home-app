@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_lines_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, list_all_profiles, markdown_appearance_keys, markdown_defaults, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -403,12 +403,9 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       <>
         <h1>JSON</h1>
         {cards([
-          { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(정리, 줄이기, 접기, 문법 검사)로 엽니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
+          { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(Beautify, Minify, 접기, 문법 검사)로 엽니다. 값이 하나인 파일도, 한 줄에 하나씩 이어진 파일(.jsonl 등)도 같은 방식으로 다룹니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
             control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
               on_commit={list => patch_profile(json_id, { extensions: list })} /> },
-          { title: 'JSON Lines 확장자', description: 'JSON 값이 여러 개 이어진 파일(한 줄에 하나 또는 여러 줄에 걸친 레코드)입니다. 정리·줄이기·검사를 레코드마다 합니다.',
-            control: <ExtensionsInput field="json-lines-extensions" value={json_own.linesExtensions ?? json_lines_default}
-              on_commit={list => patch_profile(json_id, { linesExtensions: list })} /> },
         ])}
         <AppearanceEditor key={`json-${revision}`} fonts={fonts} json
           value={resolve_appearance(json_defaults, json_own)}

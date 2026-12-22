@@ -15,7 +15,6 @@ import { hide_scroll_bar } from './scroll_bar'
 
 type Props = {
   path: string
-  lines: boolean        // JSON Lines: JSON 값이 여러 개 이어진 파일. 정리·줄이기·검사를 레코드마다 한다
   text: string          // 디스크에 있는 내용(마지막으로 읽거나 저장한 것)
   rev: number           // 값이 바뀌면 편집 중인 내용을 text 로 바꿔 끼운다 (밖에서 바뀐 파일을 다시 읽을 때)
   eol: 'crlf' | 'lf'
@@ -37,7 +36,7 @@ type Props = {
 }
 
 
-export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -82,7 +81,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
           history(), search({ top: false }),
-          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), ...(lines ? [json(), jsonc_comments, bracket_fold] : [json(), jsonc_comments])]),
+          ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), json(), jsonc_comments, bracket_fold]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
             ...searchKeymap, ...(plain ? [] : foldKeymap), ...historyKeymap, ...defaultKeymap, indentWithTab,
@@ -92,7 +91,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
               set_dirty(true)
               if (!plain) {
                 window.clearTimeout(timer)
-                timer = window.setTimeout(() => setProblem(check_json(u.state.doc.toString(), lines)), 300)
+                timer = window.setTimeout(() => setProblem(check_json(u.state.doc.toString())), 300)
               }
             }
             if (u.selectionSet || u.docChanged) {
@@ -106,7 +105,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
     })
     viewRef.current = view
     const show_bar = hide_scroll_bar(view.scrollDOM)
-    if (!plain) setProblem(check_json(text, lines))
+    if (!plain) setProblem(check_json(text))
     return () => { window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -119,7 +118,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
     if (!view) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     set_dirty(false)
-    if (!plain) setProblem(check_json(text, lines))
+    if (!plain) setProblem(check_json(text))
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
@@ -141,7 +140,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
   const run_format = async () => {
     const view = viewRef.current
     if (!view || !await ok_to_run()) return
-    replace_all(format_json(view.state.doc.toString(), indent, lines))
+    replace_all(format_json(view.state.doc.toString(), indent))
     setNotice('')
   }
   const run_minify = async () => {
@@ -150,7 +149,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
     const current = view.state.doc.toString()
     try {
       if (has_comment(current) && !await confirm_box('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
-      replace_all(minify_json(current, lines))
+      replace_all(minify_json(current))
       setNotice('')
     } catch (e) {
       setNotice(`줄이지 못했습니다: ${e instanceof Error ? e.message : e}`)
@@ -203,7 +202,7 @@ export function EditorPane({ path, lines, text, rev, eol, bom, encoding, large, 
             else if (!dirty || await confirm_box('저장하지 않은 변경이 사라집니다. 다시 열까요?')) on_reopen(value)
           }} />
         <button title="End of line sequence" onClick={() => { on_eol(eol === 'crlf' ? 'lf' : 'crlf'); set_dirty(true) }}>{eol.toUpperCase()}</button>
-        <span title="Language">{lines ? 'JSON Lines' : /\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON'}</span>
+        <span title="Language">{/\.(jsonl|ndjson)$/i.test(path) ? 'JSON Lines' : /\.jsonc$/i.test(path) ? 'JSON with Comments' : 'JSON'}</span>
       </div>
     </div>
   )

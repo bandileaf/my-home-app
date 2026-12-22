@@ -311,7 +311,7 @@ export function App() {
   const extKey = JSON.stringify(ext)
   useEffect(() => {
     if (!loaded) return
-    void set_open_extensions(ext.markdown, [...ext.json, ...ext.lines]).then(() => {
+    void set_open_extensions(ext.markdown, ext.json).then(() => {
       if (extSynced.current) return
       extSynced.current = true
       void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openMarkdown.current(p)), () => {})
@@ -497,7 +497,7 @@ export function App() {
                 <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <EditorPane path={tab.path ?? ''} lines={file_kind(tab.path ?? '', ext) === 'lines'} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
+            <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}

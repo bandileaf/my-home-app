@@ -83,13 +83,12 @@ export function split_records(text: string): Span[] {
 }
 
 // 레코드마다 문법을 확인하고, 틀린 것이 있으면 그 레코드가 시작하는 줄을 알려 준다
-function first_error(text: string, lines: boolean): number {
+function first_error(text: string): number {
   const check = (src: string, base: number) => {
     const errors: ParseError[] = []
     parse(src, errors, { allowTrailingComma: true })
     return errors.length ? text.slice(0, base + errors[0].offset).split('\n').length : 0
   }
-  if (!lines) return check(text, 0)
   for (const r of split_records(text)) {
     const line = check(text.slice(r.from, r.to), r.from)
     if (line) return line
@@ -97,13 +96,13 @@ function first_error(text: string, lines: boolean): number {
   return 0
 }
 
-export function check_json(text: string, lines = false): string {
+export function check_json(text: string): string {
   if (!text.trim()) return ''
-  const line = first_error(text, lines)
+  const line = first_error(text)
   return line ? `JSON error (Ln ${line})` : ''
 }
 
-// 레코드(lines)별로 함수를 적용해 다시 잇는다. 레코드가 여러 줄이면 빈 줄로, 모두 한 줄이면 줄 바꿈으로 구분한다
+// 레코드별로 함수를 적용해 다시 잇는다. 레코드가 여러 줄이면 빈 줄로, 모두 한 줄이면 줄 바꿈으로 구분한다
 function map_records(text: string, fn: (src: string) => string): string {
   const parts = split_records(text).map(r => fn(text.slice(r.from, r.to)))
   const multi = parts.some(p => p.includes('\n'))
@@ -111,8 +110,9 @@ function map_records(text: string, fn: (src: string) => string): string {
 }
 
 // 주석과 줄 배치는 그대로 두고 들여쓰기만 맞춘다
-export function format_json(text: string, indent: Indent, lines = false): string {
-  if (lines) return map_records(text, src => format_json(src, indent))
+// 값이 하나뿐이면 문서 전체를, 여러 개 이어진 파일(.jsonl 등)이면 레코드마다 정리한다 (레코드 사이의 주석은 지워진다)
+export function format_json(text: string, indent: Indent): string {
+  if (split_records(text).length > 1) return map_records(text, src => format_json(src, indent))
   const edits = format(text, undefined, { tabSize: indent === 'tab' ? 4 : Number(indent), insertSpaces: indent !== 'tab', eol: '\n' })
   const out = applyEdits(text, edits)
   // 정리하면서 파일 끝의 줄바꿈이 사라지지 않게 한다
@@ -121,15 +121,10 @@ export function format_json(text: string, indent: Indent, lines = false): string
 
 // 줄바꿈·공백·주석을 모두 지워 한 줄로 만든다. 값은 원래 글자 그대로 두고(숫자 모양을 바꾸지 않는다), 문법 오류가 있으면 던진다.
 // 주석이 있으면 한 줄로 합칠 수 없어 지워지므로 호출한 쪽에서 has_comment 로 먼저 알린다
-export function minify_json(text: string, lines = false): string {
-  if (lines) {
-    const bad = check_json(text, true)
-    if (bad) throw new Error(bad)
-    return map_records(text, src => minify_json(src))
-  }
-  const errors: ParseError[] = []
-  parse(text, errors, { allowTrailingComma: true })
-  if (errors.length) throw new Error(check_json(text))
+export function minify_json(text: string): string {
+  const bad = check_json(text)
+  if (bad) throw new Error(bad)
+  if (split_records(text).length > 1) return map_records(text, src => minify_json(src))
   const scanner = createScanner(text, true)
   let out = ''
   for (let kind = scanner.scan(); kind !== SyntaxKind.EOF; kind = scanner.scan()) {
