@@ -23,15 +23,31 @@ export const actions: ActionDef[] = [
 // 현재 터미널에 보내는 동작 (나머지는 App 이 직접 처리한다)
 export const terminal_actions = ['scrollBottom', 'clearBuffer']
 
-// 바꿀 수 없는 앱/터미널 단축키. 여기에 있는 조합은 바인딩으로 지정할 수 없다
-const fixed_shortcuts: { chord: string; name: string }[] = [
-  { chord: 'ctrl+shift+KeyW', name: '현재 탭 닫기' },
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ chord: `ctrl+shift+Digit${n}`, name: `${n}번째 프로필로 새 탭 열기` })),
-  { chord: 'ctrl+KeyF', name: '찾기' },
-  { chord: 'ctrl+Comma', name: '설정 열기' },
+// 바꿀 수 없는 앱/터미널 단축키. 여기에 있는 조합은 바인딩으로 지정할 수 없다.
+// action 이 있는 것은 앱이 가로채서 직접 처리하는 키다 (없으면 터미널·프로그램이 처리하고 충돌 검사에만 쓴다). 키를 바꾸거나 더할 때 여기 한 곳만 고치면 된다
+export type FixedAction = 'closeTab' | 'openProfile' | 'find' | 'settings'
+type FixedShortcut = { chord: string; name: string; action?: FixedAction; index?: number }
+const fixed_shortcuts: FixedShortcut[] = [
+  { chord: 'ctrl+shift+KeyW', name: '현재 탭 닫기', action: 'closeTab' },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ chord: `ctrl+shift+Digit${n}`, name: `${n}번째 프로필로 새 탭 열기`, action: 'openProfile' as const, index: n - 1 })),
+  { chord: 'ctrl+KeyF', name: '찾기', action: 'find' },
+  { chord: 'ctrl+Comma', name: '설정 열기', action: 'settings' },
   { chord: 'ctrl+KeyC', name: '복사 / 실행 중단' },
   { chord: 'ctrl+KeyV', name: '붙여넣기' },
 ]
+
+/** 이 키 입력이 앱이 직접 처리하는 고정 단축키인지. 맞으면 동작과(프로필 열기는) 몇 번째인지를 돌려준다 */
+export function match_fixed(e: KeyInfo): { action: FixedAction; index: number } | null {
+  const chord = read_chord(e)
+  const hit = chord ? fixed_shortcuts.find(f => f.action && f.chord === chord) : undefined
+  return hit?.action ? { action: hit.action, index: hit.index ?? 0 } : null
+}
+
+/** 고정 단축키를 화면에 보이는 글자로 (예: 'Ctrl+Shift+W') */
+export function fixed_label(action: FixedAction): string {
+  const hit = fixed_shortcuts.find(f => f.action === action)
+  return hit ? format_chord(hit.chord) : ''
+}
 
 const modifier_codes = /^(Control|Alt|Shift|Meta|OS)(Left|Right)$/
 

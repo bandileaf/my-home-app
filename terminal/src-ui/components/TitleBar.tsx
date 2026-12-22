@@ -4,6 +4,7 @@ import { close_window, maximize_window, minimize_window, move_to_monitor, watch_
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
+import { fixed_label } from '../keybindings'
 import { TabIcon } from './TabIcon'
 
 import type { TabInfo } from '../tabs'
@@ -180,7 +181,7 @@ export function TitleBar(p: Props) {
             {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             {tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
-            <button className="tab-close" title="닫기 (Ctrl+Shift+W)"
+            <button className="tab-close" title={`닫기 (${fixed_label('closeTab')})`}
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>
           </div>
         ))}
@@ -217,7 +218,7 @@ export function TitleBar(p: Props) {
             </button>
           ))}
           <hr />
-          <button onClick={pick(p.on_settings)}><Gear size={17} /><span>설정</span><kbd>Ctrl+,</kbd></button>
+          <button onClick={pick(p.on_settings)}><Gear size={17} /><span>설정</span><kbd>{fixed_label('settings')}</kbd></button>
           <button onClick={pick(p.on_about)}><Info size={17} /><span>정보</span></button>
         </div>
       )}

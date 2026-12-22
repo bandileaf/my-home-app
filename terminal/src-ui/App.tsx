@@ -19,7 +19,7 @@ import { ask_choice } from './confirm'
 import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, use_shortcuts } from './shortcuts'
-import { match_action, resolve_bindings, terminal_actions } from './keybindings'
+import { match_action, match_fixed, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
 import { TerminalPane } from './terminal/TerminalPane'
 import { build_layout, create_weights, move_sash, type Rect, type Sash } from './terminal/layout'
@@ -244,14 +244,11 @@ export function App() {
       if (e.repeat) return
       const action = match_action(e, bindings)
       if (action) { run_action(action); return }
-      if (e.shiftKey) {
-        if (e.code === 'KeyW') close_tab(state.activeId)
-        else {
-          const profile = visibleProfiles[Number(e.code.slice(5)) - 1]
-          if (profile) open_terminal(profile.id)
-        }
-      } else if (e.code === 'KeyF') setSearchRequest(n => n + 1)
-      else if (e.code === 'Comma') open_settings()
+      const fixed = match_fixed(e)
+      if (fixed?.action === 'closeTab') close_tab(state.activeId)
+      else if (fixed?.action === 'openProfile') { const profile = visibleProfiles[fixed.index]; if (profile) open_terminal(profile.id) }
+      else if (fixed?.action === 'find') setSearchRequest(n => n + 1)
+      else if (fixed?.action === 'settings') open_settings()
     }
     window.addEventListener('keydown', on_key, true)
     return () => window.removeEventListener('keydown', on_key, true)

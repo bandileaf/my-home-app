@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { canonical_chord, is_bare_chord, read_chord, type KeyInfo } from './keybindings'
+import { canonical_chord, is_bare_chord, match_fixed, read_chord, type KeyInfo } from './keybindings'
 
 // 앱이 가로챌 단축키를 판단하는 데 필요한 상태. 이 프로세스(창)에서 하나를 만들어 context 로 내려 준다 (모듈 전역 변수를 쓰지 않는다)
 export interface ShortcutState {
@@ -25,7 +25,5 @@ export function is_app_shortcut(state: ShortcutState, e: KeyInfo): boolean {
     const hit = user_chords.includes(chord) ? chord : user_chords.includes(canonical_chord(chord)) ? canonical_chord(chord) : ''
     if (hit && !released_chords.includes(hit)) return is_bare_chord(hit) ? state.scrolled_up() : true
   }
-  if (!e.ctrlKey || e.altKey) return false
-  if (e.shiftKey) return /^(KeyW|Digit[1-9])$/.test(e.code)
-  return ['KeyF', 'Comma'].includes(e.code)
+  return match_fixed(e) !== null
 }
