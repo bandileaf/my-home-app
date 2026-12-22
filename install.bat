@@ -7,7 +7,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference = 'Stop';" ^
   "$dir = $env:INSTALL_DIR;" ^
   "$repo = $env:REPO;" ^
-  "$procs = 'family_bulletin','family_media','family_foldersize';" ^
+  "$procs = 'family_bulletin','family_media','family_foldersize','family_pdf','family_terminal';" ^
   "Write-Host 'Stopping running apps...';" ^
   "foreach ($p in $procs) {" ^
   "  Get-Process -Name $p -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue" ^

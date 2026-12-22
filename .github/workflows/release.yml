@@ -29,6 +29,8 @@ jobs:
             media/package-lock.json
             bulletin/package-lock.json
             foldersize/package-lock.json
+            pdf/package-lock.json
+            terminal/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -38,6 +40,8 @@ jobs:
             media/src-tauri
             bulletin/src-tauri
             foldersize/src-tauri
+            pdf
+            terminal/src-tauri
 
       - name: Set version from tag
         run: |
@@ -47,9 +51,13 @@ jobs:
           (Get-Content media\package.json)             -replace '"version": "[^"]*"', $replace | Set-Content media\package.json
           (Get-Content bulletin\package.json)           -replace '"version": "[^"]*"', $replace | Set-Content bulletin\package.json
           (Get-Content foldersize\package.json)         -replace '"version": "[^"]*"', $replace | Set-Content foldersize\package.json
+          (Get-Content pdf\package.json)                -replace '"version": "[^"]*"', $replace | Set-Content pdf\package.json
+          (Get-Content terminal\package.json)           -replace '"version": "[^"]*"', $replace | Set-Content terminal\package.json
           (Get-Content media\src-tauri\tauri.conf.json)      -replace '"version": "[^"]*"', $replace | Set-Content media\src-tauri\tauri.conf.json
           (Get-Content bulletin\src-tauri\tauri.conf.json)   -replace '"version": "[^"]*"', $replace | Set-Content bulletin\src-tauri\tauri.conf.json
           (Get-Content foldersize\src-tauri\tauri.conf.json) -replace '"version": "[^"]*"', $replace | Set-Content foldersize\src-tauri\tauri.conf.json
+          (Get-Content pdf\src-tauri\tauri.conf.json)        -replace '"version": "[^"]*"', $replace | Set-Content pdf\src-tauri\tauri.conf.json
+          (Get-Content terminal\src-tauri\tauri.conf.json)   -replace '"version": "[^"]*"', $replace | Set-Content terminal\src-tauri\tauri.conf.json
 
       - name: Install media dependencies
         run: npm ci
@@ -63,6 +71,14 @@ jobs:
         run: npm ci
         working-directory: foldersize
 
+      - name: Install pdf dependencies
+        run: npm ci
+        working-directory: pdf
+
+      - name: Install terminal dependencies
+        run: npm ci
+        working-directory: terminal
+
       - name: Build media
         run: npm run build:exe
         working-directory: media
@@ -75,15 +91,36 @@ jobs:
         run: npm run build:exe
         working-directory: foldersize
 
+      - name: Build pdf
+        run: npm run build:exe
+        working-directory: pdf
+
+      - name: Build terminal
+        run: npm run build:exe
+        working-directory: terminal
+
+      - name: Download pdfium
+        run: |
+          New-Item -ItemType Directory -Force -Path _pdfium
+          Invoke-WebRequest https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8165/pdfium-win-x64.tgz -OutFile _pdfium\pdfium.tgz
+          tar -xzf _pdfium\pdfium.tgz -C _pdfium
+          if (-not (Test-Path _pdfium\bin\pdfium.dll)) { throw 'pdfium.dll not found' }
+
       - name: Create release zips
         run: |
-          New-Item -ItemType Directory -Force -Path _bulletin, _media, _foldersize
+          New-Item -ItemType Directory -Force -Path _bulletin, _media, _foldersize, _pdf\ai_connector, _terminal
           Copy-Item release\family_bulletin.exe   _bulletin\family_bulletin.exe
           Copy-Item release\family_media.exe      _media\family_media.exe
           Copy-Item release\family_foldersize.exe _foldersize\family_foldersize.exe
+          Copy-Item release\family_pdf.exe        _pdf\family_pdf.exe
+          Copy-Item _pdfium\bin\pdfium.dll         _pdf\pdfium.dll
+          Copy-Item pdf\ai_connector\claude_connector.py _pdf\ai_connector\claude_connector.py
+          Copy-Item release\family_terminal.exe   _terminal\family_terminal.exe
           Compress-Archive -Path _bulletin\*   -DestinationPath family_bulletin.zip   -Force
           Compress-Archive -Path _media\*      -DestinationPath family_media.zip      -Force
           Compress-Archive -Path _foldersize\* -DestinationPath family_foldersize.zip -Force
+          Compress-Archive -Path _pdf\*        -DestinationPath family_pdf.zip        -Force
+          Compress-Archive -Path _terminal\*   -DestinationPath family_terminal.zip   -Force
           Write-Host "=== zip contents ==="
           Get-ChildItem release
 
@@ -95,4 +132,6 @@ jobs:
             family_bulletin.zip
             family_media.zip
             family_foldersize.zip
+            family_pdf.zip
+            family_terminal.zip
           generate_release_notes: true

@@ -64,6 +64,8 @@ my-home-app/
    - `family_bulletin.zip` — `family_bulletin.exe`
    - `family_media.zip` — `family_media.exe`
    - `family_foldersize.zip` — `family_foldersize.exe`
+   - `family_pdf.zip` — `family_pdf.exe`, `pdfium.dll` (chromium/8165, CI 에서 받음), `ai_connector/claude_connector.py` (api_key.txt 는 넣지 않는다)
+   - `family_terminal.zip` — `family_terminal.exe`
 
 ## How Self-Update Works
 
