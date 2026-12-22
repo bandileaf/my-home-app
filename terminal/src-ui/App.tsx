@@ -11,6 +11,7 @@ import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar } from './components/TitleBar'
 import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, place_tab, remove_tab, swap_tabs, update_markdown, type State, type TabInfo } from './tabs'
+import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_units'
 import { file_name, path_key, same_path } from './path_util'
 import { read_encoding } from './editor/save_flow'
 import { editor_handlers } from './editor/editor_tab'
@@ -202,7 +203,7 @@ export function App() {
     if (dpt === null) { setZoomPx(z => { const { [tab.id]: _drop, ...rest } = z; return rest }); return }
     const current = zoomPx[tab.id] ?? base
     // 터미널은 1px 씩(8~40px), 문서·편집기는 1pt 씩(6~30pt)
-    const next = tab.kind === 'terminal' ? Math.min(Math.max(current + dpt, 8), 40) : Math.round(Math.min(Math.max(Math.round(current * 75) / 100 + dpt, 6), 30) / 0.75 * 100) / 100
+    const next = tab.kind === 'terminal' ? clamp(current + dpt, terminal_px_range) : pt_to_px(clamp(px_to_pt(current) + dpt, pt_range))
     setZoomPx(z => ({ ...z, [tab.id]: next }))
   }
   const jsonOwn = shown.profiles[json_id] ?? {}

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { pt_range, pt_to_px, px_to_pt } from '../font_units'
 import hljs from 'highlight.js'
 import { ChevronDown, ChevronUp, Undo2 } from 'lucide-react'
 import type { FontFamily } from '../bridge'
@@ -234,8 +235,8 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
       {row('fontFamily', '글꼴 스타일', '쉼표(,)로 이어 적으면 왼쪽부터 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어갑니다.',
         <FontCombo value={value.fontFamily} fonts={fonts} on_change={v => on_change({ fontFamily: v })} all_fonts_default={markdown} />)}
       {row('fontSize', '글꼴 크기', '글꼴의 크기(포인트 단위)입니다.',
-        <NumberInput field="fontSize" step={0.5} value={Math.round(value.fontSize * 75) / 100}
-          on_commit={pt => { if (pt !== undefined && pt >= 6 && pt <= 30) on_change({ fontSize: Math.round(pt / 0.75 * 100) / 100 }) }} />)}
+        <NumberInput field="fontSize" step={0.5} value={px_to_pt(value.fontSize)}
+          on_commit={pt => { if (pt !== undefined && pt >= pt_range.min && pt <= pt_range.max) on_change({ fontSize: pt_to_px(pt) }) }} />)}
       {row('fontWeight', '글꼴 두께', '지정된 글꼴의 두께(스트로크 얇게 또는 굵게)를 설정합니다.',
         <select data-field="fontWeight" value={value.fontWeight} onChange={e => on_change({ fontWeight: Number(e.target.value) })}>
           <option value={300}>얇게</option><option value={400}>보통</option><option value={500}>중간</option><option value={700}>굵게</option>

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { EditorView, HighlightStyle, syntaxHighlighting, tags as t } from 'codemirror'
 import { find_json_theme, type Appearance } from '../settings'
-import { is_dark, mix } from '../markdown/md_theme'
+import { is_dark, mix } from '../color'
 
 // 편집기 색은 모두 CSS 변수로 받는다. 글꼴·색 테마가 바뀌어도 편집기를 다시 만들지 않고 변수만 바꾼다
 export function editor_vars(a: Appearance, theme_name?: string): CSSProperties {
