@@ -3,7 +3,6 @@ import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
 import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
-import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
 import { MarkdownPane } from './markdown/MarkdownPane'
 import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
@@ -121,8 +120,6 @@ export function App() {
   const [paletteQuick, setPaletteQuick] = useState(false) // 이번 요청이 빠른 팔레트(자동 완성으로 바로 열기)인지
   // 마크다운 문서 위쪽 도구 줄을 항상 보일지 (끄면 마우스를 위로 올릴 때만 나타난다). 모든 문서 탭이 같이 쓴다
   // 터미널·문서 찾기가 같이 쓰는 검색 옵션 (대소문자, 단어, 정규식)
-  const [findOptions, setFindOptions] = useState<FindOptions>(read_find_options)
-  const update_find_options = (next: FindOptions) => { write_find_options(next); setFindOptions(next) }
   // 현재 터미널에 보내는 동작(맨 아래로 스크롤, 화면 지우기). seq 가 바뀔 때마다 한 번 실행된다
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
@@ -292,8 +289,6 @@ export function App() {
   const json_active = activeTab?.kind === 'editor'
   const jsonOwn = shown.profiles[json_id] ?? {}
   const jsonPinned = jsonOwn.pinToolbar !== false
-  const toggle_json_pin = () => update_reserved(json_id, { pinToolbar: jsonPinned ? false : undefined })
-  const toggle_md_pin = () => update_reserved(markdown_id, { pinToolbar: mdPinned ? false : undefined })
   function update_reserved(id: string, change: ProfileSettings) {
     apply({ ...settings, profiles: { ...settings.profiles, [id]: { ...settings.profiles[id], ...change } } })
   }
@@ -494,7 +489,7 @@ export function App() {
               <TerminalPane profileId={tab.profileId} settings={resolve_options(shown, tab.profileId)} start_cwd={tab.cwd}
                 on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)} findOptions={findOptions} on_find_options={update_find_options}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
@@ -532,8 +527,8 @@ export function App() {
               </div>
             )}
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pinned={mdPinned} on_pin={toggle_md_pin}
-              findOptions={findOptions} on_find_options={update_find_options}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pin_start={mdPinned}
+             
               appearance={mdAppearance} md_theme={mdOwn.mdTheme} />
           </div>
         ))}
@@ -555,7 +550,7 @@ export function App() {
               on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
               on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
               tab_spaces={jsonOwn.tabToSpaces === false ? 0 : jsonOwn.tabWidth ?? json_tab_width_default} trim_end={jsonOwn.trimEnd !== false}
-              pinned={jsonPinned} on_pin={toggle_json_pin} findOptions={findOptions} on_find_options={update_find_options}
+              pin_start={jsonPinned}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
                 const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: true })

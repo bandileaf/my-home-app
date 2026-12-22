@@ -3,25 +3,6 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 export type FindOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean }
 export const default_find_options: FindOptions = { caseSensitive: false, wholeWord: false, regex: false }
 
-const storage_key = 'terminal.findOptions'
-
-export function read_find_options(): FindOptions {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storage_key) ?? '{}') as Partial<FindOptions>
-    return {
-      caseSensitive: saved.caseSensitive === true,
-      wholeWord: saved.wholeWord === true,
-      regex: saved.regex === true,
-    }
-  } catch {
-    return default_find_options
-  }
-}
-
-export function write_find_options(options: FindOptions) {
-  localStorage.setItem(storage_key, JSON.stringify(options))
-}
-
 // 단어 경계는 한글도 단어로 보도록 \p{L}\p{N}_ 기준으로 잡는다. 잘못된 정규식이면 null
 export function build_pattern(query: string, options: FindOptions): RegExp | null {
   if (!query) return null

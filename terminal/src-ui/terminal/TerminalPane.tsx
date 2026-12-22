@@ -7,7 +7,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
 import { add_history, read_history } from '../history'
 import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
-import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
+import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, set_scrolled_up } from '../shortcuts'
 import { resolve_theme } from './appearance'
@@ -30,8 +30,6 @@ type Props = {
   paletteQuick: boolean
   quickMode: string
   on_open_file: (path: string) => void
-  findOptions: FindOptions
-  on_find_options: (options: FindOptions) => void
   command: { seq: number; id: string; text?: string }
   on_exit: () => void
   on_title: (title: string) => void
@@ -49,7 +47,9 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, findOptions, on_find_options, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
+  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
+  const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -470,7 +470,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
         <div className="search-box" onContextMenu={e => e.stopPropagation()}>
           <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
             on_change={value => { setQuery(value); find(value, 'incremental', findOptions) }}
-            on_options={on_find_options}
+            on_options={setFindOptions}
             on_next={() => find(query, 'next', findOptions)} on_prev={() => find(query, 'prev', findOptions)}
             on_escape={close_search} on_close={close_search} />
         </div>

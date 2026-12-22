@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
 import { CommandPalette } from '../components/CommandPalette'
-import { build_pattern, FindBox, type FindOptions } from '../components/FindBox'
+import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
 import type { Appearance } from '../settings'
 import { md_style } from './md_theme'
 
@@ -108,15 +108,17 @@ type Props = {
   on_palette_pick: (text: string) => void
   get_history: () => string[]
   on_open_file: (path: string) => void
-  pinned: boolean
-  on_pin: () => void
-  findOptions: FindOptions
-  on_find_options: (options: FindOptions) => void
+  pin_start: boolean // 도구 줄 고정의 시작값 (설정). 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다
   appearance: Appearance
   md_theme?: string // 문서 색 테마 이름 (settings.ts 의 md_themes)
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance, md_theme }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pin_start, appearance, md_theme }: Props) {
+  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
+  const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
+  // 도구 줄 고정은 이 탭 안의 상태다. 설정(pinToolbar)은 시작값이고, 설정이 바뀌면 그 값으로 다시 맞춘다 (핀 버튼은 설정을 건드리지 않는다)
+  const [pinned, setPinned] = useState(pin_start)
+  useEffect(() => { setPinned(pin_start) }, [pin_start])
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -293,7 +295,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
       <div className={'md-toolbar' + (floating ? ' floating' : '') + (floating && shown ? ' shown' : '')}
         onMouseEnter={cancel_hide}>
         <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'}
-          aria-pressed={pinned} onClick={on_pin}>
+          aria-pressed={pinned} onClick={() => setPinned(p => !p)}>
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <span className="md-spacer" />
@@ -306,7 +308,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
           </div>
         )}
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
-          on_change={setQuery} on_options={on_find_options}
+          on_change={setQuery} on_options={setFindOptions}
           on_next={() => go(1)} on_prev={() => go(-1)}
           on_escape={() => { setQuery(''); inputRef.current?.blur() }}
           on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />

@@ -334,7 +334,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 // 저장 전에도 화면에 바로 반영하는 항목. 명령줄, 시작 디렉터리, 환경변수 등은 저장 후에 적용된다
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme', 'tabToSpaces', 'tabWidth', 'trimEnd',
+  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme', 'tabToSpaces', 'tabWidth', 'trimEnd', 'pinToolbar',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {

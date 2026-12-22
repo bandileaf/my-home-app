@@ -12,7 +12,7 @@ import type { JobReply } from './json_worker'
 import { BusyIndicator } from '../components/BusyIndicator'
 import { editor_theme, editor_vars } from './ed_theme'
 import { confirm_box } from '../confirm'
-import { FindBox, build_pattern, type FindOptions } from '../components/FindBox'
+import { FindBox, build_pattern, default_find_options, type FindOptions } from '../components/FindBox'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
 import { hide_scroll_bar } from './scroll_bar'
@@ -33,10 +33,7 @@ type Props = {
   json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
   tab_spaces: number    // 탭 글자를 바꿀 공백 수. 0 이면 바꾸지 않는다 (열 때·저장할 때 문서를 다듬는다)
   trim_end: boolean     // 파일 끝의 공백·빈 줄을 지운다
-  pinned: boolean       // 도구 줄 고정 (아니면 위쪽에 마우스를 올릴 때만 나타난다)
-  on_pin: () => void
-  findOptions: FindOptions
-  on_find_options: (options: FindOptions) => void
+  pin_start: boolean    // 도구 줄 고정의 시작값 (설정). 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다 (고정하지 않으면 위쪽에 마우스를 올릴 때만 나타난다)
   busy_style: BusyStyle // 작업 중 아이콘 (설정의 busyStyle, busyTone)
   busy_tone: BusyTone
   on_busy: (busy: boolean) => void
@@ -51,7 +48,12 @@ type Props = {
 }
 
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pin_start, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+  // 찾기 옵션(대소문자·단어·정규식)은 이 탭 안의 상태다. 다른 탭·다른 창과 공유하거나 저장하지 않는다
+  const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
+  // 도구 줄 고정은 이 탭 안의 상태다. 설정(pinToolbar)은 시작값이고, 설정이 바뀌면 그 값으로 다시 맞춘다 (핀 버튼은 설정을 건드리지 않는다)
+  const [pinned, setPinned] = useState(pin_start)
+  useEffect(() => { setPinned(pin_start) }, [pin_start])
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -283,7 +285,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   return (
     <div className="ed-pane" style={vars} ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
       <div className={'md-toolbar ed-toolbar' + (!pinned ? ' floating' : '') + (!pinned && (revealed || typing) ? ' shown' : '')} onMouseEnter={cancel_hide}>
-        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'} aria-pressed={pinned} onClick={on_pin}>
+        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'} aria-pressed={pinned} onClick={() => setPinned(p => !p)}>
           {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
         </button>
         <button className={dirty ? 'on' : ''} title="Save (Ctrl+S)" disabled={!dirty} onClick={() => void save()}><Save size={18} /></button>
@@ -302,7 +304,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         </button>
         <span className="md-sep" />
         <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
-          on_change={setQuery} on_options={on_find_options}
+          on_change={setQuery} on_options={setFindOptions}
           on_next={() => go(1)} on_prev={() => go(-1)}
           on_escape={() => { setQuery(''); inputRef.current?.blur(); viewRef.current?.focus() }}
           on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
