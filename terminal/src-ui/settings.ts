@@ -40,7 +40,7 @@ export type ProfileSettings = ProfileOptions & {
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
   pinToolbar?: false // 마크다운·JSON 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
-  jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-dark
+  jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-2026-dark
   mdTheme?: string // 마크다운 전용: 문서의 색 테마(md_themes 의 이름). 기본 github-dark
   codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
   extensions?: string[] // 마크다운·JSON 전용: 이 보기로 여는 파일 확장자 (점 없이). 기본은 아래 *_extensions_default
@@ -85,7 +85,7 @@ export const json_themes: JsonTheme[] = [
   { value: 'monokai', label: 'Monokai', dark: true, bg: '#272822', fg: '#f8f8f2', key: '#66d9ef', str: '#cfcfc2', num: '#ae81ff', bool: '#ae81ff', com: '#88846f', cursor: '#f8f8f0', sel: '#878b9180' },
   { value: 'solarized-light', label: 'Solarized Light', dark: false, bg: '#fdf6e3', fg: '#657b83', key: '#859900', str: '#2aa198', num: '#d33682', bool: '#b58900', com: '#93a1a1', cursor: '#657b83', sel: '#eee8d5' },
 ]
-export const json_theme_default = 'vscode-dark'
+export const json_theme_default = 'vscode-2026-dark'
 export function find_json_theme(name: string | undefined): JsonTheme {
   return json_themes.find(t => t.value === name) ?? json_themes.find(t => t.value === json_theme_default)!
 }
