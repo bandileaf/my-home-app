@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlignLeft, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, PanelTop, PanelTopClose, RefreshCw, Save } from 'lucide-react'
 import {
   Compartment, Decoration, EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
-  highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
+  highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentUnit, indentWithTab,
   json, keymap, lineNumbers, unfoldAll,
 } from 'codemirror'
 import type { Appearance, BusyStyle, BusyTone } from '../settings'
-import { bracket_fold, fold_to_level, jsonc_comments, type Indent } from './editor_tools'
+import { bracket_fold, fold_to_level, jsonc_comments, tidy_text, type Indent } from './editor_tools'
 import { run_json_job, type Job } from './json_job'
 import type { JobReply } from './json_worker'
 import { BusyIndicator } from '../components/BusyIndicator'
@@ -31,6 +31,8 @@ type Props = {
   searchRequest: number
   appearance: Appearance
   json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
+  tab_spaces: number    // 탭 글자를 바꿀 공백 수. 0 이면 바꾸지 않는다 (열 때·저장할 때 문서를 다듬는다)
+  trim_end: boolean     // 파일 끝의 공백·빈 줄을 지운다
   pinned: boolean       // 도구 줄 고정 (아니면 위쪽에 마우스를 올릴 때만 나타난다)
   on_pin: () => void
   findOptions: FindOptions
@@ -49,10 +51,13 @@ type Props = {
 }
 
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
+  const tidyOpts = useRef({ tab_spaces, trim_end })
+  tidyOpts.current = { tab_spaces, trim_end }
+  const tidy = (src: string) => tidy_text(src, tidyOpts.current.tab_spaces, tidyOpts.current.trim_end)
   const handlers = useRef({ on_dirty, on_save })
   handlers.current = { on_dirty, on_save }
   const plain = large // 큰 파일은 문법 분석을 쓰지 않는다
@@ -96,7 +101,10 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const view = viewRef.current
     if (!view) return false
     try {
-      if (await handlers.current.on_save(view.state.doc.toString())) {
+      const current = view.state.doc.toString()
+      const tidied = tidy(current)
+      if (tidied !== current) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: tidied } })
+      if (await handlers.current.on_save(tidied)) {
         set_dirty(false)
         setNotice('')
         return true
@@ -115,11 +123,11 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const view = new EditorView({
       parent: hostRef.current!,
       state: EditorState.create({
-        doc: text,
+        doc: tidy(text),
         extensions: [
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
-          history(), findComp.of([]),
+          history(), findComp.of([]), ...(tab_spaces > 0 ? [indentUnit.of(' '.repeat(tab_spaces))] : []),
           ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), json(), jsonc_comments, bracket_fold]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
@@ -144,6 +152,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
       }),
     })
     viewRef.current = view
+    if (tidy(text) !== text) set_dirty(true) // 열면서 바뀐 내용은 저장하지 않은 변경으로 표시한다
     const show_bar = hide_scroll_bar(view.scrollDOM)
     if (!plain) check_later(text)
     return () => { checkJob.current?.cancel(); window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
@@ -156,8 +165,9 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     lastRev.current = rev
     const view = viewRef.current
     if (!view) return
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
-    set_dirty(false)
+    const next = tidy(text)
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
+    set_dirty(next !== text)
     setShape(null)
     if (!plain) check_later(text)
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps

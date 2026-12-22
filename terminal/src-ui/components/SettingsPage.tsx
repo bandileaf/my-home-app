@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -58,6 +58,15 @@ function ExtensionsInput({ value, field, on_commit }: { value: string[]; field: 
   useEffect(() => { setText(value.join(', ')) }, [value.join(',')])  // eslint-disable-line react-hooks/exhaustive-deps
   const commit = () => { const list = clean_extensions(text) ?? []; setText(list.join(', ')); on_commit(list) }
   return <input type="text" data-field={field} value={text} spellCheck={false} placeholder="예: md, markdown"
+    onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+}
+
+// 공백 수 입력칸: 입력을 마치면(포커스를 잃거나 Enter) 1~8 로 다듬어 알린다
+function WidthInput({ value, field, on_commit }: { value: number; field: string; on_commit: (n: number) => void }) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => { setText(String(value)) }, [value])
+  const commit = () => { const n = Math.min(Math.max(Math.round(Number(text)) || value, 1), 8); setText(String(n)); on_commit(n) }
+  return <input type="number" min={1} max={8} step={1} data-field={field} value={text}
     onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
@@ -407,6 +416,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         {cards([
           { title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 편집기 위쪽에 마우스를 올릴 때만 나타납니다.',
             control: <Toggle value={json_own.pinToolbar !== false} on_change={v => patch_profile(json_id, { pinToolbar: v ? undefined : false })} /> },
+          { title: '탭을 공백으로 바꾸기', description: '켜면 파일을 열 때와 저장할 때 문서의 탭 글자를 모두 아래 칸 수의 공백으로 바꾸고, Tab 키도 공백을 넣습니다. 바뀐 내용은 저장하지 않은 변경으로 표시됩니다.',
+            control: <Toggle field="tab-to-spaces" value={json_own.tabToSpaces !== false} on_change={v => patch_profile(json_id, { tabToSpaces: v ? undefined : false })} /> },
+          { title: '공백 칸 수', description: '탭 하나를 바꿀 공백의 수입니다(1~8).',
+            control: <WidthInput field="tab-width" value={json_own.tabWidth ?? json_tab_width_default} on_commit={n => patch_profile(json_id, { tabWidth: n === json_tab_width_default ? undefined : n })} /> },
+          { title: '파일 끝 공백 지우기', description: '켜면 파일을 열 때와 저장할 때 파일 맨 끝의 공백·탭·빈 줄·줄바꿈을 모두 지웁니다.',
+            control: <Toggle field="trim-end" value={json_own.trimEnd !== false} on_change={v => patch_profile(json_id, { trimEnd: v ? undefined : false })} /> },
           { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(Beautify, Minify, 접기, 문법 검사)로 엽니다. 값이 하나인 파일도, 한 줄에 하나씩 이어진 파일(.jsonl 등)도 같은 방식으로 다룹니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
             control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
               on_commit={list => patch_profile(json_id, { extensions: list })} /> },

@@ -55,3 +55,15 @@ export function fold_to_level(view: EditorView, level: number) {
 
 // 줄 바꿈·들여쓰기·문법 검사는 화면 스레드를 막지 않도록 json_worker 에서 돌린다. 계산 함수는 json_tools.ts 에 있다
 export { check_json, format_json, has_comment, minify_json, split_records } from './json_tools'
+
+// 열 때·저장할 때 문서를 다듬는다: 탭 글자를 공백으로 바꾸고(tab_spaces 가 0 이면 그대로), 파일 끝의 공백·탭·빈 줄·줄바꿈을 지운다.
+// 끝에서부터 한 글자씩 세어 지운다 (정규식 \s+$ 는 공백이 긴 큰 파일에서 크기의 제곱으로 느려질 수 있다)
+export function tidy_text(text: string, tab_spaces: number, trim_end: boolean): string {
+  let out = tab_spaces > 0 && text.includes('\t') ? text.split('\t').join(' '.repeat(tab_spaces)) : text
+  if (trim_end) {
+    let end = out.length
+    while (end > 0 && /\s/.test(out[end - 1])) end--
+    if (end !== out.length) out = out.slice(0, end)
+  }
+  return out
+}

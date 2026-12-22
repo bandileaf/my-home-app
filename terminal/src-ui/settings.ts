@@ -39,6 +39,9 @@ export type ProfileSettings = ProfileOptions & {
   hidden?: boolean
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
+  tabToSpaces?: false // JSON 전용: false 면 탭 글자를 공백으로 바꾸지 않는다 (기본: 열 때·저장할 때 바꾼다)
+  tabWidth?: number // JSON 전용: 탭 하나를 바꿀 공백 수 (1~8, 기본 2)
+  trimEnd?: false // JSON 전용: false 면 파일 끝의 공백·빈 줄을 지우지 않는다 (기본: 열 때·저장할 때 지운다)
   pinToolbar?: false // 마크다운·JSON 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
   jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-2026-dark
   mdTheme?: string // 마크다운 전용: 문서의 색 테마(md_themes 의 이름). 기본 github-dark
@@ -49,9 +52,10 @@ export type ProfileSettings = ProfileOptions & {
 export const markdown_id = 'markdown'
 export const json_id = 'json'
 // JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
-export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'pinToolbar', 'jsonTheme'] as const
+export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'pinToolbar', 'jsonTheme', 'tabToSpaces', 'tabWidth', 'trimEnd'] as const
 // 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
+export const json_tab_width_default = 2
 export const json_extensions_default = ['json', 'jsonc', 'jsonl', 'ndjson']
 export const markdown_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'foreground', 'background', 'pinToolbar', 'mdTheme', 'codeTheme'] as const
 // 마크다운 문서의 색 테마 (github-markdown-css 5.9.0, MIT. vendor/github-markdown-css 참고). 터미널 색 구성표와는 별개다
@@ -190,6 +194,14 @@ function normalize_profile(raw: unknown, id: string): ProfileSettings {
   }
   if (r.palette === true) out.palette = true
   if (r.pinToolbar === false) out.pinToolbar = false
+  if (id === json_id) {
+    if (r.tabToSpaces === false) out.tabToSpaces = false
+    if (r.trimEnd === false) out.trimEnd = false
+    if (typeof r.tabWidth === 'number') {
+      const width = Math.round(clamp_number(r.tabWidth, 1, 8, json_tab_width_default))
+      if (width !== json_tab_width_default) out.tabWidth = width
+    }
+  }
   if (id === markdown_id || id === json_id) {
     const list = clean_extensions(r.extensions)
     const fallback = id === markdown_id ? markdown_extensions_default : json_extensions_default

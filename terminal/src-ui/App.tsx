@@ -13,7 +13,7 @@ import type { TextFile } from './bridge'
 import { bom_for, read_encoding, save_text } from './editor/save_flow'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
-import { default_settings, file_kind, json_defaults, json_id, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type ProfileSettings, type Settings } from './settings'
+import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Appearance, type Mode, type ProfileSettings, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, set_released_chords, set_user_chords } from './shortcuts'
 import { match_action, resolve_bindings, terminal_actions } from './keybindings'
@@ -298,7 +298,8 @@ export function App() {
   }
   const md_active = activeTab?.kind === 'markdown'
   const json_active = activeTab?.kind === 'editor'
-  const jsonPinned = shown.profiles[json_id]?.pinToolbar !== false
+  const jsonOwn = shown.profiles[json_id] ?? {}
+  const jsonPinned = jsonOwn.pinToolbar !== false
   const toggle_json_pin = () => update_reserved(json_id, { pinToolbar: jsonPinned ? false : undefined })
   const toggle_md_pin = () => update_reserved(markdown_id, { pinToolbar: mdPinned ? false : undefined })
   function update_reserved(id: string, change: ProfileSettings) {
@@ -561,6 +562,7 @@ export function App() {
               busy_style={shown.busyStyle} busy_tone={shown.busyTone}
               on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
               on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
+              tab_spaces={jsonOwn.tabToSpaces === false ? 0 : jsonOwn.tabWidth ?? json_tab_width_default} trim_end={jsonOwn.trimEnd !== false}
               pinned={jsonPinned} on_pin={toggle_json_pin} findOptions={findOptions} on_find_options={update_find_options}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
