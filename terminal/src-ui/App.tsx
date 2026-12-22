@@ -10,9 +10,10 @@ import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar } from './components/TitleBar'
-import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, patch_tab, is_large, place_tab, remove_tab, swap_tabs, update_markdown, type State, type TabInfo } from './tabs'
+import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, place_tab, remove_tab, swap_tabs, update_markdown, type State, type TabInfo } from './tabs'
 import { file_name, path_key, same_path } from './path_util'
-import { bom_for, read_encoding, save_text } from './editor/save_flow'
+import { read_encoding } from './editor/save_flow'
+import { editor_handlers } from './editor/editor_tab'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
 import { default_settings, file_kind, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, open_extensions, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type Settings } from './settings'
@@ -446,24 +447,7 @@ export function App() {
               on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
               tab_spaces={jsonOwn.tabToSpaces === false ? 0 : jsonOwn.tabWidth ?? json_tab_width_default} trim_end={jsonOwn.trimEnd !== false}
               pin_start={jsonPinned}
-              on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
-              on_save={async text => {
-                const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: true })
-                if (!saved) return false
-                setState(s => patch_tab(s, tab.id, { text: saved.text, encoding: saved.encoding, bom: saved.bom, dirty: false, external: undefined, missing: '', rev: saved.text === text ? tab.rev : (tab.rev ?? 0) + 1 }))
-                return true
-              }}
-              on_encoding={encoding => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t ? patch_tab(s, tab.id, { encoding, bom: bom_for(encoding, !!t.bom), dirty: true }) : s })}
-              on_eol={eol => setState(s => patch_tab(s, tab.id, { eol, dirty: true }))}
-              on_reopen={encoding => {
-                setLoading(`${tab.name} 불러오는 중…`)
-                read_text_file(tab.path ?? '', read_encoding(encoding)).then(
-                  file => setState(s => patch_tab(s, tab.id, { text: file.text, eol: file.eol, bom: file.bom, encoding: encoding === 'ascii' ? 'ascii' : file.encoding, large: is_large(file.text), rev: (tab.rev ?? 0) + 1, dirty: false, external: undefined, missing: '' })),
-                  e => setError(`${tab.name} 을 ${encoding} 로 다시 열지 못했습니다: ${e}`),
-                ).finally(() => setLoading(''))
-              }}
-              on_reload={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, rev: (t.rev ?? 0) + 1, dirty: false, external: undefined }) })}
-              on_keep={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, external: undefined }) })} />
+              {...editor_handlers(tab, setState, setLoading, setError)} />
           </PaneFrame>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
