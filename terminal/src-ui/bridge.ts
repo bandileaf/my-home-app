@@ -92,6 +92,12 @@ export const set_open_extensions = (markdown: string[], json: string[]) => invok
 export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
 export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })
 
+// 다른 창(프로세스)이 설정 파일을 바꿨다 (내가 저장한 것도 같이 온다)
+export function on_settings_file_changed(handler: () => void): () => void {
+  const un = listen('settings-file-changed', () => handler())
+  return () => void un.then(f => f())
+}
+
 export function on_markdown_changed(handler: (path: string) => void): () => void {
   const un = listen<string>('md-changed', e => handler(e.payload))
   return () => void un.then(f => f())

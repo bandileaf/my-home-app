@@ -586,6 +586,7 @@ fn block_system_menu_key(_window: &tauri::WebviewWindow, _app: AppHandle) {}
 
 pub fn run() {
     let app_dir = system::resolve_app_dir();
+    let settings_file = app_dir.join("terminal-settings.json");
     let log_path = app_dir.join("log").join("family_terminal.log");
 
     let panic_log = log_path.clone();
@@ -599,7 +600,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(PtyManager::default())
-        .manage(SettingsPath(app_dir.join("terminal-settings.json")))
+        .manage(SettingsPath(settings_file.clone()))
         .manage(LogPath(log_path.clone()))
         .manage(MoveTrace::default())
         .manage(MdWatch::default())
@@ -659,6 +660,11 @@ pub fn run() {
             unwatch_markdown,
         ])
         .setup(move |app| {
+            // 다른 창(프로세스)이 저장한 설정을 알아차리도록 설정 파일을 지켜본다. 못 지켜봐도 앱은 그대로 쓴다
+            match core::settings_watch::start_watch(app.handle(), settings_file.clone()) {
+                Ok(watch) => { app.manage(watch); }
+                Err(e) => eprintln!("설정 파일 감시를 시작하지 못했습니다: {}", e),
+            }
             // WebView2 는 권한이 다른 프로세스끼리 데이터 폴더를 같이 쓸 수 없다
             let data_name = if elevation::is_elevated() { "webview-data-admin" } else { "webview-data" };
             let data_dir = app_dir.join(data_name);

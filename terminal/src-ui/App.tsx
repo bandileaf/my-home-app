@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { detach_tab, close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { detach_tab, close_window, confirm_box, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { read_find_options, write_find_options, type FindOptions } from './components/FindBox'
@@ -192,6 +192,27 @@ export function App() {
     void save_settings(next).catch(e => setError(`설정을 저장하지 못했습니다: ${e}`))
   }
   const set_mode = (next: Mode) => setMode(next)
+
+  // 다른 창(프로세스)이 설정 파일을 바꾸면 다시 읽어 이 창에 맞게 적용한다. 내가 저장해서 생긴 변경은 내용이 같아 건너뛴다.
+  // 설정 탭이 열려 있으면 편집 중인 초안을 덮어쓰지 않도록 그 탭을 닫을 때까지 미룬다
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  const settingsTabOpen = state.tabs.some(t => t.kind === 'settings')
+  const settingsTabRef = useRef(settingsTabOpen)
+  settingsTabRef.current = settingsTabOpen
+  const settingsPending = useRef(false)
+  const reload_settings = async () => {
+    const next = await load_settings().then(normalize_settings, () => null)
+    if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) setSettings(next)
+  }
+  useEffect(() => on_settings_file_changed(() => {
+    if (!started.current) return
+    if (settingsTabRef.current) settingsPending.current = true
+    else void reload_settings()
+  }), [])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!settingsTabOpen && settingsPending.current) { settingsPending.current = false; void reload_settings() }
+  }, [settingsTabOpen])  // eslint-disable-line react-hooks/exhaustive-deps
   const zoom = (size: number) => apply({ ...settings, fontSize: Math.min(Math.max(size, 8), 40) })
 
   useEffect(() => {
