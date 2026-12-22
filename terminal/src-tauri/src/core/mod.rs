@@ -11,4 +11,6 @@ pub mod pty;
 pub mod settings;
 pub mod settings_watch;
 pub mod system;
+pub mod window;
+pub mod webview;
 pub mod text_file;
