@@ -57,6 +57,9 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const dirtyRef = useRef(false)
   // 들여쓰기: 설정(tabToSpaces·tabWidth)이 시작값이고, 상태줄에서 바꾸면 이 탭의 Beautify·Tab 키·저장할 때의 탭 변환이 모두 따른다
   const [indent, setIndent] = useState<Indent>(tab_spaces > 0 ? String(tab_spaces) : 'tab')
+  // 설정에서 칸 수(또는 탭 변환 여부)가 바뀌면 상태줄 값도 그에 맞춘다
+  const settingIndent = tab_spaces > 0 ? String(tab_spaces) : 'tab'
+  useEffect(() => { setIndent(settingIndent) }, [settingIndent])
   const tidyOpts = useRef({ tab_spaces, trim_end })
   tidyOpts.current = { tab_spaces: indent === 'tab' ? 0 : Number(indent), trim_end }
   const indentComp = useMemo(() => new Compartment(), [])
