@@ -113,9 +113,10 @@ type Props = {
   findOptions: FindOptions
   on_find_options: (options: FindOptions) => void
   appearance: Appearance
+  md_theme?: string // 문서 색 테마 이름 (settings.ts 의 md_themes)
 }
 
-export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance }: Props) {
+export function MarkdownPane({ text, path, missing, focused, searchRequest, paletteRequest, paletteQuick, on_palette_pick, get_history, on_open_file, pinned, on_pin, findOptions, on_find_options, appearance, md_theme }: Props) {
   const html = useMemo(() => render_markdown(text), [text])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const names = useMemo<HighlightNames>(() => ({ all: `md-find-${uid}`, active: `md-find-active-${uid}` }), [uid])
@@ -310,7 +311,7 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
           on_escape={() => { setQuery(''); inputRef.current?.blur() }}
           on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
       </div>
-      <div className="markdown-body" ref={bodyRef} onClick={on_click} style={md_style(appearance)}
+      <div className="markdown-body" ref={bodyRef} onClick={on_click} style={md_style(appearance, md_theme)}
         onScroll={e => { if (!holding.current) scrollTop.current = e.currentTarget.scrollTop }}
         dangerouslySetInnerHTML={{ __html: html }} />
     </div>

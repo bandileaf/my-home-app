@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { Appearance } from '../settings'
-import { resolve_theme } from '../terminal/appearance'
+import { md_themes, type Appearance } from '../settings'
 
 function parse_hex(c: string): [number, number, number] {
   return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]
@@ -14,20 +13,19 @@ export function is_dark(c: string): boolean {
   return (r * 299 + g * 587 + b * 114) / 1000 < 128
 }
 
-// 프로필의 모양(테마, 글꼴)을 마크다운 본문 스타일로 바꾼다. 제목·링크·코드·테두리 색은 테마의 글자색과 배경색에서 만든다
-export function md_style(a: Appearance): CSSProperties {
-  const t = resolve_theme(a)
-  const bg = t.background ?? '#1e1e1e', fg = t.foreground ?? '#cccccc'
-  const dark = is_dark(bg)
-  const pole = dark ? '#ffffff' : '#000000'
+// 프로필의 모양(글꼴)과 마크다운 색 테마를 문서 스타일로 바꾼다. 전경·배경을 따로 정했으면 그 색을 쓴다
+export function md_style(a: Appearance, theme_name?: string): CSSProperties {
+  const t = md_themes.find(x => x.value === theme_name) ?? md_themes[0]
+  const bg = a.background ?? t.bg, fg = a.foreground ?? t.fg
   return {
     background: bg, color: fg,
     fontFamily: a.fontFamily, fontSize: a.fontSize, fontWeight: a.fontWeight,
-    ['--md-h' as string]: mix(fg, pole, .6),
-    ['--md-line' as string]: mix(bg, fg, .22),
-    ['--md-code' as string]: mix(bg, fg, .12),
-    ['--md-pre' as string]: mix(bg, dark ? '#000000' : fg, dark ? .25 : .06),
-    ['--md-link' as string]: (dark ? t.brightBlue : t.blue) ?? '#6cb6ff',
-    ['--md-dim' as string]: mix(fg, bg, .4),
+    ['--md-h' as string]: fg,
+    ['--md-line' as string]: t.line,
+    ['--md-code' as string]: t.code,
+    ['--md-pre' as string]: t.pre,
+    ['--md-link' as string]: t.link,
+    ['--md-dim' as string]: t.dim,
+    ['--md-sel' as string]: t.sel,
   }
 }
