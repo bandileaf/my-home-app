@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { cards, EnvEditor, Toggle, type Item } from './settings_controls'
+import { JsonPage, MarkdownPage } from './DocumentSettingsPages'
 import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, list_all_profiles, markdown_defaults, markdown_extensions_default, markdown_id, resolve_appearance, resolve_text_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
-import { json_theme_default, md_theme_default, code_theme_default } from '../themes'
+import { default_settings, json_id, list_all_profiles, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
-import { AppearanceEditor, JsonAppearanceEditor, MarkdownAppearanceEditor } from './AppearanceEditor'
+import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
 import { ChordEditor } from './ChordEditor'
@@ -30,7 +31,6 @@ const action_help: Record<string, string> = {
   prevMonitor: '창을 이전 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
 }
 
-type Item = { title: string; description: string; control: ReactNode; below?: ReactNode } // below: 카드 아래에 전체 폭으로 놓는 줄
 type Sub = '' | '모양' | '터미널 에뮬레이션' | '고급'
 
 // Windows Terminal 설정과 같은 Segoe Fluent 아이콘
@@ -44,52 +44,6 @@ const sections = [
 const add_page = 'add'
 const md_page = 'markdown'
 const json_page = 'json'
-
-function Toggle({ value, on_change, field }: { value: boolean; on_change: (v: boolean) => void; field?: string }) {
-  return (
-    <label className="toggle">
-      <span>{value ? '켬' : '끔'}</span>
-      <input type="checkbox" data-field={field} checked={value} onChange={e => on_change(e.target.checked)} />
-      <i />
-    </label>
-  )
-}
-
-// 확장자 목록 입력칸: 쉼표로 이어 쓴다. 입력을 마치면(포커스를 잃거나 Enter) 다듬어서 알린다
-function ExtensionsInput({ value, field, on_commit }: { value: string[]; field: string; on_commit: (list: string[]) => void }) {
-  const [text, setText] = useState(value.join(', '))
-  useEffect(() => { setText(value.join(', ')) }, [value.join(',')])
-  const commit = () => { const list = clean_extensions(text) ?? []; setText(list.join(', ')); on_commit(list) }
-  return <input type="text" data-field={field} value={text} spellCheck={false} placeholder="예: md, markdown"
-    onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-}
-
-// 공백 수 선택칸 (2, 4, 8)
-function WidthSelect({ value, field, on_pick }: { value: number; field: string; on_pick: (n: number) => void }) {
-  return (
-    <select data-field={field} value={value} onChange={e => on_pick(Number(e.target.value))}>
-      {json_tab_widths.map(n => <option key={n} value={n}>{n}칸</option>)}
-    </select>
-  )
-}
-
-function format_env(env: Record<string, string> | undefined): string {
-  return Object.entries(env ?? {}).map(([k, v]) => `${k}=${v}`).join('\n')
-}
-
-function parse_env(text: string): Record<string, string> | undefined {
-  const pairs = text.split('\n')
-    .filter(line => line.indexOf('=') > 0)
-    .map(line => [line.slice(0, line.indexOf('=')).trim(), line.slice(line.indexOf('=') + 1)] as const)
-    .filter(([key]) => key)
-  return pairs.length ? Object.fromEntries(pairs) : undefined
-}
-
-function EnvEditor({ value, on_change }: { value: Record<string, string> | undefined; on_change: (v: Record<string, string> | undefined) => void }) {
-  const [text, setText] = useState(() => format_env(value))
-  return <textarea rows={4} value={text} placeholder={'이름=값 (한 줄에 하나)'}
-    onChange={e => { setText(e.target.value); on_change(parse_env(e.target.value)) }} />
-}
 
 function number_or_unset(text: string): number | undefined {
   return text === '' ? undefined : Number(text)
@@ -354,13 +308,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
 
   const needle = query.trim().toLowerCase()
   const found = Object.values(section_items).flat().filter(i => (i.title + i.description).toLowerCase().includes(needle))
-  const cards = (items: Item[]) => items.map(i => (
-    <div className={'card' + (i.below ? ' has-below' : '')} key={i.title}>
-      <div className="card-text"><b>{i.title}</b><small>{i.description}</small></div>
-      {i.control}
-      {i.below && <div style={{ flexBasis: '100%' }}>{i.below}</div>}
-    </div>
-  ))
   const links = (names: Exclude<Sub, ''>[]) => names.map(name => (
     <button className="card link" key={name} onClick={() => setSub(name)}><span>{name}</span><ChevronRight size={17} /></button>
   ))
@@ -382,54 +329,9 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         <button className="primary action" onClick={() => { const p = profiles.find(p => p.id === source) ?? profiles[0]; if (p) add_profile(p) }}><Copy size={16} />중복</button>
       </>)
   } else if (page === md_page) {
-    const md_own: ProfileSettings = draft.profiles[markdown_id] ?? {}
-    body = (
-      <>
-        <h1>마크다운</h1>
-        {cards([{ title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 문서 위쪽에 마우스를 올릴 때만 나타납니다.',
-          control: <Toggle value={md_own.pinToolbar !== false} on_change={v => patch_profile(markdown_id, { pinToolbar: v ? undefined : false })} /> },
-        { title: '여는 확장자', description: '이 확장자의 파일을 마크다운 미리보기로 엽니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
-          control: <ExtensionsInput field="markdown-extensions" value={md_own.extensions ?? markdown_extensions_default}
-            on_commit={list => patch_profile(markdown_id, { extensions: list })} /> }])}
-        <MarkdownAppearanceEditor key={`md-${revision}`} fonts={fonts}
-          value={resolve_text_appearance(markdown_defaults, md_own)}
-          md_theme={md_own.mdTheme ?? md_theme_default}
-          on_md_theme={name => patch_profile(markdown_id, { mdTheme: name === md_theme_default ? undefined : name })}
-          code_theme={md_own.codeTheme ?? code_theme_default}
-          on_code_theme={name => patch_profile(markdown_id, { codeTheme: name === code_theme_default ? undefined : name })}
-          is_set={key => md_own[key] !== undefined}
-          on_change={change => patch_profile(markdown_id, change)}
-          on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])))} />
-      </>)
+    body = <MarkdownPage own={draft.profiles[markdown_id] ?? {}} patch={change => patch_profile(markdown_id, change)} fonts={fonts} revision={revision} />
   } else if (page === json_page) {
-    const json_own: ProfileSettings = draft.profiles[json_id] ?? {}
-    body = (
-      <>
-        <h1>JSON</h1>
-        {cards([
-          { title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 편집기 위쪽에 마우스를 올릴 때만 나타납니다.',
-            control: <Toggle value={json_own.pinToolbar !== false} on_change={v => patch_profile(json_id, { pinToolbar: v ? undefined : false })} /> },
-          { title: '탭을 공백으로 바꾸기', description: '켜면 파일을 열 때와 저장할 때 문서의 탭 글자를 모두 오른쪽 칸 수(2, 4, 8)의 공백으로 바꾸고, Tab 키도 공백을 넣습니다. 바뀐 내용은 저장하지 않은 변경으로 표시됩니다.',
-            control: (
-              <div className="tab-spaces">
-                {json_own.tabToSpaces !== false && <WidthSelect field="tab-width" value={json_own.tabWidth ?? json_tab_width_default} on_pick={n => patch_profile(json_id, { tabWidth: n === json_tab_width_default ? undefined : n })} />}
-                <Toggle field="tab-to-spaces" value={json_own.tabToSpaces !== false} on_change={v => patch_profile(json_id, { tabToSpaces: v ? undefined : false })} />
-              </div>
-            ) },
-          { title: '파일 끝 공백 지우기', description: '켜면 파일을 열 때와 저장할 때 파일 맨 끝의 공백·탭·빈 줄·줄바꿈을 모두 지웁니다.',
-            control: <Toggle field="trim-end" value={json_own.trimEnd !== false} on_change={v => patch_profile(json_id, { trimEnd: v ? undefined : false })} /> },
-          { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(Beautify, Minify, 접기, 문법 검사)로 엽니다. 값이 하나인 파일도, 한 줄에 하나씩 이어진 파일(.jsonl 등)도 같은 방식으로 다룹니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
-            control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
-              on_commit={list => patch_profile(json_id, { extensions: list })} /> },
-        ])}
-        <JsonAppearanceEditor key={`json-${revision}`} fonts={fonts}
-          value={resolve_text_appearance(json_defaults, json_own)}
-          json_theme={json_own.jsonTheme ?? json_theme_default}
-          on_json_theme={name => patch_profile(json_id, { jsonTheme: name === json_theme_default ? undefined : name })}
-          is_set={key => json_own[key] !== undefined}
-          on_change={change => patch_profile(json_id, change)}
-          on_reset={keys => patch_profile(json_id, Object.fromEntries(keys.map(k => [k, undefined])))} />
-      </>)
+    body = <JsonPage own={draft.profiles[json_id] ?? {}} patch={change => patch_profile(json_id, change)} fonts={fonts} revision={revision} />
   } else if (editing !== null) {
     const heading = custom ? own.name || '이름 없음' : target?.name
     body = sub ? (
