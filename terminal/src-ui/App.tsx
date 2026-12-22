@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { use_settings } from './use_settings'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_settings_file_changed, open_elevated, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_file, type Profile } from './bridge'
+import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, open_elevated, read_window_info, set_alt_space_captured, on_alt_space, show_window, unwatch_file, type Profile } from './bridge'
 import { use_documents } from './use_documents'
 import { TabIcon } from './components/TabIcon'
 import { PaneFrame } from './components/PaneFrame'
@@ -34,7 +35,6 @@ function to_style(rect: Rect): React.CSSProperties {
 export function App() {
   const [detected, setDetected] = useState<Profile[]>([])
   const [elevated, setElevated] = useState(false)
-  const [settings, setSettings] = useState<Settings>(default_settings)
   const [loaded, setLoaded] = useState(false)
   const [state, setState] = useState<State>({ tabs: [], activeId: 0, nextId: 1 })
   const [searchRequest, setSearchRequest] = useState(0)
@@ -44,6 +44,7 @@ export function App() {
   const [termCommand, setTermCommand] = useState<{ seq: number; id: string; text?: string }>({ seq: 0, id: '' })
   const [about, setAbout] = useState(false)
   const [error, setError] = useState('')
+  const { settings, setSettings, external_rev, persist, started } = use_settings(() => setError(''))
   const [loading, setLoading] = useState('')
   const [mode, setMode] = useState<Mode>('tab')
   const [preview, setPreview] = useState<Settings | null>(null)
@@ -60,7 +61,6 @@ export function App() {
       setState(s => place_tab(s, id, side))
       setWeights(create_weights(state.tabs.length, side))
     })
-  const started = useRef(false)
 
   const profiles = list_all_profiles(detected, settings)
   const visibleProfiles = profiles.filter(p => !settings.profiles[p.id]?.hidden)
@@ -108,25 +108,6 @@ export function App() {
     if (is_document(tab)) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
-  const persist = async (next: Settings) => {
-    const clean = normalize_settings(next)
-    await save_settings(clean)
-    setSettings(clean)
-    setError('')
-  }
-
-  // 다른 창(프로세스)이 설정 파일을 바꾸면 다시 읽어 이 창에 맞게 적용한다. 내가 저장해서 생긴 변경은 내용이 같아 건너뛴다.
-  const settingsRef = useRef(settings)
-  settingsRef.current = settings
-  // 설정 파일은 모든 프로세스가 공유한다. 어느 프로세스든 저장해 파일이 바뀌면 이 프로세스도 곧바로 다시 읽어 적용하고,
-  // 설정 화면에서 편집 중이던 값은 버리고 새 설정으로 다시 시작한다 (externalRev 가 바뀌면 SettingsPage 가 초기화한다)
-  const [externalRev, setExternalRev] = useState(0)
-  const reload_settings = async () => {
-    const next = await load_settings().then(normalize_settings, () => null)
-    if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) { setSettings(next); setExternalRev(n => n + 1) }
-  }
-  useEffect(() => on_settings_file_changed(() => { if (started.current) void reload_settings() }), [])
-
   useEffect(() => {
     void Promise.all([
       list_profiles(),
@@ -347,7 +328,7 @@ export function App() {
             style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<Gear size={13} />} title={'설정'} close_title="설정 닫기"
             on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
             on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
-            <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} external_rev={externalRev} />
+            <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} external_rev={external_rev} />
           </PaneFrame>
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'markdown' ? null : (
