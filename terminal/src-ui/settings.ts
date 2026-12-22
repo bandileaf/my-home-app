@@ -8,10 +8,15 @@ export type Mode = 'tab' | 'split'
 export type CursorStyle = 'block' | 'bar' | 'underline'
 export type CloseOnExit = 'close' | 'keep' | 'auto'
 
-export type Appearance = {
+// 글꼴 모양 (마크다운·JSON 보기는 이것만 가진다)
+export type TextAppearance = {
   fontFamily: string
   fontSize: number
   fontWeight: number
+}
+
+// 터미널은 글꼴 모양에 색 구성표와 커서가 더 붙는다
+export type Appearance = TextAppearance & {
   scheme: string
   foreground?: string
   background?: string
@@ -205,20 +210,16 @@ export function list_all_profiles(detected: Profile[], settings: Settings): Prof
   return all.map((p, i) => ({ p, i })).sort((a, b) => (rank(a.p.id) - rank(b.p.id)) || (a.i - b.i)).map(x => x.p)
 }
 
-export const markdown_defaults: Appearance = {
+export const markdown_defaults: TextAppearance = {
   fontFamily: 'Segoe UI, Malgun Gothic, sans-serif',
   fontSize: 14,
   fontWeight: 400,
-  scheme: 'Dark+',
-  cursorStyle: 'bar',
 }
 
-export const json_defaults: Appearance = {
+export const json_defaults: TextAppearance = {
   fontFamily: 'Consolas, D2Coding, Malgun Gothic, monospace',
   fontSize: 14,
   fontWeight: 400,
-  scheme: 'VS Code',
-  cursorStyle: 'bar',
 }
 
 // 확장자 목록을 다듬는다: 쉼표·공백으로 나누고, 앞의 *. 와 점을 떼고, 소문자로 바꾸고, 쓸 수 없는 글자가 든 것과 중복을 버린다
@@ -253,6 +254,16 @@ export function file_kind(path: string, ext: OpenExtensions): FileKind | null {
 
 export type TerminalOptions = Appearance & {
   scrollback: number; closeOnExit: CloseOnExit; copyOnSelect: boolean; rightClickPaste: boolean
+}
+
+// 글꼴 모양만 합친다 (마크다운·JSON 보기용)
+export function resolve_text_appearance(base: TextAppearance, ...layers: Partial<TextAppearance>[]): TextAppearance {
+  const merged: Partial<TextAppearance> = Object.assign({}, ...layers)
+  return {
+    fontFamily: merged.fontFamily ?? base.fontFamily,
+    fontSize: merged.fontSize ?? base.fontSize,
+    fontWeight: merged.fontWeight ?? base.fontWeight,
+  }
 }
 
 export function resolve_appearance(base: Appearance, ...layers: Partial<Appearance>[]): Appearance {

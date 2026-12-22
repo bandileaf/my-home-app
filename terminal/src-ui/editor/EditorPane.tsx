@@ -6,7 +6,7 @@ import {
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentUnit, indentWithTab,
   json, keymap, lineNumbers, unfoldAll,
 } from 'codemirror'
-import type { Appearance, BusyStyle, BusyTone } from '../settings'
+import type { TextAppearance, BusyStyle, BusyTone } from '../settings'
 import { bracket_fold, fold_to_level, jsonc_comments, tidy_text, type Indent } from './editor_tools'
 import { run_json_job, type Job } from './json_job'
 import type { JobReply } from './json_worker'
@@ -30,7 +30,7 @@ type Props = {
   external: string | null // 저장하지 않은 변경이 있는데 파일이 밖에서 바뀌었을 때, 디스크의 새 내용
   focused: boolean
   searchRequest: number
-  appearance: Appearance
+  appearance: TextAppearance
   json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
   tab_spaces: number    // 탭 글자를 바꿀 공백 수. 0 이면 바꾸지 않는다 (열 때·저장할 때 문서를 다듬는다)
   trim_end: boolean     // 파일 끝의 공백·빈 줄을 지운다

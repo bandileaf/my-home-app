@@ -16,7 +16,7 @@ import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_u
 import { editor_handlers } from './editor/editor_tab'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
-import { default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_appearance, resolve_options, type Mode, type Settings } from './settings'
+import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, use_shortcuts } from './shortcuts'
 import { match_action, match_fixed, resolve_bindings, terminal_actions } from './keybindings'
@@ -184,7 +184,7 @@ export function App() {
   useEffect(() => { void set_alt_space_captured(altSpaceUsed).catch(() => {}) }, [altSpaceUsed])
   // 포커스된 터미널의 프로필이 끈 팔레트 키는 앱이 쓰지 않고 프로그램에 돌려준다
   const mdOwn = shown.profiles[markdown_id] ?? {}
-  const mdAppearance = resolve_appearance(markdown_defaults, mdOwn)
+  const mdAppearance = resolve_text_appearance(markdown_defaults, mdOwn)
   // 도구 줄 고정도 설정(마크다운 프로필의 pinToolbar)과 같은 값이다. 모든 문서 탭이 같이 쓴다
   const mdPinned = mdOwn.pinToolbar !== false
   // 코드 블록 색 테마(설정에서 고르는 중인 값도 바로 반영된다)
@@ -268,7 +268,7 @@ export function App() {
     : t)
   const active = state.tabs.find(t => t.id === state.activeId)
   // 편집기(JSON)는 설정의 JSON 프로필(profiles.json)의 글꼴·색 구성표를 따른다 (글꼴 크기 키도 이 값만 바꾼다)
-  const edAppearance = resolve_appearance(json_defaults, shown.profiles[json_id] ?? {})
+  const edAppearance = resolve_text_appearance(json_defaults, shown.profiles[json_id] ?? {})
   const split = mode === 'split' && state.tabs.length >= 1
   // 활성 탭 아래가 화면과 이어 보이도록 활성 화면의 배경색을 넘긴다
   const activeBackground = active?.kind === 'terminal' ? resolve_theme(resolve_options(shown, active.profileId)).background ?? '#0c0c0c' : '#272727'

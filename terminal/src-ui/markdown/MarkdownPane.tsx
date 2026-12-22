@@ -9,7 +9,7 @@ import hljs from 'highlight.js'
 import { open_link, read_markdown_image } from '../bridge'
 import { CommandPalette } from '../components/CommandPalette'
 import { build_pattern, count_label, default_find_options, FindBox, pattern_key, type FindOptions } from '../components/FindBox'
-import type { Appearance } from '../settings'
+import type { TextAppearance } from '../settings'
 import { md_style } from './md_theme'
 
 function escape_html(text: string) {
@@ -112,7 +112,7 @@ type Props = {
   get_history: () => string[]
   on_open_file: (path: string) => void
   pin_start: boolean // 도구 줄 고정의 시작값 (설정). 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다
-  appearance: Appearance
+  appearance: TextAppearance
   md_theme?: string // 문서 색 테마 이름 (settings.ts 의 md_themes)
 }
 

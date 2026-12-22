@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, list_all_profiles, markdown_defaults, markdown_extensions_default, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, list_all_profiles, markdown_defaults, markdown_extensions_default, markdown_id, resolve_appearance, resolve_text_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { json_theme_default, md_theme_default, code_theme_default } from '../themes'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
-import { AppearanceEditor } from './AppearanceEditor'
+import { AppearanceEditor, JsonAppearanceEditor, MarkdownAppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
 import { ChordEditor } from './ChordEditor'
@@ -342,15 +342,15 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
   // 전체 설정의 "모양"
   const global_appearance = (
     <AppearanceEditor fonts={fonts} value={draft}
-      is_set={key => key !== 'mdTheme' && key !== 'jsonTheme' && draft[key] !== default_settings[key]}
+      is_set={key => key in default_settings && draft[key as keyof Appearance] !== default_settings[key as keyof Appearance]}
       on_change={change => patch(change)}
-      on_reset={keys => patch(Object.fromEntries(keys.filter(k => k !== 'mdTheme' && k !== 'jsonTheme').map(k => [k, default_settings[k as keyof Appearance]])))} />
+      on_reset={keys => patch(Object.fromEntries(keys.filter(k => k in default_settings).map(k => [k, default_settings[k as keyof Appearance]])))} />
   )
   // 프로필의 "모양": 자기 값이 없으면 전체 설정 값을 보여준다
   const scoped_appearance = () => (
     <AppearanceEditor key={`${editing}-${revision}`} fonts={fonts}
       value={resolve_appearance(draft, own)}
-      is_set={key => own[key] !== undefined}
+      is_set={key => own[key as keyof Appearance] !== undefined}
       on_change={change => set_option(change)}
       on_reset={keys => set_option(Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
   )
@@ -394,15 +394,15 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         { title: '여는 확장자', description: '이 확장자의 파일을 마크다운 미리보기로 엽니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
           control: <ExtensionsInput field="markdown-extensions" value={md_own.extensions ?? markdown_extensions_default}
             on_commit={list => patch_profile(markdown_id, { extensions: list })} /> }])}
-        <AppearanceEditor key={`md-${revision}`} fonts={fonts} markdown
-          value={resolve_appearance(markdown_defaults, md_own)}
+        <MarkdownAppearanceEditor key={`md-${revision}`} fonts={fonts}
+          value={resolve_text_appearance(markdown_defaults, md_own)}
           md_theme={md_own.mdTheme ?? md_theme_default}
           on_md_theme={name => patch_profile(markdown_id, { mdTheme: name === md_theme_default ? undefined : name })}
           code_theme={md_own.codeTheme ?? code_theme_default}
           on_code_theme={name => patch_profile(markdown_id, { codeTheme: name === code_theme_default ? undefined : name })}
           is_set={key => md_own[key] !== undefined}
           on_change={change => patch_profile(markdown_id, change)}
-          on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
+          on_reset={keys => patch_profile(markdown_id, Object.fromEntries(keys.map(k => [k, undefined])))} />
       </>)
   } else if (page === json_page) {
     const json_own: ProfileSettings = draft.profiles[json_id] ?? {}
@@ -425,13 +425,13 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
             control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
               on_commit={list => patch_profile(json_id, { extensions: list })} /> },
         ])}
-        <AppearanceEditor key={`json-${revision}`} fonts={fonts} json
-          value={resolve_appearance(json_defaults, json_own)}
+        <JsonAppearanceEditor key={`json-${revision}`} fonts={fonts}
+          value={resolve_text_appearance(json_defaults, json_own)}
           json_theme={json_own.jsonTheme ?? json_theme_default}
           on_json_theme={name => patch_profile(json_id, { jsonTheme: name === json_theme_default ? undefined : name })}
           is_set={key => json_own[key] !== undefined}
           on_change={change => patch_profile(json_id, change)}
-          on_reset={keys => patch_profile(json_id, Object.fromEntries(keys.map(k => [k, undefined])) as Partial<Appearance>)} />
+          on_reset={keys => patch_profile(json_id, Object.fromEntries(keys.map(k => [k, undefined])))} />
       </>)
   } else if (editing !== null) {
     const heading = custom ? own.name || '이름 없음' : target?.name
