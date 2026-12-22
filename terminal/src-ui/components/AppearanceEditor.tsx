@@ -38,23 +38,24 @@ function SchemeChip({ name }: { name: string }) {
   )
 }
 
-// 마크다운 문서 색 테마 고르기: 구성표 선택기와 같은 모양에서 색 칸 대신 테마의 배경·글자색으로 칠한 이름만 보인다
-function MdThemePicker({ value, on_pick }: { value: string; on_pick: (name: string) => void }) {
+// 테마 고르기: 구성표 선택기와 같은 모양에서 색 칸 대신 테마의 배경·글자색으로 칠한 이름만 보인다 (문서 색 테마, 코드 색 테마가 같이 쓴다)
+type ColorItem = { value: string; label: string; bg: string; fg: string }
+function ColorPicker({ items, value, on_pick, field, title }: { items: readonly ColorItem[]; value: string; on_pick: (name: string) => void; field: string; title: string }) {
   const [open, setOpen] = useState(false)
-  const chip = (t: (typeof md_themes)[number]) => (
-    <span className="scheme-chip" style={{ background: t.bg, color: t.fg }}>
+  const chip = (t: ColorItem) => (
+    <span className="scheme-chip color-chip" style={{ background: t.bg, color: t.fg }}>
       <span className="scheme-name">{t.label}</span>
     </span>
   )
-  const current = find_md_theme(value)
+  const current = items.find(t => t.value === value) ?? items[0]
   return (
     <div className="scheme-select" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
-      <button className="scheme-current" data-field="mdTheme" title="문서 색 테마" onClick={() => setOpen(!open)}>
+      <button className="scheme-current" data-field={field} title={title} onClick={() => setOpen(!open)}>
         {chip(current)}<ChevronDown size={15} />
       </button>
       {open && (
         <div className="scheme-list">
-          {md_themes.map(t => (
+          {items.map(t => (
             <button key={t.value} data-theme={t.value} className={t.value === current.value ? 'on' : ''}
               onMouseDown={e => e.preventDefault()}
               onClick={() => { on_pick(t.value); setOpen(false) }}>
@@ -193,13 +194,10 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
           <small>{markdown ? '코드 블록의 색(왼쪽)과 문서의 색 테마(오른쪽)입니다.' : '확장하여 전경, 배경 및 선택 배경을 재정의합니다.'}</small>
         </div>
         {markdown && code_theme !== undefined && on_code_theme && (
-          <select data-field="codeTheme" title="코드 색 테마" value={code_theme} onChange={e => on_code_theme(e.target.value)}>
-            <optgroup label="어두운 코드 테마">{code_themes.filter(t => t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-            <optgroup label="밝은 코드 테마">{code_themes.filter(t => !t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-          </select>
+          <ColorPicker items={code_themes} value={code_theme} on_pick={on_code_theme} field="codeTheme" title="코드 색 테마" />
         )}
         {markdown
-          ? on_md_theme && <MdThemePicker value={md.value} on_pick={on_md_theme} />
+          ? on_md_theme && <ColorPicker items={md_themes} value={md.value} on_pick={on_md_theme} field="mdTheme" title="문서 색 테마" />
           : <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />}
         {!markdown && (
           <button data-field="colors" title="색 재정의" onClick={() => setColorsOpen(v => !v)}>

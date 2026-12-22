@@ -70,18 +70,18 @@ export const md_theme_default = 'github-dark'
 export function find_md_theme(name: string | undefined): MdTheme {
   return md_themes.find(t => t.value === name) ?? md_themes.find(t => t.value === md_theme_default)!
 }
-// 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css)
+// 코드 블록 색 테마: highlight.js 가 기본으로 들고 있는 것 중 고른 10개 (vendor/highlight.js/styles/<value>.css). bg, fg 는 그 CSS 의 .hljs 색 (선택기 칩 색칠용)
 export const code_themes = [
-  { value: 'github-dark', label: 'GitHub Dark', dark: true },
-  { value: 'atom-one-dark', label: 'Atom One Dark', dark: true },
-  { value: 'monokai', label: 'Monokai', dark: true },
-  { value: 'nord', label: 'Nord', dark: true },
-  { value: 'vs2015', label: 'Visual Studio 2015', dark: true },
-  { value: 'tokyo-night-dark', label: 'Tokyo Night', dark: true },
-  { value: 'github', label: 'GitHub', dark: false },
-  { value: 'atom-one-light', label: 'Atom One Light', dark: false },
-  { value: 'vs', label: 'Visual Studio', dark: false },
-  { value: 'intellij-light', label: 'IntelliJ Light', dark: false },
+  { value: 'github-dark', label: 'GitHub Dark', dark: true, bg: '#0d1117', fg: '#c9d1d9' },
+  { value: 'atom-one-dark', label: 'Atom One Dark', dark: true, bg: '#282c34', fg: '#abb2bf' },
+  { value: 'monokai', label: 'Monokai', dark: true, bg: '#272822', fg: '#dddddd' },
+  { value: 'nord', label: 'Nord', dark: true, bg: '#2e3440', fg: '#d8dee9' },
+  { value: 'vs2015', label: 'Visual Studio 2015', dark: true, bg: '#1e1e1e', fg: '#dcdcdc' },
+  { value: 'tokyo-night-dark', label: 'Tokyo Night', dark: true, bg: '#1a1b26', fg: '#9aa5ce' },
+  { value: 'github', label: 'GitHub', dark: false, bg: '#ffffff', fg: '#24292e' },
+  { value: 'atom-one-light', label: 'Atom One Light', dark: false, bg: '#fafafa', fg: '#383a42' },
+  { value: 'vs', label: 'Visual Studio', dark: false, bg: '#ffffff', fg: '#000000' },
+  { value: 'intellij-light', label: 'IntelliJ Light', dark: false, bg: '#ffffff', fg: '#000000' },
 ] as const
 export const code_theme_default = 'github-dark'
 export const quick_palettes = ['off', 'completion', 'history', 'open', 'find'] as const
