@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AppWindow, ArrowRightLeft, ChevronDown, Copy, FileCode, FileText, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
+import { AppWindow, ArrowRightLeft, ChevronDown, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
 import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
+import { TabIcon } from './TabIcon'
 
 import type { TabInfo } from '../tabs'
 
@@ -175,7 +176,7 @@ export function TitleBar(p: Props) {
             onPointerDown={e => start_drag(e, tab.id)}
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : tab.kind === 'editor' ? <FileCode size={15} /> : <ProfileIcon id={tab.profileId} icon={p.profileSettings[tab.profileId]?.icon} admin={p.profileSettings[tab.profileId]?.admin} />}
+            <TabIcon tab={tab} profiles={p.profileSettings} />
             {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             {tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}

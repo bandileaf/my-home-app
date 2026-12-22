@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
 import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { TabIcon } from './components/TabIcon'
+import { PaneFrame } from './components/PaneFrame'
 import { BusyIndicator } from './components/BusyIndicator'
 import { ProfileIcon } from './components/ProfileIcon'
 import { MarkdownPane } from './markdown/MarkdownPane'
@@ -413,47 +415,29 @@ export function App() {
             style={to_style(sash.rect)} onPointerDown={e => start_drag(e, sash)} />
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'settings' ? null : (
-          <div key={tab.id} data-cell={split ? tab.id : undefined}
-            className={'settings-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
-            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
-            onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
-            {split && (
-              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                <Gear size={13} /><span>설정</span>
-                <button className="pane-close" title="설정 닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
-              </div>
-            )}
+          <PaneFrame key={tab.id} id={tab.id} split={split} active={tab.id === state.activeId} dragging={cellDrag.drag?.id === tab.id}
+            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<Gear size={13} />} title={'설정'} close_title="설정 닫기"
+            on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
+            on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
             <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} external_rev={externalRev} />
-          </div>
+          </PaneFrame>
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'markdown' ? null : (
-          <div key={tab.id} data-cell={split ? tab.id : undefined}
-            className={'settings-view markdown-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
-            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
-            onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
-            {split && (
-              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                <FileText size={13} /><span>{tab.name}</span>
-                <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
-              </div>
-            )}
+          <PaneFrame key={tab.id} id={tab.id} extra_class=" markdown-view" split={split} active={tab.id === state.activeId} dragging={cellDrag.drag?.id === tab.id}
+            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<FileText size={13} />} title={tab.name}
+            on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
+            on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pin_start={mdPinned}
              
               appearance={sized(tab.id, mdAppearance)} md_theme={mdOwn.mdTheme} />
-          </div>
+          </PaneFrame>
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'editor' ? null : (
-          <div key={tab.id} data-cell={split ? tab.id : undefined}
-            className={'settings-view markdown-view' + (split ? ' split' : '') + (tab.id === state.activeId ? ' active' : '') + (split || tab.id === state.activeId ? '' : ' hidden') + (cellDrag.drag?.id === tab.id ? ' dragging' : '')}
-            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })}
-            onPointerDownCapture={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}>
-            {split && (
-              <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                <FileCode size={13} /><span>{tab.name}</span>{tab.dirty && <span className="tab-dirty">●</span>}
-                <button className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
-              </div>
-            )}
+          <PaneFrame key={tab.id} id={tab.id} extra_class=" markdown-view" split={split} active={tab.id === state.activeId} dragging={cellDrag.drag?.id === tab.id}
+            style={to_style(split ? layout.cells[cell] : { left: 0, top: 0, width: 1, height: 1 })} icon={<FileCode size={13} />} title={tab.name} dirty={tab.dirty}
+            on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
+            on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
             <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={sized(tab.id, edAppearance)} json_theme={shown.profiles[json_id]?.jsonTheme}
@@ -480,7 +464,7 @@ export function App() {
               }}
               on_reload={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, rev: (t.rev ?? 0) + 1, dirty: false, external: undefined }) })}
               on_keep={() => setState(s => { const t = s.tabs.find(x => x.id === tab.id); return t?.external === undefined ? s : patch_tab(s, tab.id, { text: t.external, external: undefined }) })} />
-          </div>
+          </PaneFrame>
         ))}
         {split && cellDrag.drag && state.tabs.length >= 2 && sides.map(side => {
           const stage = stageRef.current!
@@ -498,7 +482,7 @@ export function App() {
         const tab = titled.find(t => t.id === cellDrag.drag!.id)
         return tab && (
           <div className="drag-ghost" style={{ left: cellDrag.drag!.x + 12, top: cellDrag.drag!.y + 10 }}>
-            {tab.kind === 'settings' ? <Gear size={15} /> : tab.kind === 'markdown' ? <FileText size={15} /> : tab.kind === 'editor' ? <FileCode size={15} /> : <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} />}
+            <TabIcon tab={tab} profiles={shown.profiles} />
             <span>{tab.name}</span>
           </div>
         )
