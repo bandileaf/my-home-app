@@ -208,22 +208,14 @@ export function App() {
   // 설정 탭이 열려 있으면 편집 중인 초안을 덮어쓰지 않도록 그 탭을 닫을 때까지 미룬다
   const settingsRef = useRef(settings)
   settingsRef.current = settings
-  const settingsTabOpen = state.tabs.some(t => t.kind === 'settings')
-  const settingsTabRef = useRef(settingsTabOpen)
-  settingsTabRef.current = settingsTabOpen
-  const settingsPending = useRef(false)
+  // 설정 파일은 모든 프로세스가 공유한다. 어느 프로세스든 저장해 파일이 바뀌면 이 프로세스도 곧바로 다시 읽어 적용하고,
+  // 설정 화면에서 편집 중이던 값은 버리고 새 설정으로 다시 시작한다 (externalRev 가 바뀌면 SettingsPage 가 초기화한다)
+  const [externalRev, setExternalRev] = useState(0)
   const reload_settings = async () => {
     const next = await load_settings().then(normalize_settings, () => null)
-    if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) setSettings(next)
+    if (next && JSON.stringify(next) !== JSON.stringify(settingsRef.current)) { setSettings(next); setExternalRev(n => n + 1) }
   }
-  useEffect(() => on_settings_file_changed(() => {
-    if (!started.current) return
-    if (settingsTabRef.current) settingsPending.current = true
-    else void reload_settings()
-  }), [])  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!settingsTabOpen && settingsPending.current) { settingsPending.current = false; void reload_settings() }
-  }, [settingsTabOpen])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => on_settings_file_changed(() => { if (started.current) void reload_settings() }), [])  // eslint-disable-line react-hooks/exhaustive-deps
   const zoom = (size: number) => apply({ ...settings, fontSize: Math.min(Math.max(size, 8), 40) })
 
   useEffect(() => {
@@ -525,7 +517,7 @@ export function App() {
                 <button className="pane-close" title="설정 닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
               </div>
             )}
-            <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} />
+            <SettingsPage settings={settings} detected={detected} on_save={persist} on_preview={setPreview} external_rev={externalRev} />
           </div>
         ))}
         {loaded && state.tabs.map((tab, cell) => tab.kind !== 'markdown' ? null : (

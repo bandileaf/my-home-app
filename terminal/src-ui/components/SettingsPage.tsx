@@ -14,6 +14,7 @@ type Props = {
   detected: Profile[]
   on_save: (next: Settings) => Promise<void>
   on_preview: (draft: Settings | null) => void
+  external_rev: number // 다른 프로세스가 설정을 바꿔 다시 읽을 때마다 바뀐다. 편집 중인 값은 버리고 새 설정으로 다시 시작한다
 }
 
 const action_help: Record<string, string> = {
@@ -92,7 +93,7 @@ function number_or_unset(text: string): number | undefined {
   return text === '' ? undefined : Number(text)
 }
 
-export function SettingsPage({ settings, detected, on_save, on_preview }: Props) {
+export function SettingsPage({ settings, detected, on_save, on_preview, external_rev }: Props) {
   const [draft, setDraft] = useState(settings)
   useEffect(() => { on_preview(draft) }, [draft, on_preview])
   // 저장하지 않고 닫으면 화면을 저장된 값으로 되돌린다
@@ -221,6 +222,14 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
     if (page.startsWith('profile:') && !list_all_profiles(detected, settings).some(p => `profile:${p.id}` === page)) go(sections[0].name)
     setMessage('')
   }
+
+  const seenRev = useRef(external_rev)
+  useEffect(() => {
+    if (seenRev.current === external_rev) return
+    seenRev.current = external_rev
+    cancel()
+    setMessage('다른 창에서 설정이 바뀌어, 편집 중이던 값을 버리고 새 설정을 불러왔습니다.')
+  }, [external_rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const browse = (kind: 'folder' | 'program' | 'image', apply: (path: string) => void) => () => {
     void pick_path(kind).then(path => { if (path) apply(path) }, e => setMessage(String(e)))
