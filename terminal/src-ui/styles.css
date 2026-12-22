@@ -415,3 +415,7 @@ button:hover { background: #3a3a3a; }
 /* 편집기 작업 중 덮개: 계산은 워커에서 하므로 이 아이콘은 계속 움직인다 */
 .ed-working { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #0008; color: #e4e4e4; font-size: 13px; }
 .ed-working .busy { transform: scale(2); margin-bottom: 6px; }
+
+/* 탭을 공백으로 바꾸기: 칸 수 입력칸과 토글을 한 줄에 */
+.tab-spaces { display: flex; align-items: center; gap: 12px; }
+.card .tab-spaces input[type=number] { width: 64px; text-align: center; }
