@@ -174,9 +174,9 @@ function use_rows(is_set: (key: Key) => boolean, on_reset: (keys: Key[]) => void
 }
 
 // 글꼴 스타일·크기·두께: 세 편집기가 같이 쓴다
-function TextRows({ value, fonts, on_change, row, all_fonts_default }: { value: TextAppearance; fonts: FontFamily[]; on_change: (change: Partial<TextAppearance>) => void; row: ReturnType<typeof use_rows>['row']; all_fonts_default?: boolean }) {
+function TextRows({ value, fonts, on_change, row, all_fonts_default, heading = true }: { heading?: boolean; value: TextAppearance; fonts: FontFamily[]; on_change: (change: Partial<TextAppearance>) => void; row: ReturnType<typeof use_rows>['row']; all_fonts_default?: boolean }) {
   return (<>
-    <h2>텍스트</h2>
+    {heading && <h2>텍스트</h2>}
     {row('fontFamily', '글꼴 스타일', '쉼표(,)로 이어 적으면 왼쪽부터 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자(예: 한글)만 다음 글꼴로 넘어갑니다.',
       <FontCombo value={value.fontFamily} fonts={fonts} on_change={v => on_change({ fontFamily: v })} all_fonts_default={all_fonts_default} />)}
     {row('fontSize', '글꼴 크기', '글꼴의 크기(포인트 단위)입니다.',
@@ -228,7 +228,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts }: 
           </div>
         )}
       </div>
-      <TextRows value={value} fonts={fonts} on_change={on_change} row={row} />
+      <TextRows value={value} fonts={fonts} on_change={on_change} row={row} heading={false} />
       <h2>커서</h2>
       {row('cursorStyle', '커서 모양', '입력 위치에 표시되는 커서입니다.',
         <select value={value.cursorStyle} onChange={e => on_change({ cursorStyle: e.target.value as CursorStyle })}>
@@ -281,7 +281,7 @@ export function JsonAppearanceEditor({ value, is_set, on_change, on_reset, fonts
           <ColorPicker items={json_themes} value={find_json_theme(json_theme).value} on_pick={on_json_theme} field="jsonTheme" title="JSON 색 테마" />
         </div>
       </div>
-      <TextRows value={value} fonts={fonts} on_change={on_change} row={row} />
+      <TextRows value={value} fonts={fonts} on_change={on_change} row={row} heading={false} />
     </div>
   )
 }
