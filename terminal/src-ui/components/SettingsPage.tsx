@@ -405,6 +405,8 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
       <>
         <h1>JSON</h1>
         {cards([
+          { title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 편집기 위쪽에 마우스를 올릴 때만 나타납니다.',
+            control: <Toggle value={json_own.pinToolbar !== false} on_change={v => patch_profile(json_id, { pinToolbar: v ? undefined : false })} /> },
           { title: 'JSON 확장자', description: '이 확장자의 파일을 JSON 편집기(Beautify, Minify, 접기, 문법 검사)로 엽니다. 값이 하나인 파일도, 한 줄에 하나씩 이어진 파일(.jsonl 등)도 같은 방식으로 다룹니다. 쉼표로 이어 쓰며, 끌어다 놓기·실행 인수·명령 팔레트의 Open 에 같이 쓰입니다.',
             control: <ExtensionsInput field="json-extensions" value={json_own.extensions ?? json_extensions_default}
               on_commit={list => patch_profile(json_id, { extensions: list })} /> },

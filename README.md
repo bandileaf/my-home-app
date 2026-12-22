@@ -239,15 +239,17 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 |----|------|------|
 | `extensions` | `string[]` | JSON 편집기로 여는 확장자(점 없이, 소문자). 기본 `["json", "jsonc", "jsonl", "ndjson"]`. 값이 하나인 파일도, 값이 여러 개 이어진 파일(`.jsonl` 등)도 같은 방식으로 연다 |
 
+| `pinToolbar` | `false` | `false` 면 시작할 때 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정. 도구 줄의 핀 버튼으로도 바꾸며, 모든 JSON 탭이 같이 쓴다 |
 | `jsonTheme` | 문자열 | 편집기의 색 테마(VS Code 테마 파일의 JSON 토큰 색, vendor/vscode-themes 참고). 터미널용 `scheme`·`foreground`·`background`·`selectionBackground` 는 JSON 에 쓰이지 않는다(있어도 지워진다). 기본 `vscode-dark`. 값: `vscode-dark`, `github-dark`, `one-dark-pro`, `monokai`(어두움) / `vscode-light`, `github-light`, `solarized-light`(밝음) |
 
 같은 확장자가 마크다운 목록에도 있으면 마크다운이 이긴다. 이 목록에 없는 확장자(`.txt` 등)는 열지 않는다.
 
+- 도구 줄은 `[핀] [저장] ……… [접기] | [Beautify · Minify] [찾기]` 순서다. 찾기는 마크다운과 같은 검색 상자(대소문자·단어·정규식, 옵션은 마크다운과 공유)이며 `Ctrl+F` 로 이동한다. 일치하는 곳은 편집기에 칠해 보이고 Enter/Shift+Enter 로 오간다.
 - 저장은 `Ctrl+S` 또는 도구 줄의 "저장". 저장하지 않은 변경이 있으면 탭 이름 뒤에 `●` 가 붙고, 닫을 때 확인을 묻는다. 인코딩은 BOM → UTF-8 → CP949 → Latin-1 순으로 판별해 열고, 저장할 때 같은 인코딩·줄 끝(CRLF/LF)·BOM 으로 되돌린다.
 - 상태줄에서 저장할 인코딩(UTF-8, UTF-16 LE/BE, CP949, ASCII, Shift_JIS, GBK, Big5, Latin-1)과 줄 끝(LF/CRLF, Linux 용은 LF)을 바꾸고, "다시 열기…"로 다른 인코딩으로 다시 읽을 수 있다. 고른 인코딩으로 표현할 수 없는 글자가 있으면 묻는다(ASCII 는 JSON 이면 문자열 안은 `\uXXXX`, 그 밖은 `?`; 다른 인코딩은 UTF-8 로 저장할지 묻는다).
 - 200MB 까지 열 수 있다. 50MB 를 넘으면 문법 분석·접기를 끄고 열며(편집·찾기·저장·정리·줄이기는 그대로), 상태줄에 "큰 파일"로 표시한다.
 - 접기: 모두 접기/펴기, "N단계부터 접기". `{}` `[]` 단위로 접는다.
-- JSON: "Beautify"(줄바꿈·들여쓰기 2칸/4칸/탭으로 펼침, 주석은 그대로), "Minify"(줄바꿈·공백·주석을 지워 한 줄로. 주석이 있으면 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
+- JSON: Beautify 로 펼쳐 문제를 보고 Minify 로 되돌리는 순서로 쓴다. 처음에는 Minify 가 꺼져 있고, Beautify 를 하면 Beautify 가 켜진 색이 되며 Minify 를 쓸 수 있다. Minify 를 하면 처음 상태로 돌아간다(파일을 다시 읽어도 같다). "Beautify"(줄바꿈·들여쓰기 2칸/4칸/탭으로 펼침, 주석은 그대로), "Minify"(줄바꿈·공백·주석을 지워 한 줄로. 주석이 있으면 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
 - 파일에 JSON 값이 여러 개 이어져 있으면(`.jsonl`, `.ndjson` 등. 값이 하나뿐인지 여러 개인지는 파일 내용으로 가린다) 레코드(바깥 괄호가 닫힐 때까지)마다 적용한다. Beautify 는 레코드마다 펼쳐 빈 줄로 나누고, Minify 는 레코드를 한 줄에 하나로 되돌린다(레코드 사이의 주석은 지워진다). 문법 오류는 레코드가 시작하는 줄로 알린다. 50MB 를 넘으면 위와 같이 문법 색·접기·실시간 검사는 끈다.
 - 열려 있는 파일이 밖에서 바뀌면, 저장하지 않은 변경이 없을 때는 자동으로 다시 읽고, 있으면 "디스크 내용으로 다시 읽기/내 내용 유지"를 묻는다.
 - 라이브러리는 `terminal/vendor/codemirror`, `terminal/vendor/jsonc-parser` 에 묶어 두었다(`VENDOR.md` 참고).

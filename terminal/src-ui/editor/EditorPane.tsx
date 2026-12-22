@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, RefreshCw, Save } from 'lucide-react'
+import { AlignLeft, Check, ChevronsDownUp, ChevronsUpDown, Minimize2, PanelTop, PanelTopClose, RefreshCw, Save } from 'lucide-react'
 import {
-  EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
+  Compartment, Decoration, EditorState, EditorView, bracketMatching, defaultKeymap, drawSelection, foldAll, foldGutter, foldKeymap, highlightActiveLine,
   highlightActiveLineGutter, highlightSelectionMatches, highlightSpecialChars, history, historyKeymap, indentOnInput, indentWithTab,
-  json, keymap, lineNumbers, openSearchPanel, search, searchKeymap, unfoldAll,
+  json, keymap, lineNumbers, unfoldAll,
 } from 'codemirror'
 import type { Appearance } from '../settings'
 import { bracket_fold, check_json, fold_to_level, format_json, has_comment, jsonc_comments, minify_json, type Indent } from './editor_tools'
 import { editor_theme, editor_vars } from './ed_theme'
 import { confirm_box } from '../bridge'
+import { FindBox, build_pattern, type FindOptions } from '../components/FindBox'
 import { encodings, encoding_label } from './save_flow'
 import { StatusMenu } from './StatusMenu'
 import { hide_scroll_bar } from './scroll_bar'
@@ -27,6 +28,10 @@ type Props = {
   searchRequest: number
   appearance: Appearance
   json_theme?: string // 색 테마 이름 (settings.ts 의 json_themes)
+  pinned: boolean       // 도구 줄 고정 (아니면 위쪽에 마우스를 올릴 때만 나타난다)
+  on_pin: () => void
+  findOptions: FindOptions
+  on_find_options: (options: FindOptions) => void
   on_dirty: (dirty: boolean) => void
   on_save: (text: string) => Promise<boolean>  // 취소(표현할 수 없는 글자 등)하면 false
   on_encoding: (encoding: string) => void
@@ -37,7 +42,7 @@ type Props = {
 }
 
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pinned, on_pin, findOptions, on_find_options, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
@@ -49,6 +54,20 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
+  const [beautified, setBeautified] = useState(false) // Beautify 로 펼친 상태면 Minify 로 되돌릴 수 있다
+  const [docVersion, setDocVersion] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const hideTimer = useRef(0)
+  const paneRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const queryRef = useRef('')
+  queryRef.current = query
+  const [found, setFound] = useState<{ from: number; to: number }[]>([])
+  const [current, setCurrent] = useState(0)
+  const lastFind = useRef('')
+  const findComp = useMemo(() => new Compartment(), [])
   const vars = useMemo(() => editor_vars(appearance, json_theme), [appearance, json_theme])
 
   const set_dirty = (value: boolean) => {
@@ -81,15 +100,16 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         extensions: [
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
-          history(), search({ top: false }),
+          history(), findComp.of([]),
           ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), json(), jsonc_comments, bracket_fold]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
-            ...searchKeymap, ...(plain ? [] : foldKeymap), ...historyKeymap, ...defaultKeymap, indentWithTab,
+            ...(plain ? [] : foldKeymap), ...historyKeymap, ...defaultKeymap, indentWithTab,
           ]),
           EditorView.updateListener.of(u => {
             if (u.docChanged) {
               set_dirty(true)
+              setDocVersion(v => v + 1)
               if (!plain) {
                 window.clearTimeout(timer)
                 timer = window.setTimeout(() => setProblem(check_json(u.state.doc.toString())), 300)
@@ -119,16 +139,73 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     if (!view) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     set_dirty(false)
+    setBeautified(false)
     if (!plain) setProblem(check_json(text))
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
+  // 고정하지 않았을 때: 마우스가 편집기 맨 위에 오면 도구 줄이 나타나고, 벗어나면 잠시 뒤 숨는다 (마크다운과 같은 방식)
+  const cancel_hide = () => { window.clearTimeout(hideTimer.current); hideTimer.current = 0 }
+  const schedule_hide = (ms: number) => {
+    if (hideTimer.current) return
+    hideTimer.current = window.setTimeout(() => {
+      hideTimer.current = 0
+      setRevealed(false)
+      if (queryRef.current === '') inputRef.current?.blur()
+    }, ms)
+  }
+  const on_pane_move = (e: React.MouseEvent) => {
+    if (pinned) return
+    const top = paneRef.current!.getBoundingClientRect().top
+    if (e.clientY - top <= (revealed ? 46 : 24)) { cancel_hide(); setRevealed(true) } else schedule_hide(500)
+  }
+  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
+
+  // Ctrl+F: 이 탭이 포커스일 때만 찾기 칸으로 이동한다
   const lastSearch = useRef(searchRequest)
   useEffect(() => {
     if (lastSearch.current === searchRequest) return
     lastSearch.current = searchRequest
-    if (focused && viewRef.current) openSearchPanel(viewRef.current)
+    if (!focused) return
+    cancel_hide()
+    setRevealed(true)
+    requestAnimationFrame(() => inputRef.current?.select())
   }, [searchRequest])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 일치하는 곳 찾기. 문서가 바뀌면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
+  const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])
+  const invalid = query !== '' && pattern === null
+  const scroll_to = (at: number) => viewRef.current?.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'center' }) })
+  useEffect(() => {
+    const view = viewRef.current
+    if (!pattern || !view) { setFound([]); setCurrent(0); lastFind.current = ''; return }
+    const list: { from: number; to: number }[] = []
+    const re = new RegExp(pattern.source, pattern.flags)
+    const doc = view.state.doc.toString()
+    for (let m = re.exec(doc); m && list.length < 20000; m = re.exec(doc)) {
+      if (m[0] === '') { re.lastIndex++; continue }
+      list.push({ from: m.index, to: m.index + m[0].length })
+    }
+    const key = pattern.flags + '/' + pattern.source
+    const changed = lastFind.current !== key
+    lastFind.current = key
+    setFound(list)
+    setCurrent(c => changed ? 0 : Math.min(c, Math.max(list.length - 1, 0)))
+    if (changed && list[0]) scroll_to(list[0].from)
+  }, [pattern, docVersion])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const marks = found.map((r, i) => Decoration.mark({ class: i === current ? 'cm-find cm-find-active' : 'cm-find' }).range(r.from, r.to))
+    view.dispatch({ effects: findComp.reconfigure(EditorView.decorations.of(Decoration.set(marks))) })
+  }, [found, current])  // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (step: number) => {
+    if (found.length === 0) return
+    const next = (current + step + found.length) % found.length
+    setCurrent(next)
+    scroll_to(found[next].from)
+  }
+  const count_text = !query ? '' : invalid ? '?/?' : found.length === 0 ? '0/0' : `${current + 1}/${found.length}`
 
   const replace_all = (next: string) => {
     const view = viewRef.current
@@ -142,6 +219,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     const view = viewRef.current
     if (!view || !await ok_to_run()) return
     replace_all(format_json(view.state.doc.toString(), indent))
+    setBeautified(true)
     setNotice('')
   }
   const run_minify = async () => {
@@ -151,6 +229,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     try {
       if (has_comment(current) && !await confirm_box('한 줄로 줄이면 주석이 사라집니다. 계속할까요?')) return
       replace_all(minify_json(current))
+      setBeautified(false)
       setNotice('')
     } catch (e) {
       setNotice(`줄이지 못했습니다: ${e instanceof Error ? e.message : e}`)
@@ -158,18 +237,27 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   }
 
   return (
-    <div className="ed-pane" style={vars}>
-      <div className="md-toolbar ed-toolbar">
+    <div className="ed-pane" style={vars} ref={paneRef} onMouseMove={on_pane_move} onMouseLeave={() => { if (!pinned) schedule_hide(300) }}>
+      <div className={'md-toolbar ed-toolbar' + (!pinned ? ' floating' : '') + (!pinned && (revealed || typing) ? ' shown' : '')} onMouseEnter={cancel_hide}>
+        <button className={'md-pin' + (pinned ? ' on' : '')} title={pinned ? 'Unpin toolbar' : 'Pin toolbar'} aria-pressed={pinned} onClick={on_pin}>
+          {pinned ? <PanelTop size={18} /> : <PanelTopClose size={18} />}
+        </button>
         <button className={dirty ? 'on' : ''} title="Save (Ctrl+S)" disabled={!dirty} onClick={() => void save()}><Save size={18} /></button>
-        <span className="md-sep" />
+        <span className="md-spacer" />
         <button title="Fold all" disabled={plain} onClick={with_view(v => { foldAll(v) })}><ChevronsDownUp size={18} /></button>
         <button title="Unfold all" disabled={plain} onClick={with_view(v => { unfoldAll(v) })}><ChevronsUpDown size={18} /></button>
         {[1, 2, 3].map(n => (
           <button key={n} className="ed-level" title={`Fold from level ${n}`} disabled={plain} onClick={with_view(v => fold_to_level(v, n))}>{n}</button>
         ))}
         <span className="md-sep" />
-        <button title="Beautify (keeps comments)" onClick={run_format}><AlignLeft size={18} /></button>
-        <button title="Minify (removes comments)" onClick={run_minify}><Minimize2 size={18} /></button>
+        <button className={beautified ? 'on' : ''} title="Beautify (keeps comments)" aria-pressed={beautified} onClick={run_format}><AlignLeft size={18} /></button>
+        <button title="Minify (removes comments)" disabled={!beautified} onClick={run_minify}><Minimize2 size={18} /></button>
+        <span className="md-sep" />
+        <FindBox value={query} options={findOptions} count_text={count_text} invalid={invalid} input_ref={inputRef}
+          on_change={setQuery} on_options={on_find_options}
+          on_next={() => go(1)} on_prev={() => go(-1)}
+          on_escape={() => { setQuery(''); inputRef.current?.blur(); viewRef.current?.focus() }}
+          on_focus={() => setTyping(true)} on_blur={() => setTyping(false)} />
       </div>
       {missing && <div className="md-missing">{missing}</div>}
       {external !== null && (

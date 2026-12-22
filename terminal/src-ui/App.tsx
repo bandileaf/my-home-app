@@ -287,6 +287,8 @@ export function App() {
   }
   const md_active = activeTab?.kind === 'markdown'
   const json_active = activeTab?.kind === 'editor'
+  const jsonPinned = shown.profiles[json_id]?.pinToolbar !== false
+  const toggle_json_pin = () => update_reserved(json_id, { pinToolbar: jsonPinned ? false : undefined })
   const toggle_md_pin = () => update_reserved(markdown_id, { pinToolbar: mdPinned ? false : undefined })
   function update_reserved(id: string, change: ProfileSettings) {
     apply({ ...settings, profiles: { ...settings.profiles, [id]: { ...settings.profiles[id], ...change } } })
@@ -542,6 +544,7 @@ export function App() {
             <EditorPane path={tab.path ?? ''} text={tab.text ?? ''} rev={tab.rev ?? 0} eol={tab.eol ?? 'lf'} bom={!!tab.bom} encoding={tab.encoding ?? 'utf-8'} large={!!tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={edAppearance} json_theme={shown.profiles[json_id]?.jsonTheme}
+              pinned={jsonPinned} on_pin={toggle_json_pin} findOptions={findOptions} on_find_options={update_find_options}
               on_dirty={dirty => setState(s => patch_tab(s, tab.id, { dirty }))}
               on_save={async text => {
                 const saved = await save_text(text, { path: tab.path ?? '', encoding: tab.encoding ?? 'utf-8', eol: tab.eol ?? 'lf', bom: !!tab.bom, json: true })

@@ -39,7 +39,7 @@ export type ProfileSettings = ProfileOptions & {
   hidden?: boolean
   palette?: true // true 일 때만 이 프로필에서 명령 팔레트 키를 앱이 쓴다. 아니면 프로그램에 넘긴다 (기본 사용 안 함)
   quickPalette?: QuickPalette // 빠른 팔레트 모드. 기본 off (사용 안 함)
-  pinToolbar?: false // 마크다운 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
+  pinToolbar?: false // 마크다운·JSON 전용: false 면 시작할 때 도구 줄을 숨겨 둔다 (기본 고정)
   jsonTheme?: string // JSON 전용: 편집기의 색 테마(json_themes 의 이름). 기본 vscode-dark
   mdTheme?: string // 마크다운 전용: 문서의 색 테마(md_themes 의 이름). 기본 github-dark
   codeTheme?: string // 마크다운 전용: 코드 블록 색 테마(highlight.js 테마 이름). 기본 github-dark
@@ -49,7 +49,7 @@ export type ProfileSettings = ProfileOptions & {
 export const markdown_id = 'markdown'
 export const json_id = 'json'
 // JSON 보기 프로필이 화면에 바로 반영하는 외형 항목 (Ctrl+= 로 바뀐 크기를 설정 화면의 편집 중인 값에도 반영하는 데 쓴다)
-export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'jsonTheme'] as const
+export const json_appearance_keys = ['fontFamily', 'fontSize', 'fontWeight', 'pinToolbar', 'jsonTheme'] as const
 // 열 수 있는 파일 확장자의 기본값
 export const markdown_extensions_default = ['md', 'markdown']
 export const json_extensions_default = ['json', 'jsonc', 'jsonl', 'ndjson']

@@ -35,8 +35,14 @@ export class EditorView {
   static theme(spec: Record<string, Record<string, string>>, options?: { dark?: boolean }): Extension
   static updateListener: { of(fn: (update: ViewUpdate) => void): Extension }
   static lineWrapping: Extension
+  static decorations: { of(set: DecorationSet): Extension }
+  static scrollIntoView(pos: number, options?: { y?: 'nearest' | 'start' | 'end' | 'center' }): unknown
 }
-export class Decoration { static mark(spec: { class?: string }): Decoration }
+export class Decoration {
+  static mark(spec: { class?: string }): Decoration
+  static set(ranges: readonly unknown[], sort?: boolean): DecorationSet
+  range(from: number, to?: number): unknown
+}
 export interface DecorationSet { readonly size: number }
 export class MatchDecorator {
   constructor(config: { regexp: RegExp; decoration: Decoration | ((match: RegExpExecArray, view: EditorView, pos: number) => Decoration | null) })

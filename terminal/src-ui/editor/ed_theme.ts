@@ -38,6 +38,8 @@ const base_theme = EditorView.theme({
   '.cm-gutters': { backgroundColor: 'var(--ed-bg)', color: 'var(--ed-gutter-fg)', border: 'none' },
   '.cm-activeLineGutter': { backgroundColor: 'var(--ed-line)' },
   '.cm-foldPlaceholder': { backgroundColor: 'var(--ed-panel)', color: 'var(--ed-gutter-fg)', border: '1px solid var(--ed-line)' },
+  '.cm-find': { backgroundColor: 'color-mix(in srgb, var(--accent, #ffae78) 30%, transparent)' },
+  '.cm-find-active': { backgroundColor: 'var(--accent, #ffae78)', color: '#000' },
   '.cm-panels': { backgroundColor: 'var(--ed-panel)', color: 'var(--ed-fg)', fontSize: '13px', fontFamily: "'Segoe UI', 'Malgun Gothic', sans-serif" },
   '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--ed-line)' },
   '.cm-panels input, .cm-panels button': { backgroundColor: 'var(--ed-bg)', color: 'var(--ed-fg)', border: '1px solid var(--ed-line)', borderRadius: '4px' },

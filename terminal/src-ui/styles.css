@@ -367,7 +367,7 @@ button:hover { background: #3a3a3a; }
 
 
 /* 텍스트·JSON 편집기 */
-.ed-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ed-bg); }
+.ed-pane { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--ed-bg); } /* 숨은 도구 줄이 위로 밀려나도 잘라낸다 */
 .ed-toolbar { position: static; gap: 6px; }
 .ed-toolbar button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; background: transparent; color: #808080; border: 0; border-radius: 6px; }
 .ed-toolbar button.ed-level { width: 24px; font-size: 12px; font-weight: 600; }
