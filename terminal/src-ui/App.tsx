@@ -164,7 +164,7 @@ export function App() {
     if (path) void unwatch_markdown(path)
     setState(s => remove_tab(s, id))
   }
-  // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 문서·편집기 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작하고 원래 탭은 그대로 둔다
+  // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작한다(원래 세션은 끝난다)
   const cwdReaders = useRef<Record<number, () => Promise<string | null>>>({})
   const detach_current = async (id: number) => {
     const tab = state.tabs.find(t => t.id === id)
@@ -177,10 +177,9 @@ export function App() {
       setError(`${tab.name} 을 새 창으로 열지 못했습니다: ${e}`)
       return
     }
-    if (tab.kind !== 'terminal') {
-      if (tab.path) void unwatch_markdown(tab.path)
-      setState(s => remove_tab(s, id))
-    }
+    // 모든 탭이 같은 방식이다: 새 창에서 열고 원래 탭은 닫는다. 터미널은 실행 중이던 세션이 끝나고 새 창에서 새로 시작한다
+    if (tab.path) void unwatch_markdown(tab.path)
+    setState(s => remove_tab(s, id))
   }
   const persist = async (next: Settings) => {
     const clean = normalize_settings(next)

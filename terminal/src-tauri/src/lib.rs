@@ -211,7 +211,7 @@ fn read_window_info() -> Value {
 }
 
 // 탭을 새 창으로 떼어낸다. 이 앱의 새 프로세스를 부모와 무관하게(부모를 닫아도 계속 실행) 띄우고, 무엇을 열지는 실행 인수로만 넘긴다.
-// 셸(ShellExecute)로 띄워서 부모의 핸들을 물려받지 않는다. 문서·편집기는 같은 파일을, 터미널은 같은 프로필을 같은 폴더에서 새로 시작한다 (실행 중인 세션은 프로세스 사이로 옮길 수 없다)
+// 셸(ShellExecute)로 띄워서 부모의 핸들을 물려받지 않는다. 문서·편집기는 같은 파일을, 터미널은 같은 프로필을 같은 폴더에서 새로 시작한다 (실행 중인 세션은 프로세스 사이로 옮길 수 없어 원래 탭이 닫히면 끝난다)
 #[tauri::command]
 fn detach_tab(window: tauri::WebviewWindow, kind: String, profile_id: String, path: String, cwd: String) -> Result<(), String> {
     // 놓은 자리는 JS 의 화면 좌표가 아니라 지금 커서의 실제 픽셀 위치로 읽는다 (모니터마다 배율이 달라도 맞는다)
