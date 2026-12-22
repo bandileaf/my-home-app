@@ -1,7 +1,7 @@
 //! 텍스트·JSON 편집: 읽기(인코딩·줄 끝·BOM 판별)와 저장.
 //! 화면에는 UTF-8 로 바꾼 글, 줄 끝은 \n 으로 통일해 넘기고, 저장할 때 원래(또는 고른) 인코딩·줄 끝·BOM 으로 되돌린다.
 //! 큰 파일(200MB 까지)을 JSON 문자열로 감싸 보내면 느리고 메모리를 많이 쓰므로, 읽기·쓰기 모두 바이트 그대로 주고받는다.
-//! 변경 감시는 마크다운 열람과 같은 것(md_watch)을 쓴다.
+//! 변경 감시는 마크다운 열람과 같은 것(file_watch)을 쓴다.
 
 use encoding_rs::{Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252};
 use serde::Serialize;

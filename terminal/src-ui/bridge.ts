@@ -87,8 +87,8 @@ export const write_text_file = (path: string, text: string, encoding: string, eo
 export const read_markdown_image = (mdPath: string, src: string) => invoke<string>('read_markdown_image', { mdPath, src })
 // 열 수 있는 확장자 목록(설정)을 Rust 에 알린다. markdown: 마크다운, json: JSON 과 JSON Lines
 export const set_open_extensions = (markdown: string[], json: string[]) => invoke<void>('set_open_extensions', { markdown, json })
-export const watch_markdown = (path: string) => invoke<void>('watch_markdown', { path })
-export const unwatch_markdown = (path: string) => invoke<void>('unwatch_markdown', { path })
+export const watch_file = (path: string) => invoke<void>('watch_file', { path })
+export const unwatch_file = (path: string) => invoke<void>('unwatch_file', { path })
 
 // 다른 창(프로세스)이 설정 파일을 바꿨다 (내가 저장한 것도 같이 온다)
 export function on_settings_file_changed(handler: () => void): () => void {
@@ -96,8 +96,8 @@ export function on_settings_file_changed(handler: () => void): () => void {
   return () => void un.then(f => f())
 }
 
-export function on_markdown_changed(handler: (path: string) => void): () => void {
-  const un = listen<string>('md-changed', e => handler(e.payload))
+export function on_file_changed(handler: (path: string) => void): () => void {
+  const un = listen<string>('file-changed', e => handler(e.payload))
   return () => void un.then(f => f())
 }
 

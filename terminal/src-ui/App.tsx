@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
-import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_markdown_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_markdown, watch_markdown, type Profile } from './bridge'
+import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, on_close_requested, on_files_dropped, on_file_changed, on_settings_file_changed, open_elevated, set_open_extensions, read_markdown, read_text_file, read_window_info, save_settings, set_alt_space_captured, on_alt_space, show_window, unwatch_file, watch_file, type Profile } from './bridge'
 import { TabIcon } from './components/TabIcon'
 import { PaneFrame } from './components/PaneFrame'
 import { BusyIndicator } from './components/BusyIndicator'
@@ -10,7 +10,7 @@ import { EditorPane } from './editor/EditorPane'
 import { apply_code_theme } from './markdown/code_theme'
 import { SettingsPage } from './components/SettingsPage'
 import { TitleBar } from './components/TitleBar'
-import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, place_tab, remove_tab, swap_tabs, update_markdown, type State, type TabInfo } from './tabs'
+import { add_editor, add_markdown, add_settings, add_terminal, merge_disk, move_tab, place_tab, remove_tab, swap_tabs, update_file_tab, type State, type TabInfo } from './tabs'
 import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_units'
 import { file_name, path_key, same_path } from './path_util'
 import { read_encoding } from './editor/save_flow'
@@ -89,7 +89,7 @@ export function App() {
     const tab = state.tabs.find(t => t.id === id)
     if (tab?.dirty && !await settle_unsaved(tab)) return
     const path = tab?.path
-    if (path) void unwatch_markdown(path)
+    if (path) void unwatch_file(path)
     setState(s => remove_tab(s, id))
   }
   // 탭을 창 밖으로 끌어다 놓으면 새 독립 창으로 연다. 탭은 그 창으로 옮기고(여기서는 닫음), 터미널 탭은 실행 중인 세션을 옮길 수 없어 같은 프로필을 같은 폴더에서 새로 시작한다(원래 세션은 끝난다)
@@ -106,7 +106,7 @@ export function App() {
       return
     }
     // 모든 탭이 같은 방식이다: 새 창에서 열고 원래 탭은 닫는다. 터미널은 실행 중이던 세션이 끝나고 새 창에서 새로 시작한다
-    if (tab.path) void unwatch_markdown(tab.path)
+    if (tab.path) void unwatch_file(tab.path)
     setState(s => remove_tab(s, id))
   }
   const persist = async (next: Settings) => {
@@ -266,18 +266,18 @@ export function App() {
     void set_open_extensions(ext.markdown, ext.json).then(() => {
       if (extSynced.current) return
       extSynced.current = true
-      void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openMarkdown.current(p)), () => {})
+      void read_window_info().then(info => info.files.filter(p => file_kind(p, extRef.current)).forEach(p => void openFile.current(p)), () => {})
     })
   }, [loaded, extKey])
   // .md 파일을 창에 끌어다 놓으면 미리보기 탭으로 열고, 파일이 바뀌면 그 탭을 갱신한다 (열람 전용)
-  const openMarkdown = useRef<(path: string) => Promise<void>>(async () => {})
+  const openFile = useRef<(path: string) => Promise<void>>(async () => {})
   const openedPaths = useRef<string[]>([])
   openedPaths.current = state.tabs.flatMap(t => t.path ? [t.path] : [])
   // 편집기 탭이 지금 쓰는 인코딩(경로 → 인코딩). 파일이 밖에서 바뀌어 다시 읽을 때 같은 인코딩으로 읽는다
   const editorEncodings = useRef<Record<string, string>>({})
   editorEncodings.current = Object.fromEntries(state.tabs.flatMap(t => t.kind === 'editor' && t.path ? [[path_key(t.path), t.encoding ?? 'utf-8']] : []))
   useEffect(() => {
-    const open_markdown = openMarkdown.current = async (path: string) => {
+    const open_file = openFile.current = async (path: string) => {
       const known = openedPaths.current.find(p => same_path(p, path))
       if (known) {
         setState(s => ({ ...s, activeId: s.tabs.find(t => t.path && same_path(t.path, known))?.id ?? s.activeId }))
@@ -288,7 +288,7 @@ export function App() {
           setLoading(`${file_name(path)} 불러오는 중…`)
           try {
             const file = await read_text_file(path)
-            await watch_markdown(path)
+            await watch_file(path)
             setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_editor(s, path, file))
           } finally {
             setLoading('')
@@ -296,7 +296,7 @@ export function App() {
           return
         }
         const text = await read_markdown(path)
-        await watch_markdown(path)
+        await watch_file(path)
         setState(s => s.tabs.some(t => t.path && same_path(t.path, path)) ? s : add_markdown(s, path, text))
       } catch (e) {
         setError(`${path} 을 열지 못했습니다: ${e}`)
@@ -309,18 +309,18 @@ export function App() {
       }
       return true
     })
-    const stop_drop = on_files_dropped(paths => paths.filter(p => file_kind(p, extRef.current)).forEach(p => void open_markdown(p)))
-    const stop_change = on_markdown_changed(path => {
+    const stop_drop = on_files_dropped(paths => paths.filter(p => file_kind(p, extRef.current)).forEach(p => void open_file(p)))
+    const stop_change = on_file_changed(path => {
       if (file_kind(path, extRef.current) !== 'markdown') {
         read_text_file(path, read_encoding(editorEncodings.current[path_key(path)] ?? 'utf-8')).then(
           file => setState(s => merge_disk(s, path, file)),
-          () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
+          () => setState(s => update_file_tab(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 편집 중인 내용은 그대로 있습니다.' })),
         )
         return
       }
       read_markdown(path).then(
-        text => setState(s => update_markdown(s, path, { text, missing: '' })),
-        () => setState(s => update_markdown(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 마지막으로 읽은 내용을 보여 줍니다.' })),
+        text => setState(s => update_file_tab(s, path, { text, missing: '' })),
+        () => setState(s => update_file_tab(s, path, { missing: '파일을 읽을 수 없습니다. 지워졌거나 이동했을 수 있습니다. 마지막으로 읽은 내용을 보여 줍니다.' })),
       )
     })
     return () => { stop_drop(); stop_close(); stop_change() }
@@ -401,7 +401,7 @@ export function App() {
               <TerminalPane profileId={tab.profileId} settings={sized(tab.id, resolve_options(shown, tab.profileId))} start_cwd={tab.cwd}
                 on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openMarkdown.current(path)}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openFile.current(path)}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
@@ -427,7 +427,7 @@ export function App() {
             on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
             on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
             <MarkdownPane text={tab.text ?? ''} path={tab.path ?? ''} missing={tab.missing ?? ''}
-              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openMarkdown.current(path)} pin_start={mdPinned}
+              focused={tab.id === state.activeId && !about} searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} on_palette_pick={insert_into_terminal} get_history={read_last_history} on_open_file={path => void openFile.current(path)} pin_start={mdPinned}
              
               appearance={sized(tab.id, mdAppearance)} md_theme={mdOwn.mdTheme} />
           </PaneFrame>

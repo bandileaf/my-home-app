@@ -25,7 +25,7 @@ struct State {
 }
 
 #[derive(Default, Clone)]
-pub struct MdWatch(Arc<Mutex<State>>);
+pub struct FileWatch(Arc<Mutex<State>>);
 
 fn key_of(path: &Path) -> String {
     crate::core::system::path_key(path)
@@ -49,7 +49,7 @@ pub fn read_image(md_path: &str, src: &str) -> Result<String, String> {
     crate::core::image::image_data_url(&file, MAX_IMAGE)
 }
 
-impl MdWatch {
+impl FileWatch {
     pub fn watch(&self, app: &AppHandle, path: &str) -> Result<(), String> {
         let file = PathBuf::from(path);
         let dir = file.parent().ok_or("문서 폴더를 알 수 없습니다")?.to_path_buf();
@@ -116,7 +116,7 @@ fn on_changed(shared: &Arc<Mutex<State>>, app: &AppHandle, changed: &Path) {
         std::thread::sleep(DEBOUNCE);
         let latest = shared.lock().ok().and_then(|st| st.seq.get(&key).copied());
         if latest == Some(seq) {
-            let _ = app.emit("md-changed", original);
+            let _ = app.emit("file-changed", original);
         }
     });
 }

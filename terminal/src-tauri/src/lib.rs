@@ -8,7 +8,7 @@ use core::webview::{allow_clipboard_read, block_system_menu_key, forward_dropped
 use core::window::{describe_window, now_ms, MoveTrace};
 use core::system::LogPath;
 use core::args::read_arg_value;
-use core::md_watch::{self, MdWatch};
+use core::file_watch::{self, FileWatch};
 use core::text_file;
 use core::settings;
 use core::system;
@@ -119,7 +119,7 @@ fn read_icon(path: String) -> Result<String, String> {
 #[tauri::command]
 fn read_markdown(path: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<String, String> {
     if !exts.is_markdown(std::path::Path::new(&path)) { return Err("설정의 마크다운 확장자 목록에 없는 파일입니다".into()) }
-    md_watch::read_text(&path)
+    file_watch::read_text(&path)
 }
 
 // 텍스트·JSON 편집: 줄 끝과 BOM 을 알려 주고, 저장할 때 그대로 되돌린다
@@ -160,16 +160,16 @@ fn percent_decode(text: &str) -> String {
 
 #[tauri::command]
 fn read_markdown_image(md_path: String, src: String) -> Result<String, String> {
-    md_watch::read_image(&md_path, &src)
+    file_watch::read_image(&md_path, &src)
 }
 
 #[tauri::command]
-fn watch_markdown(path: String, app: AppHandle, watch: State<'_, MdWatch>) -> Result<(), String> {
+fn watch_file(path: String, app: AppHandle, watch: State<'_, FileWatch>) -> Result<(), String> {
     watch.watch(&app, &path)
 }
 
 #[tauri::command]
-fn unwatch_markdown(path: String, watch: State<'_, MdWatch>) {
+fn unwatch_file(path: String, watch: State<'_, FileWatch>) {
     watch.unwatch(&path)
 }
 
@@ -328,7 +328,7 @@ pub fn run() {
         .manage(LogPath(log_path.clone()))
         .manage(MoveTrace::default())
         .manage(AltSpaceFlag::default())
-        .manage(MdWatch::default())
+        .manage(FileWatch::default())
         .manage(core::open_ext::OpenExtensions::default())
         .on_window_event(|window, event| {
             use std::sync::atomic::Ordering;
@@ -381,8 +381,8 @@ pub fn run() {
             read_text_file,
             write_text_file,
             read_markdown_image,
-            watch_markdown,
-            unwatch_markdown,
+            watch_file,
+            unwatch_file,
         ])
         .setup(move |app| {
             // 다른 창(프로세스)이 저장한 설정을 알아차리도록 설정 파일을 지켜본다. 못 지켜봐도 앱은 그대로 쓴다

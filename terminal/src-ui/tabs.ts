@@ -52,7 +52,7 @@ export function merge_disk(state: State, path: string, file: TextFile): State {
 }
 
 // 파일 내용이 바뀌었거나(text) 읽지 못했을 때(missing) 그 경로의 탭에 반영한다. 못 읽으면 마지막 내용은 남긴다
-export function update_markdown(state: State, path: string, patch: { text?: string; missing: string }): State {
+export function update_file_tab(state: State, path: string, patch: { text?: string; missing: string }): State {
   if (!state.tabs.some(t => t.path && same_path(t.path, path))) return state
   return { ...state, tabs: state.tabs.map(t => t.path && same_path(t.path, path) ? { ...t, ...patch } : t) }
 }
