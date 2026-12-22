@@ -38,6 +38,35 @@ function SchemeChip({ name }: { name: string }) {
   )
 }
 
+// 마크다운 문서 색 테마 고르기: 구성표 선택기와 같은 모양에서 색 칸 대신 테마의 배경·글자색으로 칠한 이름만 보인다
+function MdThemePicker({ value, on_pick }: { value: string; on_pick: (name: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const chip = (t: (typeof md_themes)[number]) => (
+    <span className="scheme-chip" style={{ background: t.bg, color: t.fg }}>
+      <span className="scheme-name">{t.label}</span>
+    </span>
+  )
+  const current = md_themes.find(t => t.value === value) ?? md_themes[0]
+  return (
+    <div className="scheme-select" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <button className="scheme-current" data-field="mdTheme" title="문서 색 테마" onClick={() => setOpen(!open)}>
+        {chip(current)}<ChevronDown size={15} />
+      </button>
+      {open && (
+        <div className="scheme-list">
+          {md_themes.map(t => (
+            <button key={t.value} data-theme={t.value} className={t.value === current.value ? 'on' : ''}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => { on_pick(t.value); setOpen(false) }}>
+              {chip(t)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // 색 구성표 고르기 (설정 화면과 마크다운 도구 줄이 같이 쓴다)
 export function SchemePicker({ value, on_pick, on_open }: { value: string; on_pick: (name: string) => void; on_open?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false)
@@ -170,11 +199,7 @@ export function AppearanceEditor({ value, is_set, on_change, on_reset, fonts, ma
           </select>
         )}
         {markdown
-          ? on_md_theme && (
-            <select data-field="mdTheme" title="문서 색 테마" value={md.value} onChange={e => on_md_theme(e.target.value)}>
-              <optgroup label="어두운 문서 테마">{md_themes.filter(t => t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-              <optgroup label="밝은 문서 테마">{md_themes.filter(t => !t.dark).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>
-            </select>)
+          ? on_md_theme && <MdThemePicker value={md.value} on_pick={on_md_theme} />
           : <SchemePicker value={value.scheme} on_pick={name => on_change({ scheme: name })} />}
         <button data-field="colors" title="색 재정의" onClick={() => setColorsOpen(v => !v)}>
           {colorsOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}

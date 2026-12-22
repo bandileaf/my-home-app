@@ -363,7 +363,6 @@ button:hover { background: #3a3a3a; }
 .font-checks .check input { pointer-events: none; }
 
 .expander-head select[data-field="codeTheme"] { width: 170px; }
-.expander-head select[data-field="mdTheme"] { width: 210px; }
 
 /* 텍스트·JSON 편집기 */
 .ed-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ed-bg); }
