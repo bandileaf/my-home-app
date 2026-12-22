@@ -418,4 +418,4 @@ button:hover { background: #3a3a3a; }
 
 /* 탭을 공백으로 바꾸기: 칸 수 입력칸과 토글을 한 줄에 */
 .tab-spaces { display: flex; align-items: center; gap: 12px; }
-.card .tab-spaces input[type=number] { width: 64px; text-align: center; }
+.card .tab-spaces select { width: 90px; }

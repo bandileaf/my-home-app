@@ -55,14 +55,16 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dirtyRef = useRef(false)
+  // 들여쓰기: 설정(tabToSpaces·tabWidth)이 시작값이고, 상태줄에서 바꾸면 이 탭의 Beautify·Tab 키·저장할 때의 탭 변환이 모두 따른다
+  const [indent, setIndent] = useState<Indent>(tab_spaces > 0 ? String(tab_spaces) : 'tab')
   const tidyOpts = useRef({ tab_spaces, trim_end })
-  tidyOpts.current = { tab_spaces, trim_end }
+  tidyOpts.current = { tab_spaces: indent === 'tab' ? 0 : Number(indent), trim_end }
+  const indentComp = useMemo(() => new Compartment(), [])
   const tidy = (src: string) => tidy_text(src, tidyOpts.current.tab_spaces, tidyOpts.current.trim_end)
   const handlers = useRef({ on_dirty, on_save })
   handlers.current = { on_dirty, on_save }
   const plain = large // 큰 파일은 문법 분석을 쓰지 않는다
   const [dirty, setDirty] = useState(false)
-  const [indent, setIndent] = useState<Indent>('2')
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
@@ -127,7 +129,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         extensions: [
           editor_theme,
           lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), highlightSpecialChars(), drawSelection(),
-          history(), findComp.of([]), ...(tab_spaces > 0 ? [indentUnit.of(' '.repeat(tab_spaces))] : []),
+          history(), findComp.of([]), indentComp.of(indentUnit.of(indent === 'tab' ? '\t' : ' '.repeat(Number(indent)))),
           ...(plain ? [] : [foldGutter(), bracketMatching(), indentOnInput(), highlightSelectionMatches(), json(), jsonc_comments, bracket_fold]),
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: () => { void saveRef.current(); return true } },
@@ -172,6 +174,7 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     if (!plain) check_later(text)
   }, [rev])  // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { viewRef.current?.dispatch({ effects: indentComp.reconfigure(indentUnit.of(indent === 'tab' ? '\t' : ' '.repeat(Number(indent)))) }) }, [indent])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (focused) viewRef.current?.focus() }, [focused])
   // 고정하지 않았을 때: 마우스가 편집기 맨 위에 오면 도구 줄이 나타나고, 벗어나면 잠시 뒤 숨는다 (마크다운과 같은 방식)
   const cancel_hide = () => { window.clearTimeout(hideTimer.current); hideTimer.current = 0 }
@@ -319,8 +322,8 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
         <span className="md-spacer" />
         <span title="Cursor">Ln {cursor.line}, Col {cursor.col}</span>
         {(
-          <StatusMenu title="Indentation used by Beautify" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
-            groups={[{ items: [{ value: '2', label: 'Spaces: 2' }, { value: '4', label: 'Spaces: 4' }, { value: 'tab', label: 'Tab' }] }]}
+          <StatusMenu title="Indentation (Beautify, Tab key, tabs on save)" label={indent === 'tab' ? 'Tab' : `Spaces: ${indent}`} current={indent}
+            groups={[{ items: ['2', '4', '8'].map(n => ({ value: n, label: `Spaces: ${n}` })).concat([{ value: 'tab', label: 'Tab' }]) }]}
             on_pick={v => setIndent(v as Indent)} />
         )}
         <StatusMenu title="Encoding" label={encoding_label(encoding) + (bom && encoding.startsWith('utf') ? ' with BOM' : '')} current={`save:${encoding}`}

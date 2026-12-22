@@ -1,7 +1,7 @@
 import { createScanner, format, parse, SyntaxKind, type Edit, type ParseError } from 'jsonc-parser'
 
 // 코드미러에 기대지 않는 JSON 계산 모음. 워커(json_worker.ts)에서도 쓰므로 화면 관련 가져오기를 넣지 않는다
-export type Indent = '2' | '4' | 'tab'
+export type Indent = string // 'tab' 이거나 공백 수('1'~'8')
 
 // jsonc-parser 의 applyEdits 는 수정마다 문서 전체를 새로 만들어서 수정이 많은 큰 파일(한 줄짜리 등)에서 크기의 제곱으로 느려진다.
 // 정렬된 수정을 앞에서부터 한 번에 이어 붙이는 같은 결과의 계산으로 바꾼다

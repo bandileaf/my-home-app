@@ -241,7 +241,7 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 
 | `pinToolbar` | `false` | `false` 면 시작할 때 도구 줄을 숨겨 두고 위쪽에 마우스를 올릴 때만 보인다. 기본은 고정. 도구 줄의 핀 버튼으로도 바꾸며, 모든 JSON 탭이 같이 쓴다 |
 | `tabToSpaces` | `false` | `false` 면 탭 글자를 공백으로 바꾸지 않는다. 기본은 바꾼다: 파일을 열 때와 저장할 때 문서의 탭 글자를 모두 `tabWidth` 칸의 공백으로 바꾸고 Tab 키도 공백을 넣는다. 열면서 바뀐 내용은 저장하지 않은 변경(`●`)으로 표시된다 |
-| `tabWidth` | `number` | 탭 하나를 바꿀 공백 수(1~8). 기본 `2` |
+| `tabWidth` | `number` | 탭 하나를 바꿀 공백 수: `2`, `4`, `8` 중 하나. 기본 `2`. 상태줄의 들여쓰기(`Spaces: 2/4/8`, `Tab`)와 같은 값이며, 파일을 열 때의 시작값이다. 상태줄에서 바꾸면 그 탭의 Beautify·Tab 키·저장할 때의 탭 변환이 따른다 |
 | `trimEnd` | `false` | `false` 면 파일 끝을 그대로 둔다. 기본은 열 때와 저장할 때 파일 맨 끝의 공백·탭·빈 줄·줄바꿈을 모두 지운다(Windows/Linux 줄 끝 차이로 생기는 불필요한 변경을 막는다) |
 | `jsonTheme` | 문자열 | 편집기의 색 테마(VS Code 테마 파일의 JSON 토큰 색, vendor/vscode-themes 참고). 터미널용 `scheme`·`foreground`·`background`·`selectionBackground` 는 JSON 에 쓰이지 않는다(있어도 지워진다). 기본 `vscode-2026-dark`. 값: `vscode-2026-dark`(기본, VS Code 의 새 기본 "VS Code Dark"), `vscode-dark`(Dark+), `github-dark`, `one-dark-pro`, `monokai`(어두움) / `vscode-light`, `github-light`, `solarized-light`(밝음) |
 

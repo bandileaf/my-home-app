@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { clean_extensions, default_settings, json_appearance_keys, json_defaults, json_extensions_default, json_id, json_tab_width_default, json_tab_widths, json_theme_default, list_all_profiles, markdown_appearance_keys, markdown_defaults, md_theme_default, markdown_extensions_default, markdown_id, code_theme_default, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -61,13 +61,13 @@ function ExtensionsInput({ value, field, on_commit }: { value: string[]; field: 
     onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
-// 공백 수 입력칸: 입력을 마치면(포커스를 잃거나 Enter) 1~8 로 다듬어 알린다
-function WidthInput({ value, field, on_commit }: { value: number; field: string; on_commit: (n: number) => void }) {
-  const [text, setText] = useState(String(value))
-  useEffect(() => { setText(String(value)) }, [value])
-  const commit = () => { const n = Math.min(Math.max(Math.round(Number(text)) || value, 1), 8); setText(String(n)); on_commit(n) }
-  return <input type="number" min={1} max={8} step={1} data-field={field} value={text}
-    onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+// 공백 수 선택칸 (2, 4, 8)
+function WidthSelect({ value, field, on_pick }: { value: number; field: string; on_pick: (n: number) => void }) {
+  return (
+    <select data-field={field} value={value} onChange={e => on_pick(Number(e.target.value))}>
+      {json_tab_widths.map(n => <option key={n} value={n}>{n}칸</option>)}
+    </select>
+  )
 }
 
 function format_env(env: Record<string, string> | undefined): string {
@@ -416,10 +416,10 @@ export function SettingsPage({ settings, detected, on_save, on_preview }: Props)
         {cards([
           { title: '시작할 때 도구 줄 고정', description: '끄면 도구 줄을 숨겨 두고, 편집기 위쪽에 마우스를 올릴 때만 나타납니다.',
             control: <Toggle value={json_own.pinToolbar !== false} on_change={v => patch_profile(json_id, { pinToolbar: v ? undefined : false })} /> },
-          { title: '탭을 공백으로 바꾸기', description: '켜면 파일을 열 때와 저장할 때 문서의 탭 글자를 모두 오른쪽 칸 수(1~8)의 공백으로 바꾸고, Tab 키도 공백을 넣습니다. 바뀐 내용은 저장하지 않은 변경으로 표시됩니다.',
+          { title: '탭을 공백으로 바꾸기', description: '켜면 파일을 열 때와 저장할 때 문서의 탭 글자를 모두 오른쪽 칸 수(2, 4, 8)의 공백으로 바꾸고, Tab 키도 공백을 넣습니다. 바뀐 내용은 저장하지 않은 변경으로 표시됩니다.',
             control: (
               <div className="tab-spaces">
-                {json_own.tabToSpaces !== false && <WidthInput field="tab-width" value={json_own.tabWidth ?? json_tab_width_default} on_commit={n => patch_profile(json_id, { tabWidth: n === json_tab_width_default ? undefined : n })} />}
+                {json_own.tabToSpaces !== false && <WidthSelect field="tab-width" value={json_own.tabWidth ?? json_tab_width_default} on_pick={n => patch_profile(json_id, { tabWidth: n === json_tab_width_default ? undefined : n })} />}
                 <Toggle field="tab-to-spaces" value={json_own.tabToSpaces !== false} on_change={v => patch_profile(json_id, { tabToSpaces: v ? undefined : false })} />
               </div>
             ) },
