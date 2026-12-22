@@ -6,6 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
 import { read_history } from '../history'
+import { use_request } from '../components/use_request'
 import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { create_busy_detector } from './busy_detector'
 import { create_command_recorder } from './command_recorder'
@@ -62,10 +63,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   const inputRef = useRef<HTMLInputElement>(null)
   const latest = useRef({ settings, on_exit, on_title, on_busy })
   latest.current = { settings, on_exit, on_title, on_busy }
-  const seenRequest = useRef(searchRequest)
-  const seenCommand = useRef(command.seq)
   const ptyRef = useRef<number | null>(null)
-  const seenPalette = useRef(paletteRequest)
   const typedFrom = useRef<{ y: number; x: number } | null>(null)
   const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up'; typed?: string } | null>(null)
   const [searching, setSearching] = useState(false)
@@ -237,13 +235,10 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     return () => { shortcuts.scrolled_up = () => false }
   }, [focused])
 
-  useEffect(() => {
-    if (searchRequest === seenRequest.current) return
-    seenRequest.current = searchRequest
-    if (!focused) return
+  use_request(searchRequest, focused, () => {
     setSearching(true)
     requestAnimationFrame(() => inputRef.current?.select())
-  }, [searchRequest, focused])
+  })
 
   // 지금 터미널이 있는 폴더. PowerShell 은 폴더를 옮겨도 프로세스의 현재 폴더가 바뀌지 않으므로 프롬프트 글자("PS D:\\a>", "D:\\a>")를 먼저 읽고,
   // 못 읽으면 셸 프로세스의 현재 폴더를 쓴다
@@ -313,10 +308,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   }
 
   // Alt+Space : 입력 커서 자리에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
-  useEffect(() => {
-    if (paletteRequest === seenPalette.current) return
-    seenPalette.current = paletteRequest
-    if (!focused) return
+  use_request(paletteRequest, focused, () => {
     if (palette) { setPalette(null); return }
     const host = hostRef.current, term = termRef.current
     const screen = host?.querySelector('.xterm-screen') as HTMLElement | null
@@ -329,18 +321,16 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const left = Math.min(Math.max(6, area.left - whole.left + term.buffer.active.cursorX * cell.w), whole.width - width - 6)
     const top = Math.max(4, area.top - whole.top + term.buffer.active.cursorY * cell.h + cell.h / 2 - 16)
     setPalette({ left, top, width, drop: top > whole.height / 2 ? 'up' : 'down', typed: paletteQuick ? read_typed() : undefined })
-  }, [paletteRequest, focused])
+  })
 
   // 키 바인딩으로 온 동작은 포커스가 있는 터미널만 실행한다
-  useEffect(() => {
-    if (command.seq === seenCommand.current) return
-    seenCommand.current = command.seq
+  use_request(command.seq, focused, () => {
     const term = termRef.current
-    if (!focused || !term) return
+    if (!term) return
     if (command.id === 'scrollBottom') term.scrollToBottom()
     else if (command.id === 'clearBuffer') term.clear()
     else if (command.id === 'insert' && command.text) term.input(command.text, true)
-  }, [command, focused])
+  })
 
   const close_search = () => {
     setSearching(false)

@@ -2,6 +2,7 @@
 import { PanelTop, PanelTopClose } from 'lucide-react'
 import { dir_name } from '../path_util'
 import { hide_scroll_bar } from '../editor/scroll_bar'
+import { use_request } from '../components/use_request'
 import { use_floating_toolbar } from '../components/use_floating_toolbar'
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -131,7 +132,6 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   const [ranges, setRanges] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
   const lastSearch = useRef('')
-  const seenPalette = useRef(paletteRequest)
   const [palette, setPalette] = useState(false)
   const [quick, setQuick] = useState(false)
 
@@ -172,14 +172,11 @@ export function MarkdownPane({ text, path, missing, focused, searchRequest, pale
   useEffect(() => hide_scroll_bar(bodyRef.current!), [])
 
   // Alt+Space : 검색칸 옆에 명령 팔레트를 띄운다. 한 번 더 누르면 닫는다
-  useEffect(() => {
-    if (paletteRequest === seenPalette.current) return
-    seenPalette.current = paletteRequest
-    if (!focused) return
+  use_request(paletteRequest, focused, () => {
     reveal_toolbar()
     setQuick(paletteQuick)
     setPalette(open => !open)
-  }, [paletteRequest, focused])
+  })
 
   // 일치하는 곳 찾기. 문서가 갱신되면 다시 찾고, 검색어나 옵션이 바뀌면 첫 일치로 이동한다
   const pattern = useMemo(() => build_pattern(query, findOptions), [query, findOptions])

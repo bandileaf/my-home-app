@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { use_request } from './use_request'
 
 // 문서 위쪽 도구 줄의 고정/숨김 동작. 마크다운 탭과 편집기 탭이 같이 쓴다.
 // pin_start 는 설정(pinToolbar)의 시작값이고, 핀 버튼으로 바꾼 값은 이 탭 안에서만 쓴다 (설정이 바뀌면 그 값으로 다시 맞춘다).
@@ -35,14 +36,10 @@ export function use_floating_toolbar(pin_start: boolean, query: string, search_r
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
   // Ctrl+F: 이 탭이 포커스일 때만 검색칸으로 이동한다
-  const seenSearch = useRef(search_request)
-  useEffect(() => {
-    if (search_request === seenSearch.current) return
-    seenSearch.current = search_request
-    if (!focused) return
+  use_request(search_request, focused, () => {
     reveal_toolbar()
     requestAnimationFrame(() => inputRef.current?.select())
-  }, [search_request, focused])
+  })
 
   return { pinned, toggle_pin, revealed, typing, setTyping, paneRef, inputRef, cancel_hide, on_pane_move, on_pane_leave, reveal_toolbar }
 }
