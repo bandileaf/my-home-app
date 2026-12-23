@@ -117,7 +117,7 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ## media-settings.json (media 전용)
 
-`family_media.exe` 옆에 위치하며 bulletin 의 `settings.json` 과는 완전히 별개다. 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
+`family_media.exe` 옆에 위치하며 bulletin 의 `settings.json` 과는 완전히 별개다. 버려도 되는 파일은 `Cache\media\` 에 만들어지고 위치는 설정으로 바꿀 수 없다 (인덱스 `Cache\media\indexing.db`, 도구 `Cache\media\bins\`). 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
@@ -125,7 +125,6 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 | `musicSearch.exclude` | `{ [glob]: boolean }` | `true` 인 패턴 제외 |
 | `musicSearch.downloadDirectory` | `string` | YouTube 다운로드 저장 경로 (비면 exe 옆 `Downloads`) |
 | `musicSearch.ytdlpPath` / `ffmpegPath` / `mp3valPath` | `string` | 각 도구의 경로 (비면 `bins` 폴더) |
-| `media.db` | `string` | 인덱싱 DB 파일명 (기본 `indexing.db`) |
 | `media.bins` | `array` | 내려받을 도구 목록 (`url`, `exes`, `version`). 기본 파일에 yt-dlp, ffmpeg, mp3val 이 들어 있다 |
 
 ---

@@ -196,7 +196,7 @@ fn extract_from_zip(zip_path: &Path, entry_path: &str, dest: &Path) -> bool {
 }
 
 pub fn bins_dir(app_dir: &Path) -> PathBuf {
-    app_dir.join("bins")
+    super::system::cache_dir(app_dir).join("bins")
 }
 
 pub fn bin_path(app_dir: &Path, exe: &str) -> Option<PathBuf> {

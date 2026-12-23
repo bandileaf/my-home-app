@@ -159,7 +159,7 @@ async fn start_indexing(app: AppHandle, state: AS<'_>) -> Result<IndexSummary, S
         let _ = app.asset_protocol_scope().allow_directory(dir, true);
     }
 
-    let db_path = system::db_path(&state.app_dir, &settings);
+    let db_path = system::db_path(&state.app_dir);
     {
         let mut guard = state.db.lock().unwrap();
         if guard.is_none() {
@@ -616,6 +616,8 @@ pub fn run() {
         }));
     }
 
+    system::migrate_cache(&app_dir);
+
     let initial_bins_status = if settings_path.exists() {
         bins::initial_statuses_from_settings(&system::read_settings(&settings_path))
     } else {
@@ -702,7 +704,7 @@ pub fn run() {
 
             // Restore / save window size via DB app_state table
             if let Some(win) = app.get_webview_window("main") {
-                let db_path = system::db_path(&state2.app_dir, &system::read_settings(&state2.settings_path));
+                let db_path = system::db_path(&state2.app_dir);
                 if let Ok(conn) = db::open_db(&db_path) {
                     if let Some(raw) = db::get_state(&conn, "windowSize") {
                         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -772,7 +774,7 @@ pub fn run() {
                 if state2.settings_path.exists() {
                     let settings = system::read_settings(&state2.settings_path);
                     let ms       = system::load_music_settings(&settings);
-                    let db_path  = system::db_path(&state2.app_dir, &settings);
+                    let db_path  = system::db_path(&state2.app_dir);
 
                     // Scope the MutexGuard so it's dropped before any await
                     let (n, summary) = {
