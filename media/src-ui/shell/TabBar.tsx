@@ -78,6 +78,7 @@ export function TabBar({
             )}
             <span className="tab-title">{tab.title}</span>
             <button
+              data-testid={`tab-close-${tab.id}`}
               className={`tab-close${tab.dirty ? ' dirty' : ''}`}
               title={tab.dirty ? 'Unsaved — close to save' : 'Close'}
               onClick={(event) => {

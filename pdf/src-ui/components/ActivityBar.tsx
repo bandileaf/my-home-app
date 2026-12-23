@@ -66,7 +66,7 @@ export function ActivityBar({ items, active, onChange, onOpen, onContextMenu, on
         onContextMenu(e.clientX, e.clientY, (btn?.dataset.kind as SidePanelKind) ?? null)
       }}
     >
-      <button className="pdf-activity-btn" onClick={onOpen} title="Open File">
+      <button data-testid="open-file-btn" className="pdf-activity-btn" onClick={onOpen} title="Open File">
         <FolderOpen size={20} />
       </button>
       <div className="pdf-activity-sep" />
@@ -78,6 +78,7 @@ export function ActivityBar({ items, active, onChange, onOpen, onContextMenu, on
           <button
             key={kind}
             data-kind={kind}
+            data-testid={`activity-${kind}`}
             onMouseDown={(e) => { if (e.button === 0) start_drag(kind) }}
             className={[
               'pdf-activity-btn',

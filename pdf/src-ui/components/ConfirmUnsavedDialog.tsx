@@ -21,9 +21,9 @@ export function ConfirmUnsavedDialog({ prompt, onCancel }: ConfirmUnsavedDialogP
       <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
         <div className="pdf-modal-body">{prompt.message}</div>
         <div className="pdf-modal-actions">
-          <button className="pdf-modal-btn" onClick={onCancel}>Cancel</button>
-          <button className="pdf-modal-btn" onClick={() => { prompt.onDiscard(); onCancel() }}>{prompt.discardLabel}</button>
-          <button className="pdf-modal-btn pdf-modal-btn-primary" onClick={() => { prompt.onSave(); onCancel() }}>{prompt.saveLabel}</button>
+          <button data-testid="confirm-cancel-btn" className="pdf-modal-btn" onClick={onCancel}>Cancel</button>
+          <button data-testid="confirm-discard-btn" className="pdf-modal-btn" onClick={() => { prompt.onDiscard(); onCancel() }}>{prompt.discardLabel}</button>
+          <button data-testid="confirm-save-btn" className="pdf-modal-btn pdf-modal-btn-primary" onClick={() => { prompt.onSave(); onCancel() }}>{prompt.saveLabel}</button>
         </div>
       </div>
     </div>

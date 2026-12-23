@@ -23,6 +23,7 @@ export function ActivityBar({
     return (
       <button
         key={icon.id}
+        data-testid={`activity-${icon.id}`}
         className={`activity-icon${activeIconId === icon.id ? ' active' : ''}`}
         title={icon.label}
         onClick={() => on_select(icon.id)}

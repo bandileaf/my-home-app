@@ -55,7 +55,7 @@ export function ChordEditor({ action, bindings, on_change }: Props) {
   }
 
   return (
-    <div className="chord-box" data-action={action.id}>
+    <div className="chord-box" data-testid={`chord-${action.id}`}>
       <div className="chord-row">
         <button className={'chord-chip' + (capturing ? ' on' : '') + (chord ? '' : ' unset')} data-field={`chord-${action.id}`}
           title="누른 뒤 원하는 키 조합을 입력하세요 (Esc: 취소, Backspace: 지정 해제)" onClick={begin} onBlur={() => { if (capturing) stop() }}>

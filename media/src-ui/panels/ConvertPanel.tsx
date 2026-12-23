@@ -85,6 +85,7 @@ function ConvertRow({ item, disabled, onRemove, onConvert, onReveal, onDelete }:
                 </span>
               )}
               <button
+                data-testid="cv-convert-btn"
                 className="cv-convert-btn"
                 title={item.needsFix ? 'MP3 헤더 수정' : '변환'}
                 onClick={onConvert}
@@ -104,7 +105,7 @@ function ConvertRow({ item, disabled, onRemove, onConvert, onReveal, onDelete }:
             </div>
           )}
           {!disabled && state.status !== 'done' && (
-            <button className="cv-remove-btn" title="목록에서 제거" onClick={onRemove}>
+            <button data-testid="cv-remove-btn" className="cv-remove-btn" title="목록에서 제거" onClick={onRemove}>
               <X size={12} strokeWidth={1.5} />
             </button>
           )}
@@ -265,7 +266,7 @@ export function ConvertPanel(): JSX.Element {
   return (
     <div className="convert-panel">
       <div className="cv-toolbar">
-        <button className="cv-folder-btn" onClick={pick_folder} title="폴더 선택" disabled={busy}>
+        <button data-testid="cv-pick-folder-btn" className="cv-folder-btn" onClick={pick_folder} title="폴더 선택" disabled={busy}>
           <FolderOpen size={14} strokeWidth={1.5} />
         </button>
         <span className="cv-folder-path" title={folder}>
@@ -274,6 +275,7 @@ export function ConvertPanel(): JSX.Element {
         {folder && (
           <div className="cv-toolbar-right">
             <select
+              data-testid="cv-format-select"
               className="cv-fmt-select"
               value={targetFmt}
               onChange={e => { if (!busy) set_target_fmt(e.target.value as Fmt) }}
@@ -282,12 +284,12 @@ export function ConvertPanel(): JSX.Element {
               {FORMATS.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
             {hasItems && (
-              <button className="cv-bulk-btn" onClick={bulk_apply} disabled={busy}>
+              <button data-testid="cv-bulk-apply-btn" className="cv-bulk-btn" onClick={bulk_apply} disabled={busy}>
                 <ListChecks size={13} strokeWidth={1.5} />
                 일괄 적용
               </button>
             )}
-            <button className="cv-icon-btn" title="새로고침" onClick={scan} disabled={busy || scanning}>
+            <button data-testid="cv-refresh-btn" className="cv-icon-btn" title="새로고침" onClick={scan} disabled={busy || scanning}>
               <RefreshCw size={13} strokeWidth={1.5} />
             </button>
             <label className="cv-delete-label">

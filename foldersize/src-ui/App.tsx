@@ -194,20 +194,20 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       <div className="toolbar">
-        <button className="tool-btn" onClick={go_up} disabled={!currentPath} title="상위 폴더">
+        <button data-testid="go-up-btn" className="tool-btn" onClick={go_up} disabled={!currentPath} title="상위 폴더">
           <ChevronLeft size={32} />
         </button>
-        <button className="tool-btn" onClick={refresh} disabled={!currentPath || loading} title="새로고침">
+        <button data-testid="refresh-btn" className="tool-btn" onClick={refresh} disabled={!currentPath || loading} title="새로고침">
           <RefreshCw size={32} />
         </button>
-        <button className="tool-btn" onClick={() => currentPath && get_bridge().reveal_path(currentPath)} disabled={!currentPath} title="탐색기에서 열기">
+        <button data-testid="reveal-current-btn" className="tool-btn" onClick={() => currentPath && get_bridge().reveal_path(currentPath)} disabled={!currentPath} title="탐색기에서 열기">
           <FolderOpen size={32} />
         </button>
-        <button className="tool-btn" onClick={() => void pick_folder()} title="폴더 선택">
+        <button data-testid="pick-folder-btn" className="tool-btn" onClick={() => void pick_folder()} title="폴더 선택">
           <FolderSearch size={32} />
         </button>
         {loading && (
-          <button className="tool-btn cancel" onClick={cancel_scan} title="스캔 취소">
+          <button data-testid="cancel-scan-btn" className="tool-btn cancel" onClick={cancel_scan} title="스캔 취소">
             <X size={32} />
           </button>
         )}
@@ -216,7 +216,7 @@ export function App(): JSX.Element {
             ? path_segments(currentPath).map((seg, i) => (
                 <span key={seg.path}>
                   {i > 0 && <span className="crumb-sep">›</span>}
-                  <button className="crumb" onClick={() => run_scan(seg.path)}>{seg.label}</button>
+                  <button data-testid="crumb" className="crumb" onClick={() => run_scan(seg.path)}>{seg.label}</button>
                 </span>
               ))
             : <span className="crumb-sep">드라이브 선택</span>}
@@ -257,7 +257,7 @@ export function App(): JSX.Element {
         {!currentPath ? (
           <div className="drive-grid">
             {drives.map((d) => (
-              <button key={d} className="drive-card" onClick={() => run_scan(d)}>
+              <button key={d} data-testid={`drive-${d}`} className="drive-card" onClick={() => run_scan(d)}>
                 <HardDrive size={28} />
                 <span>{d}</span>
               </button>
@@ -311,6 +311,7 @@ export function App(): JSX.Element {
                     <td className="col-actions">
                       <div className="row-actions">
                         <button
+                          data-testid="row-ask-ai-btn"
                           className="row-action"
                           title="AI에게 물어보기"
                           onClick={(e) => { e.stopPropagation(); ask_ai(c) }}
@@ -318,6 +319,7 @@ export function App(): JSX.Element {
                           <Sparkles size={15} />
                         </button>
                         <button
+                          data-testid="row-copy-path-btn"
                           className="row-action"
                           title="전체 경로 복사"
                           onClick={(e) => { e.stopPropagation(); void copy_path(c.path) }}
@@ -325,6 +327,7 @@ export function App(): JSX.Element {
                           <Copy size={15} />
                         </button>
                         <button
+                          data-testid="row-reveal-btn"
                           className="row-action"
                           title="탐색기에서 열기"
                           onClick={(e) => { e.stopPropagation(); get_bridge().reveal_path(c.path) }}
@@ -332,6 +335,7 @@ export function App(): JSX.Element {
                           <FolderOpen size={15} />
                         </button>
                         <button
+                          data-testid="row-delete-btn"
                           className="row-action danger"
                           title={recycleBin ? '휴지통 비우기' : '휴지통으로 삭제'}
                           onClick={(e) => { e.stopPropagation(); recycleBin ? void empty_recycle_bin(c) : void delete_item(c) }}

@@ -41,7 +41,7 @@ function ProgressBar({ label, percent, speed, eta, onCancel }: {
         <span>{label} {Math.round(percent)}%</span>
         {speed && <span>{speed}</span>}
         {eta && <span>ETA {eta}</span>}
-        <button className="yt-cancel-btn" onClick={onCancel}>Cancel</button>
+        <button data-testid="yt-cancel-btn" className="yt-cancel-btn" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   )
@@ -57,8 +57,8 @@ function DoneRow({ label, filePath, onOpen }: {
       <span className="yt-done-path" title={filePath} onClick={onOpen}>
         {filePath.split(/[\\/]/).pop()}
       </span>
-      <button className="yt-folder-btn" title="Open folder" onClick={onOpen}><FolderOpen size={14} strokeWidth={1.5} /></button>
-      <button className="yt-folder-btn" title="파일 복사" onClick={() => get_bridge()?.copy_file?.(filePath)}><Copy size={14} strokeWidth={1.5} /></button>
+      <button data-testid="yt-open-folder-btn" className="yt-folder-btn" title="Open folder" onClick={onOpen}><FolderOpen size={14} strokeWidth={1.5} /></button>
+      <button data-testid="yt-copy-file-btn" className="yt-folder-btn" title="파일 복사" onClick={() => get_bridge()?.copy_file?.(filePath)}><Copy size={14} strokeWidth={1.5} /></button>
     </div>
   )
 }
@@ -67,7 +67,7 @@ function ErrorRow({ message, onRetry }: { message: string; onRetry: () => void }
   return (
     <div className="yt-dl-error" title={message}>
       <span>✗ Failed</span>
-      <button className="yt-retry-btn" onClick={onRetry}>Retry</button>
+      <button data-testid="yt-retry-btn" className="yt-retry-btn" onClick={onRetry}>Retry</button>
     </div>
   )
 }
@@ -277,6 +277,7 @@ export function YoutubeSearchPanel(): JSX.Element {
       <div className={`yt-search-row ${!ready ? 'yt-search-row-disabled' : ''}`}>
         <input
           ref={inputRef}
+          data-testid="yt-search-input"
           className="search-box yt-search-input"
           placeholder="Search YouTube…"
           value={query}
@@ -285,6 +286,7 @@ export function YoutubeSearchPanel(): JSX.Element {
           disabled={!ready}
         />
         <button
+          data-testid="yt-search-btn"
           className="yt-search-btn"
           onClick={() => void do_search()}
           disabled={!ready || searching || !query.trim()}
@@ -356,10 +358,10 @@ export function YoutubeSearchPanel(): JSX.Element {
                 {/* 다운로드 버튼 */}
                 <div className="yt-dl-row">
                   {dl.status === 'idle' && (
-                    <button className="yt-dl-btn" disabled={!binsReady} onClick={() => do_download(item.url, 'mp3')} title="Download Audio"><AudioLines size={14} strokeWidth={1.5} /></button>
+                    <button data-testid="yt-download-audio-btn" className="yt-dl-btn" disabled={!binsReady} onClick={() => do_download(item.url, 'mp3')} title="Download Audio"><AudioLines size={14} strokeWidth={1.5} /></button>
                   )}
                   {vdl.status === 'idle' && (
-                    <button className="yt-dl-btn" disabled={!binsReady} onClick={() => do_download_video(item.url)} title="Download Video"><FileVideo2 size={14} strokeWidth={1.5} /></button>
+                    <button data-testid="yt-download-video-btn" className="yt-dl-btn" disabled={!binsReady} onClick={() => do_download_video(item.url)} title="Download Video"><FileVideo2 size={14} strokeWidth={1.5} /></button>
                   )}
                 </div>
 

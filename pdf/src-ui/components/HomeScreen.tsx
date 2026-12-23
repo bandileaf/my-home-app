@@ -10,7 +10,7 @@ interface HomeScreenProps {
 export function HomeScreen({ recent, onOpen, onOpenRecent }: HomeScreenProps) {
   return (
     <div className="pdf-home">
-      <button className="pdf-home-open" onClick={onOpen}>
+      <button data-testid="home-open-btn" className="pdf-home-open" onClick={onOpen}>
         <FolderOpen size={28} />
         <span>Open PDF File</span>
       </button>

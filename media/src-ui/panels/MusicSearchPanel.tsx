@@ -111,6 +111,7 @@ export function MusicSearchPanel(): JSX.Element {
   return (
     <div className="search-panel">
       <input
+        data-testid="music-search-input"
         className="search-box"
         placeholder="Search music files…"
         value={query}
@@ -139,12 +140,12 @@ export function MusicSearchPanel(): JSX.Element {
                 <div className="result-actions">
                   <span className="result-player">
                     {activeFile?.fullPath === hit.fullPath && playing
-                      ? <button title="Pause" onClick={pause}><Pause size={14} strokeWidth={1.5} /></button>
-                      : <button title="Play"  onClick={() => play(hit)}><Play  size={14} strokeWidth={1.5} /></button>
+                      ? <button data-testid="music-pause-btn" title="Pause" onClick={pause}><Pause size={14} strokeWidth={1.5} /></button>
+                      : <button data-testid="music-play-btn" title="Play"  onClick={() => play(hit)}><Play  size={14} strokeWidth={1.5} /></button>
                     }
                   </span>
-                  <button title="Open folder" onClick={() => reveal_hit(hit.fullPath)}><FolderOpen size={14} strokeWidth={1.5} /></button>
-                  <button title="클립보드에 복사" onClick={() => copy_hit(hit.fullPath)}><Copy size={14} strokeWidth={1.5} /></button>
+                  <button data-testid="music-reveal-btn" title="Open folder" onClick={() => reveal_hit(hit.fullPath)}><FolderOpen size={14} strokeWidth={1.5} /></button>
+                  <button data-testid="music-copy-btn" title="클립보드에 복사" onClick={() => copy_hit(hit.fullPath)}><Copy size={14} strokeWidth={1.5} /></button>
                 </div>
               </div>
             ))}

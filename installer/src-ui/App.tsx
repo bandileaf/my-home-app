@@ -60,7 +60,7 @@ export default function App() {
       <div className="body">
         <nav className="sidebar">
           {NAV.map(([id, label, Icon]) => (
-            <button key={id} className={page === id ? 'active' : ''} onClick={() => set_page(id)}>
+            <button key={id} data-testid={`nav-${id}`} className={page === id ? 'active' : ''} onClick={() => set_page(id)}>
               <Icon size={15} />{label}
             </button>
           ))}

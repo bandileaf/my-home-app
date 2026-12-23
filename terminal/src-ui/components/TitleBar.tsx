@@ -154,45 +154,45 @@ export function TitleBar(p: Props) {
             {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             {tab.kind === 'editor' && tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
-            <button className="tab-close" title={`닫기 (${fixed_label('closeTab')})`}
+            <button data-testid={`tab-close-${tab.id}`} className="tab-close" title={`닫기 (${fixed_label('closeTab')})`}
               onClick={e => { e.stopPropagation(); p.on_close(tab.id) }}><X size={14} /></button>
           </div>
         ))}
-        <button className="strip-button" title="새 탭" onClick={() => p.on_new()}><Plus size={17} /></button>
+        <button data-testid="new-tab-btn" className="strip-button" title="새 탭" onClick={() => p.on_new()}><Plus size={17} /></button>
         <div className="menu-anchor" ref={menuRef}>
-          <button className="strip-button" title="새 탭 메뉴" onClick={() => setMenuOpen(v => !v)}><ChevronDown size={16} /></button>
+          <button data-testid="new-tab-menu-btn" className="strip-button" title="새 탭 메뉴" onClick={() => setMenuOpen(v => !v)}><ChevronDown size={16} /></button>
         </div>
         </>}
       </div>
       <div className="mode-buttons">
         {p.mode === 'tab' ? (
-          <button title="Split 모드" disabled={!p.canSplit}
+          <button data-testid="split-mode-btn" title="Split 모드" disabled={!p.canSplit}
             onMouseDown={e => e.preventDefault()} onClick={() => p.on_mode('split')}><LayoutGrid size={16} /></button>
         ) : (
-          <button title="Tab 모드"
+          <button data-testid="tab-mode-btn" title="Tab 모드"
             onMouseDown={e => e.preventDefault()} onClick={() => p.on_mode('tab')}><AppWindow size={16} /></button>
         )}
-        <button title={monitors < 2 ? '다음 모니터로 이동 (모니터 1개)' : '다음 모니터로 이동'} data-action="monitor" disabled={monitors < 2}
+        <button title={monitors < 2 ? '다음 모니터로 이동 (모니터 1개)' : '다음 모니터로 이동'} data-testid="monitor-btn" disabled={monitors < 2}
           onMouseDown={e => e.preventDefault()} onClick={() => void move_to_monitor(1)}><ArrowRightLeft size={16} /></button>
       </div>
       <div className="window-buttons">
-        <button title="최소화" onClick={() => void minimize_window()}><Minus size={16} /></button>
-        <button title={maximized ? '이전 크기로 복원' : '최대화'} onClick={() => void maximize_window()}>
+        <button data-testid="minimize-btn" title="최소화" onClick={() => void minimize_window()}><Minus size={16} /></button>
+        <button data-testid="maximize-btn" title={maximized ? '이전 크기로 복원' : '최대화'} onClick={() => void maximize_window()}>
           {maximized ? <Copy size={13} style={{ transform: 'scaleX(-1)' }} /> : <Square size={13} />}
         </button>
-        <button title="닫기" className="close" onClick={() => void close_window()}><X size={17} /></button>
+        <button data-testid="close-btn" title="닫기" className="close" onClick={() => void close_window()}><X size={17} /></button>
       </div>
       {menuOpen && (
         <div className="menu" ref={listRef}>
           {p.profiles.map((profile, i) => (
-            <button key={profile.id} data-profile={profile.id} onClick={pick(() => p.on_new(profile.id))}>
+            <button key={profile.id} data-profile={profile.id} data-testid={`new-tab-profile-${profile.id}`} onClick={pick(() => p.on_new(profile.id))}>
               <ProfileIcon id={profile.id} icon={p.profileSettings[profile.id]?.icon} admin={p.profileSettings[profile.id]?.admin} size={17} /><span>{profile.name}</span>
               {i < 9 && <kbd>Ctrl+Shift+{i + 1}</kbd>}
             </button>
           ))}
           <hr />
-          <button onClick={pick(p.on_settings)}><Gear size={17} /><span>설정</span><kbd>{fixed_label('settings')}</kbd></button>
-          <button onClick={pick(p.on_about)}><Info size={17} /><span>정보</span></button>
+          <button data-testid="open-settings-btn" onClick={pick(p.on_settings)}><Gear size={17} /><span>설정</span><kbd>{fixed_label('settings')}</kbd></button>
+          <button data-testid="open-about-btn" onClick={pick(p.on_about)}><Info size={17} /><span>정보</span></button>
         </div>
       )}
     </header>

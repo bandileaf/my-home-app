@@ -34,7 +34,7 @@ export default function AppRow({ app, progress, on_install, on_cancel, on_remove
   const is_self = app.key === 'installer'
   const installed = app.installed ?? '—'
   return (
-    <div className={`row${app.busy ? ' busy' : ''}`} data-app={app.key}>
+    <div className={`row${app.busy ? ' busy' : ''}`} data-testid={`row-${app.key}`}>
       <div className="app-cell">
         <div className="badge" style={{ background: app.color }}>{app.name[0]}</div>
         <div className="app-name">
@@ -47,18 +47,18 @@ export default function AppRow({ app, progress, on_install, on_cancel, on_remove
       <StatusCell app={app} progress={progress} />
       <div className="actions">
         {app.busy ? (
-          <button className="btn icon" data-action="cancel" data-app={app.key} title="Cancel" aria-label="Cancel" onClick={() => on_cancel(app.key)}><X size={15} /></button>
+          <button className="btn icon" data-testid={`cancel-${app.key}`} title="Cancel" aria-label="Cancel" onClick={() => on_cancel(app.key)}><X size={15} /></button>
         ) : (
           <>
             {app.state === 'update' && (
-              <button className="btn icon primary" data-action="update" data-app={app.key} title="Update" aria-label="Update" onClick={() => on_install(app.key)}><Download size={15} /></button>
+              <button className="btn icon primary" data-testid={`update-${app.key}`} title="Update" aria-label="Update" onClick={() => on_install(app.key)}><Download size={15} /></button>
             )}
             {app.state === 'missing' && app.latest && (
-              <button className="btn icon outline" data-action="install" data-app={app.key} title="Install" aria-label="Install" onClick={() => on_install(app.key)}><Download size={15} /></button>
+              <button className="btn icon outline" data-testid={`install-${app.key}`} title="Install" aria-label="Install" onClick={() => on_install(app.key)}><Download size={15} /></button>
             )}
             {is_self && app.state !== 'update' && <span className="self-note">This app</span>}
             {!is_self && app.installed && (
-              <button className="btn icon danger" data-action="remove" data-app={app.key} title="Remove" aria-label="Remove" onClick={() => on_remove(app.key)}><Trash2 size={15} /></button>
+              <button className="btn icon danger" data-testid={`remove-${app.key}`} title="Remove" aria-label="Remove" onClick={() => on_remove(app.key)}><Trash2 size={15} /></button>
             )}
           </>
         )}

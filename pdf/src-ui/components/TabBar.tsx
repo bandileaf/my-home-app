@@ -27,7 +27,7 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu }: T
         >
           {tab.modified ? <FilePen size={14} /> : <FileText size={14} />}
           <span className="pdf-tab-title">{tab.title}</span>
-          <button className="pdf-tab-close" onClick={(e) => { e.stopPropagation(); onClose(tab.path) }} title="Close">
+          <button data-testid="tab-close-btn" className="pdf-tab-close" onClick={(e) => { e.stopPropagation(); onClose(tab.path) }} title="Close">
             <X size={13} />
           </button>
         </div>

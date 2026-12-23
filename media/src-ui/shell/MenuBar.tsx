@@ -103,6 +103,7 @@ export function MenuBar({ on_close, on_save, on_open_settings }: MenuBarProps): 
 
       <div className="menu-root">
         <button
+          data-testid="menu-file"
           className={`menu-title${open === 'file' ? ' active' : ''}`}
           onClick={() => set_open(open === 'file' ? null : 'file')}
         >
@@ -110,10 +111,10 @@ export function MenuBar({ on_close, on_save, on_open_settings }: MenuBarProps): 
         </button>
         {open === 'file' && (
           <div className="menu-dropdown">
-            <button className="menu-entry" onClick={() => choose(() => saveRef.current())}>
+            <button data-testid="menu-save" className="menu-entry" onClick={() => choose(() => saveRef.current())}>
               <Label text="Save" on={true} />
             </button>
-            <button className="menu-entry" onClick={() => choose(() => closeRef.current())}>
+            <button data-testid="menu-close" className="menu-entry" onClick={() => choose(() => closeRef.current())}>
               <Label text="Close" on={true} />
             </button>
           </div>
@@ -122,6 +123,7 @@ export function MenuBar({ on_close, on_save, on_open_settings }: MenuBarProps): 
 
       <div className="menu-root">
         <button
+          data-testid="menu-edit"
           className={`menu-title${open === 'edit' ? ' active' : ''}`}
           onClick={() => set_open(open === 'edit' ? null : 'edit')}
         >
@@ -129,7 +131,7 @@ export function MenuBar({ on_close, on_save, on_open_settings }: MenuBarProps): 
         </button>
         {open === 'edit' && (
           <div className="menu-dropdown">
-            <button className="menu-entry" onClick={() => choose(() => settingsRef.current())}>
+            <button data-testid="menu-settings" className="menu-entry" onClick={() => choose(() => settingsRef.current())}>
               <Label text="Settings" on={true} />
             </button>
           </div>

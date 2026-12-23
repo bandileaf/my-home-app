@@ -34,11 +34,11 @@ export default function AppListPage(p: Props) {
           </div>
         </div>
         <div className="toolbar-actions">
-          <button className="btn lg" data-action="check" title="Check for updates" aria-label="Check for updates" disabled={p.checking || any_busy} onClick={p.on_check}>
+          <button className="btn lg" data-testid="check-btn" title="Check for updates" aria-label="Check for updates" disabled={p.checking || any_busy} onClick={p.on_check}>
             <RefreshCw size={16} className={p.checking ? 'spin' : ''} />
             {p.checking ? 'Checking' : 'Check'}
           </button>
-          <button className="btn lg primary" data-action="update-all" title="Update all" aria-label="Update all" disabled={updates === 0 || any_busy} onClick={p.on_update_all}>
+          <button className="btn lg primary" data-testid="update-all-btn" title="Update all" aria-label="Update all" disabled={updates === 0 || any_busy} onClick={p.on_update_all}>
             <DownloadCloud size={16} />
             Update all ({updates})
           </button>

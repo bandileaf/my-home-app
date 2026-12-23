@@ -31,9 +31,9 @@ export function ConfirmHost() {
       <div className="about confirm" role="alertdialog" aria-modal="true">
         <p>{req.message}</p>
         <div className="confirm-buttons">
-          {req.cancel && <button onClick={() => done('cancel')}>{req.cancel}</button>}
-          {req.no && <button onClick={() => done('no')}>{req.no}</button>}
-          <button ref={okRef} className="main" onClick={() => done('ok')}>{req.ok}</button>
+          {req.cancel && <button data-testid="confirm-cancel-btn" onClick={() => done('cancel')}>{req.cancel}</button>}
+          {req.no && <button data-testid="confirm-no-btn" onClick={() => done('no')}>{req.no}</button>}
+          <button data-testid="confirm-ok-btn" ref={okRef} className="main" onClick={() => done('ok')}>{req.ok}</button>
         </div>
       </div>
     </div>
