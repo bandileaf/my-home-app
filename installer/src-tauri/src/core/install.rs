@@ -63,6 +63,25 @@ pub fn kill_process(exe_path: &Path) {
     run_on_exe_path(exe_path, "Stop-Process -Id $_.ProcessId -Force");
 }
 
+async fn record_app_version(exe: &Path, dir: &Path, tag: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    let Ok(mut child) = Command::new(exe)
+        .args(["--update_ver", tag])
+        .current_dir(dir)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+    else { return false };
+    for _ in 0..100 {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Err(_) => return false,
+            Ok(None) => tokio::time::sleep(Duration::from_millis(100)).await,
+        }
+    }
+    let _ = child.kill();
+    false
+}
+
 pub fn launch_exe(exe: &Path, dir: &Path) {
     let _ = Command::new(exe).current_dir(dir).spawn();
 }
@@ -219,6 +238,10 @@ async fn run_install(
         if let Some(b) = bak { let _ = fs::remove_file(b); }
     }
 
+    if def.key == "bulletin" {
+        report(97, "Recording version", "");
+        record_app_version(&dir.join(&def.exe), dir, &remote.tag).await;
+    }
     if was_running {
         launch_exe(&dir.join(&def.exe), dir);
     }

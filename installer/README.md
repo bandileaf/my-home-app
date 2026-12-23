@@ -22,6 +22,10 @@ Family 앱(installer, bulletin, media, foldersize, pdf, terminal)을 GitHub 릴�
 | `auto_update` | object | 앱 키 → boolean. 켜 두면 새 태그가 있을 때 자동 업데이트 |
 | `installed_tags` | object | 앱 키 → 마지막으로 설치한 **git 태그 이름** (예: `"media": "v0.0.56"`). 설치·업데이트에 성공하면 installer 가 기록하고, 제거하면 지운다 |
 
+## bulletin 설치 후 처리
+
+bulletin 은 자기 설정 파일(`bulletin-settings.json`)의 `hub.tag` 에도 버전을 기록한다. 그래서 bulletin 을 설치·업데이트하면 파일 교체 직후, 다시 시작하기 전에 `family_bulletin.exe --update_ver <태그>` 를 실행해 그 값을 맞춘다 (최대 10초 기다리고, 실패해도 설치는 성공으로 본다). bulletin 설정 파일이 아직 없으면 만들지 않고 건너뛴다.
+
 ## 버전 판정
 
 - 기준은 앱 내부 버전이 아니라 **git 태그**다. `installed_tags` 의 태그와 저장소의 최신 태그를 비교한다.
