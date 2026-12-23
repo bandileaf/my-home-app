@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5eead4"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a303a"/>
+      <stop offset="1" stop-color="#14171c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 본체 -->
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#edge)"/>
+  <rect x="96" y="96" width="832" height="832" rx="180" fill="url(#face)"/>
+
+  <!-- 내려받기 화살표 -->
+  <g fill="none" stroke="#2dd4bf" stroke-width="84" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M512 232 V588"/>
+    <path d="M356 456 L512 612 L668 456"/>
+  </g>
+
+  <!-- 설치 폴더(트레이) -->
+  <path d="M268 712 V760 Q268 792 300 792 H724 Q756 792 756 760 V712"
+        fill="none" stroke="#e6e9ef" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
