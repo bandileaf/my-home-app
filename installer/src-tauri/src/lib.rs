@@ -1,7 +1,7 @@
 mod core;
 
 use core::github::{fetch_releases, pick_latest, Remote};
-use core::install::{self, detect_installed, load_records};
+use core::install::{self, detect_installed};
 use core::registry::{find_app, list_apps};
 use core::settings::{load_settings, save_settings, Settings};
 use core::version::parse_version;
@@ -19,7 +19,6 @@ const LOG_MAX_BYTES: u64 = 1_048_576;
 pub struct AppState {
     exe_dir: PathBuf,
     settings_path: PathBuf,
-    record_path: PathBuf,
     settings: Mutex<Settings>,
     remote: Mutex<HashMap<String, Remote>>,
     last_checked: Mutex<String>,
@@ -80,14 +79,13 @@ fn push_log(_app: &AppHandle, state: &AppState, msg: &str) {
 fn build_overview(state: &AppState) -> Overview {
     let settings = state.settings.lock().unwrap().clone();
     let dir = get_install_dir(state);
-    let records = load_records(&state.record_path);
     let remote = state.remote.lock().unwrap().clone();
     let busy = state.busy.lock().unwrap().clone();
 
     let apps: Vec<AppStatus> = list_apps()
         .into_iter()
         .map(|def| {
-            let installed = detect_installed(&def, &dir, &records);
+            let installed = detect_installed(&def, &dir);
             let latest = remote.get(&def.key).map(|r| r.version.clone());
             let state_name = match (&installed, &latest) {
                 (_, None) => if installed.is_none() { "missing" } else { "unknown" },
@@ -172,7 +170,7 @@ async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(),
     };
     let cancelled = || state.cancel.lock().unwrap().contains(key);
 
-    let result = install::install_app(&def, &remote, &dir, &state.record_path, &report, &cancelled).await;
+    let result = install::install_app(&def, &remote, &dir, &report, &cancelled).await;
     state.busy.lock().unwrap().remove(key);
     state.cancel.lock().unwrap().remove(key);
 
@@ -249,7 +247,7 @@ fn cancel_install(state: State<'_, AppState>, key: String) {
 fn remove_app(app: AppHandle, state: State<'_, AppState>, key: String) -> Result<(), String> {
     let def = find_app(&key).ok_or("알 수 없는 앱입니다")?;
     let dir = get_install_dir(&state);
-    install::remove_app(&def, &dir, &state.record_path)?;
+    install::remove_app(&def, &dir)?;
     push_log(&app, &state, &format!("{} 제거함", def.name));
     let _ = app.emit("installer://overview", ());
     Ok(())
@@ -282,6 +280,21 @@ fn apply_autostart(exe_dir: &std::path::Path, enable: bool) {
     } else {
         let _ = run.delete_value("family_installer");
     }
+}
+
+/// 모든 앱이 `<exe 폴더>\Cache\webview-data` 를 공유한다.
+/// 옛 위치(`<exe 폴더>\webview-data`)가 있으면 옮기고, 다른 프로세스가 잡고 있어 옮기지 못하면 옛 폴더를 그대로 쓴다.
+fn get_webview_dir(app_dir: &std::path::Path) -> PathBuf {
+    let new_dir = app_dir.join("Cache").join("webview-data");
+    let old_dir = app_dir.join("webview-data");
+    if !new_dir.exists() && old_dir.exists() {
+        let _ = std::fs::create_dir_all(app_dir.join("Cache"));
+        if std::fs::rename(&old_dir, &new_dir).is_err() {
+            return old_dir;
+        }
+    }
+    let _ = std::fs::create_dir_all(&new_dir);
+    new_dir
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -343,7 +356,6 @@ pub fn run() {
                 .and_then(|p| p.parent().map(|d| d.to_path_buf()))
                 .unwrap_or_else(|| PathBuf::from("."));
             let settings_path = exe_dir.join("installer-settings.json");
-            let record_path = exe_dir.join("installer-installed.json");
             let settings = load_settings(&settings_path);
             if !settings_path.exists() {
                 let _ = save_settings(&settings_path, &settings);
@@ -354,7 +366,6 @@ pub fn run() {
             app.manage(AppState {
                 exe_dir: exe_dir.clone(),
                 settings_path,
-                record_path,
                 settings: Mutex::new(settings),
                 remote: Mutex::new(HashMap::new()),
                 last_checked: Mutex::new(String::new()),
@@ -370,7 +381,7 @@ pub fn run() {
                 .min_inner_size(860.0, 560.0)
                 .decorations(false)
                 .visible(!hidden)
-                .data_directory(exe_dir.join("webview-data-installer"))
+                .data_directory(get_webview_dir(&exe_dir))
                 .build()?;
 
             let open_item = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;

@@ -1,12 +1,10 @@
 use futures_util::StreamExt;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::Duration;
 
 use super::github::Remote;
 use super::registry::AppDef;
@@ -14,50 +12,15 @@ use super::version::read_file_version;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-/// 설치 기록. exe 의 크기·수정시각이 기록과 같으면 기록된 버전을 믿고,
-/// 다르면(앱이 스스로 업데이트했거나 수동 교체) exe 파일 버전을 읽는다.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Record {
-    pub version: String,
-    pub exe_size: u64,
-    pub exe_mtime: u64,
-    pub files: Vec<String>,
-}
-
-pub type Records = BTreeMap<String, Record>;
-
 pub struct InstallOutcome {
     pub version: String,
     pub was_running: bool,
 }
 
-pub fn load_records(path: &Path) -> Records {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|c| serde_json::from_str::<Records>(&c).ok())
-        .unwrap_or_default()
-}
-
-fn save_records(path: &Path, records: &Records) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(records).map_err(|e| e.to_string())?;
-    fs::write(path, text).map_err(|e| format!("설치 기록 저장 실패: {}", e))
-}
-
-fn stat_file(path: &Path) -> Option<(u64, u64)> {
-    let meta = fs::metadata(path).ok()?;
-    let mtime = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
-    Some((meta.len(), mtime))
-}
-
-/// 설치되어 있으면 버전 문자열, 아니면 None. 버전을 알 수 없으면 "?".
-pub fn detect_installed(def: &AppDef, dir: &Path, records: &Records) -> Option<String> {
+/// 설치되어 있으면 exe 파일 버전, 버전을 읽지 못하면 "?". 설치되어 있지 않으면 None.
+pub fn detect_installed(def: &AppDef, dir: &Path) -> Option<String> {
     let exe = dir.join(&def.exe);
-    let (size, mtime) = stat_file(&exe)?;
-    if let Some(rec) = records.get(&def.key) {
-        if rec.exe_size == size && rec.exe_mtime == mtime {
-            return Some(rec.version.clone());
-        }
-    }
+    if !exe.is_file() { return None; }
     Some(read_file_version(&exe).unwrap_or_else(|| "?".to_string()))
 }
 
@@ -131,7 +94,6 @@ pub async fn install_app(
     def: &AppDef,
     remote: &Remote,
     dir: &Path,
-    record_path: &Path,
     report: &(dyn Fn(u8, &str, &str) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<InstallOutcome, String> {
@@ -140,7 +102,7 @@ pub async fn install_app(
     let extract_dir = work.join("extract");
     fs::create_dir_all(&extract_dir).map_err(|e| format!("임시 폴더 생성 실패: {}", e))?;
 
-    let result = run_install(def, remote, dir, record_path, &work, &extract_dir, report, cancelled).await;
+    let result = run_install(def, remote, dir, &work, &extract_dir, report, cancelled).await;
     let _ = fs::remove_dir_all(&work);
     result
 }
@@ -150,7 +112,6 @@ async fn run_install(
     def: &AppDef,
     remote: &Remote,
     dir: &Path,
-    record_path: &Path,
     _work: &Path,
     extract_dir: &Path,
     report: &(dyn Fn(u8, &str, &str) + Sync),
@@ -259,19 +220,6 @@ async fn run_install(
         if let Some(b) = bak { let _ = fs::remove_file(b); }
     }
 
-    let (size, mtime) = stat_file(&dir.join(&def.exe)).unwrap_or((0, 0));
-    let mut records = load_records(record_path);
-    records.insert(
-        def.key.clone(),
-        Record {
-            version: remote.version.clone(),
-            exe_size: size,
-            exe_mtime: mtime,
-            files: files.iter().map(|f| f.to_string_lossy().replace('\\', "/")).collect(),
-        },
-    );
-    save_records(record_path, &records)?;
-
     if was_running {
         launch_exe(&dir.join(&def.exe), dir);
     }
@@ -292,48 +240,36 @@ mod tests {
         let dir = std::env::temp_dir().join("family_installer_test");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let record = dir.join("installed.json");
         let def = find_app("terminal").unwrap();
         let rels = fetch_releases("bandileaf/my-home-app").await.unwrap();
         let remote = pick_latest(&rels, "terminal", false).expect("remote");
         let noop = |_: u8, _: &str, _: &str| {};
         let no_cancel = || false;
 
-        let out = install_app(&def, &remote, &dir, &record, &noop, &no_cancel).await.unwrap();
+        let out = install_app(&def, &remote, &dir, &noop, &no_cancel).await.unwrap();
         assert!(dir.join(&def.exe).exists());
-        let recs = load_records(&record);
-        assert_eq!(detect_installed(&def, &dir, &recs).as_deref(), Some(out.version.as_str()));
+        assert!(detect_installed(&def, &dir).is_some());
+        let _ = out;
 
-        install_app(&def, &remote, &dir, &record, &noop, &no_cancel).await.unwrap();
+        install_app(&def, &remote, &dir, &noop, &no_cancel).await.unwrap();
         assert!(!dir.join(format!("{}.bak", def.exe)).exists());
         assert!(!dir.join("tmp").join("installer").join("terminal").exists());
 
-        remove_app(&def, &dir, &record).unwrap();
+        remove_app(&def, &dir).unwrap();
         assert!(!dir.join(&def.exe).exists());
-        assert!(load_records(&record).get("terminal").is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 }
 
-pub fn remove_app(def: &AppDef, dir: &Path, record_path: &Path) -> Result<(), String> {
+pub fn remove_app(def: &AppDef, dir: &Path) -> Result<(), String> {
     if def.key == "installer" {
         return Err("installer 자신은 제거할 수 없습니다".to_string());
     }
-    kill_process(&dir.join(&def.exe));
+    let exe = dir.join(&def.exe);
+    kill_process(&exe);
     std::thread::sleep(Duration::from_millis(600));
-    let mut records = load_records(record_path);
-    let rels: Vec<String> = records
-        .get(&def.key)
-        .map(|r| r.files.clone())
-        .unwrap_or_else(|| vec![def.exe.clone()]);
-    for rel in rels {
-        let rel_path = PathBuf::from(&rel);
-        if !safe_rel(&rel_path) { continue; }
-        let target = dir.join(&rel_path);
-        if target.exists() {
-            fs::remove_file(&target).map_err(|e| format!("{} 삭제 실패: {}", rel, e))?;
-        }
+    if exe.exists() {
+        fs::remove_file(&exe).map_err(|e| format!("{} 삭제 실패: {}", def.exe, e))?;
     }
-    records.remove(&def.key);
-    save_records(record_path, &records)
+    Ok(())
 }

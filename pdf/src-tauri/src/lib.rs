@@ -1514,6 +1514,7 @@ pub fn run() {
                 .title("Family PDF")
                 .inner_size(1100.0, 760.0)
                 .visible(true)
+                .data_directory(get_webview_dir())
                 .build()?;
 
             #[cfg(windows)]
@@ -1579,4 +1580,12 @@ pub fn run() {
         .unwrap_or_else(|e| {
             system::log(&log_path, &format!("fatal: {}", e));
         });
+}
+
+/// 모든 앱이 `<exe 폴더>\Cache\webview-data` 를 공유한다.
+fn get_webview_dir() -> std::path::PathBuf {
+    let exe = std::env::current_exe().unwrap_or_default();
+    let dir = exe.parent().unwrap_or(std::path::Path::new(".")).join("Cache").join("webview-data");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
 }

@@ -1116,9 +1116,7 @@ pub fn run() {
     let webview_data_dir = {
         let exe = std::env::current_exe().unwrap_or_default();
         let dir = exe.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
-        let data_dir = dir.join("webview-data");
-        let _ = std::fs::create_dir_all(&data_dir);
-        data_dir
+        get_webview_dir(&dir, "webview-data")
     };
     let settings_path = {
         let exe = std::env::current_exe().unwrap_or_default();
@@ -1310,4 +1308,19 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error running app");
+}
+
+/// 모든 앱이 `<exe 폴더>\Cache\<name>` 를 공유한다.
+/// 옛 위치(`<exe 폴더>\<name>`)가 있으면 옮기고, 다른 프로세스가 잡고 있어 옮기지 못하면 옛 폴더를 그대로 쓴다.
+fn get_webview_dir(app_dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let new_dir = app_dir.join("Cache").join(name);
+    let old_dir = app_dir.join(name);
+    if !new_dir.exists() && old_dir.exists() {
+        let _ = std::fs::create_dir_all(app_dir.join("Cache"));
+        if std::fs::rename(&old_dir, &new_dir).is_err() {
+            return old_dir;
+        }
+    }
+    let _ = std::fs::create_dir_all(&new_dir);
+    new_dir
 }
