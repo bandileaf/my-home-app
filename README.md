@@ -14,6 +14,8 @@
 `family_bulletin.exe` 옆에 위치. 예전 이름 `settings.json` 이 있고 `bulletin-settings.json` 이 없으면 시작할 때 `bulletin-settings.json` 으로 이름을 바꾸며, 이후에는 `bulletin-settings.json` 만 쓴다. **없으면 관리자에게 문의 화면이 표시되며 관리자가 원격으로 전송할 때까지 대기한다.**
 JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
+**실행 인수**: `family_bulletin.exe --update_ver <태그>` 는 창을 띄우지 않고 `hub.tag` 만 그 태그로 바꾼 뒤 종료한다 (성공 0, 실패 1). 설정 파일이 없으면 만들지 않고 실패한다. 다른 키는 그대로 둔다.
+
 ### 전체 항목
 
 | 키 | 타입 | 설명 |

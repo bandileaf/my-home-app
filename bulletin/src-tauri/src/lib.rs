@@ -39,6 +39,15 @@ pub fn run() {
         let _ = std::fs::create_dir_all(&log_dir);
         log_dir.join(format!("{}.log", env!("CARGO_PKG_NAME"))).to_string_lossy().to_string()
     };
+    let cli_args: Vec<String> = std::env::args().collect();
+    if cli_args.iter().any(|a| a == "--update_ver" || a.starts_with("--update_ver=")) {
+        let tag = system::read_arg_value(&cli_args, "--update_ver").unwrap_or_default();
+        let code = match system::set_tag(&settings_path, &tag) {
+            Ok(()) => { system::log(&log_path, &format!("update_ver: hub.tag set to {}", tag.trim())); 0 }
+            Err(e) => { system::log(&log_path, &format!("update_ver: failed — {}", e)); 1 }
+        };
+        std::process::exit(code);
+    }
     let hostname = system::get_hostname();
     let device_id = system::get_device_id().unwrap_or_else(|| "unknown".to_string());
 

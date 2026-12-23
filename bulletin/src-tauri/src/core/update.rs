@@ -50,12 +50,9 @@ fn needs_update(local_tag: &str, latest_tag: &str) -> bool {
 }
 
 fn save_tag(settings_path: &str, tag: &str, log: &impl Fn(&str)) {
-    if let Ok(c) = fs::read_to_string(settings_path) {
-        if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
-            v["hub.tag"] = serde_json::json!(tag);
-            let _ = fs::write(settings_path, serde_json::to_string_pretty(&v).unwrap_or(c));
-            log(&format!("update: hub.tag saved as {}", tag));
-        }
+    match super::system::set_tag(settings_path, tag) {
+        Ok(()) => log(&format!("update: hub.tag saved as {}", tag)),
+        Err(e) => log(&format!("update: hub.tag save failed — {}", e)),
     }
 }
 

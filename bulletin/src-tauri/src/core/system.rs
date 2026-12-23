@@ -46,6 +46,23 @@ pub fn migrate_settings(dir: &std::path::Path) {
     }
 }
 
+pub fn read_arg_value(args: &[String], name: &str) -> Option<String> {
+    let prefix = format!("{}=", name);
+    args.iter().enumerate().find_map(|(i, a)| {
+        if a == name { args.get(i + 1).cloned() } else { a.strip_prefix(prefix.as_str()).map(str::to_string) }
+    })
+}
+
+pub fn set_tag(path: &str, tag: &str) -> Result<(), String> {
+    if tag.trim().is_empty() { return Err("tag is empty".to_string()); }
+    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let mut value: serde_json::Value = serde_json::from_str(content.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    let object = value.as_object_mut().ok_or("settings is not a JSON object")?;
+    object.insert("hub.tag".to_string(), serde_json::json!(tag.trim()));
+    let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
+    fs::write(path, text).map_err(|e| e.to_string())
+}
+
 pub fn save_settings(path: &str, value: &serde_json::Value) -> std::io::Result<()> {
     fs::write(path, serde_json::to_string_pretty(value)?)
 }
@@ -163,6 +180,29 @@ pub async fn describe_network_environment(supabase_url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_tag_updates_hub_tag_and_keeps_other_keys() {
+        let path = std::env::temp_dir().join(format!("bul-tag-{}.json", std::process::id()));
+        fs::write(&path, "\u{feff}{\"hub.repo\": \"a/b\", \"hub.tag\": \"v0.0.56\"}").unwrap();
+        let p = path.to_string_lossy().to_string();
+        set_tag(&p, "bulletin-v0.1.0").unwrap();
+        let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["hub.tag"], "bulletin-v0.1.0");
+        assert_eq!(v["hub.repo"], "a/b");
+        assert!(set_tag(&p, "  ").is_err());
+        let _ = fs::remove_file(&path);
+        assert!(set_tag(&p, "bulletin-v0.1.0").is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn read_arg_value_accepts_both_forms() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(read_arg_value(&a(&["x", "--update_ver", "t1"]), "--update_ver").as_deref(), Some("t1"));
+        assert_eq!(read_arg_value(&a(&["x", "--update_ver=t2"]), "--update_ver").as_deref(), Some("t2"));
+        assert_eq!(read_arg_value(&a(&["x", "--update_ver"]), "--update_ver"), None);
+    }
 
     #[test]
     fn migrate_settings_renames_once() {
