@@ -4,10 +4,10 @@ import { AppStatus, Settings, get_settings, save_app_settings } from '../api'
 import Toggle from '../components/Toggle'
 
 const INTERVALS: Array<[number, string]> = [
-  [60, '1시간마다'],
-  [240, '4시간마다'],
-  [1440, '하루 한 번'],
-  [0, '직접 확인할 때만'],
+  [60, 'Every hour'],
+  [240, 'Every 4 hours'],
+  [1440, 'Once a day'],
+  [0, 'Manual only'],
 ]
 
 export default function SettingsPage({ apps }: { apps: AppStatus[] }) {
@@ -29,13 +29,13 @@ export default function SettingsPage({ apps }: { apps: AppStatus[] }) {
 
   return (
     <div className="page">
-      <div className="toolbar"><h1>설정</h1></div>
+      <div className="toolbar"><h1>Settings</h1></div>
       <div className="settings-grid">
         <div className="col">
           <section className="card">
-            <h2>릴리즈 저장소</h2>
+            <h2>Release source</h2>
             <div className="field">
-              <label htmlFor="repo">GitHub 저장소</label>
+              <label htmlFor="repo">GitHub repository</label>
               <input
                 id="repo" className="mono-input" value={repo_text}
                 onChange={(e) => set_repo_text(e.target.value)}
@@ -43,7 +43,7 @@ export default function SettingsPage({ apps }: { apps: AppStatus[] }) {
               />
             </div>
             <div className="field">
-              <label htmlFor="interval">확인 주기</label>
+              <label htmlFor="interval">Check interval</label>
               <select
                 id="interval" value={s.check_interval_min}
                 onChange={(e) => apply({ ...s, check_interval_min: Number(e.target.value) })}
@@ -52,44 +52,44 @@ export default function SettingsPage({ apps }: { apps: AppStatus[] }) {
               </select>
             </div>
             <div className="switch-row">
-              <div><div>시험판 포함</div><div className="hint">prerelease 로 표시된 릴리즈도 받습니다</div></div>
-              <Toggle on={s.include_prerelease} label="시험판 포함" onChange={(v) => apply({ ...s, include_prerelease: v })} />
+              <div><div>Include pre-releases</div><div className="hint">Also use releases marked as pre-release</div></div>
+              <Toggle on={s.include_prerelease} label="Include pre-releases" onChange={(v) => apply({ ...s, include_prerelease: v })} />
             </div>
           </section>
 
           <section className="card">
-            <h2>설치 위치와 실행</h2>
+            <h2>Install location and startup</h2>
             <div className="field">
-              <label htmlFor="dir">설치 폴더</label>
+              <label htmlFor="dir">Install folder</label>
               <div className="inline">
                 <input
-                  id="dir" className="mono-input" value={dir_text} placeholder="비워 두면 installer 가 있는 폴더"
+                  id="dir" className="mono-input" value={dir_text} placeholder="Empty = the folder the installer is in"
                   onChange={(e) => set_dir_text(e.target.value)}
                   onBlur={() => { if (dir_text !== s.install_dir) apply({ ...s, install_dir: dir_text.trim() }) }}
                 />
-                <button className="btn lg" onClick={pick_dir}>찾아보기</button>
+                <button className="btn lg" onClick={pick_dir}>Browse</button>
               </div>
             </div>
             <div className="switch-row">
-              <div><div>Windows 시작 시 실행</div><div className="hint">트레이에 상주하며 주기마다 확인합니다</div></div>
-              <Toggle on={s.autostart} label="Windows 시작 시 실행" onChange={(v) => apply({ ...s, autostart: v })} />
+              <div><div>Start with Windows</div><div className="hint">Stays in the tray and checks on the interval</div></div>
+              <Toggle on={s.autostart} label="Start with Windows" onChange={(v) => apply({ ...s, autostart: v })} />
             </div>
           </section>
         </div>
 
         <section className="card">
-          <h2>앱별 자동 업데이트</h2>
+          <h2>Auto-update per app</h2>
           {apps.map((a) => (
             <div className="switch-row bordered" key={a.key}>
               <div className="inline-gap"><i className="swatch" style={{ background: a.color }} />{a.name}</div>
               <Toggle
                 on={s.auto_update[a.key] === true}
-                label={`${a.name} 자동 업데이트`}
+                label={`${a.name} auto-update`}
                 onChange={(v) => apply({ ...s, auto_update: { ...s.auto_update, [a.key]: v } })}
               />
             </div>
           ))}
-          <div className="hint note">켜 두면 새 버전이 나왔을 때 앱을 종료하고 교체한 뒤, 실행 중이었던 앱은 다시 실행합니다.</div>
+          <div className="hint note">When on, a new release stops the app, replaces it, and restarts it if it was running.</div>
         </section>
       </div>
     </div>

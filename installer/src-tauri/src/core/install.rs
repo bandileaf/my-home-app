@@ -95,7 +95,7 @@ pub async fn install_app(
     let work = dir.join("tmp").join("installer").join(&def.key);
     let _ = fs::remove_dir_all(&work);
     let extract_dir = work.join("extract");
-    fs::create_dir_all(&extract_dir).map_err(|e| format!("임시 폴더 생성 실패: {}", e))?;
+    fs::create_dir_all(&extract_dir).map_err(|e| format!("Failed to create temp folder: {}", e))?;
 
     let result = run_install(def, remote, dir, &work, &extract_dir, report, cancelled).await;
     let _ = fs::remove_dir_all(&work);
@@ -112,15 +112,15 @@ async fn run_install(
     report: &(dyn Fn(u8, &str, &str) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<InstallOutcome, String> {
-    report(1, "다운로드 준비 중", "");
+    report(1, "Preparing", "");
     let resp = reqwest::Client::new()
         .get(&remote.url)
         .header("User-Agent", "family-installer")
         .send()
         .await
-        .map_err(|e| format!("다운로드 실패: {}", e))?;
+        .map_err(|e| format!("Download failed: {}", e))?;
     if !resp.status().is_success() {
-        return Err(format!("다운로드 실패: HTTP {}", resp.status()));
+        return Err(format!("Download failed: HTTP {}", resp.status()));
     }
     let total = resp.content_length().unwrap_or(remote.size);
     let mut bytes: Vec<u8> = Vec::new();
@@ -128,35 +128,35 @@ async fn run_install(
     loop {
         let next = tokio::time::timeout(Duration::from_secs(30), stream.next())
             .await
-            .map_err(|_| "다운로드가 30초 동안 응답이 없어 중단했습니다".to_string())?;
+            .map_err(|_| "Download stalled for 30 seconds and was stopped".to_string())?;
         let Some(chunk) = next else { break };
-        if cancelled() { return Err("취소했습니다".to_string()); }
-        let c = chunk.map_err(|e| format!("다운로드 중 끊김: {}", e))?;
+        if cancelled() { return Err("Cancelled".to_string()); }
+        let c = chunk.map_err(|e| format!("Download interrupted: {}", e))?;
         bytes.extend_from_slice(&c);
         if total > 0 {
-            let pct = ((bytes.len() as u64 * 80 / total) as u8).min(80);
+            let pct = ((bytes.len() as u64 * 100 / total) as u8).min(100);
             report(
                 pct.max(1),
-                "다운로드 중",
+                "Downloading",
                 &format!("{:.1} / {:.1} MB", bytes.len() as f64 / 1_048_576.0, total as f64 / 1_048_576.0),
             );
         }
     }
 
     if let Some(expected) = &remote.sha256 {
-        report(82, "무결성 확인 중", "");
+        report(100, "Verifying", "");
         let actual = hex_string(&Sha256::digest(&bytes));
         if &actual != expected {
-            return Err("sha256 이 일치하지 않습니다. 설치를 중단했습니다".to_string());
+            return Err("sha256 mismatch. Install aborted".to_string());
         }
     }
-    if cancelled() { return Err("취소했습니다".to_string()); }
+    if cancelled() { return Err("Cancelled".to_string()); }
 
-    report(85, "압축 해제 중", "");
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("zip 열기 실패: {}", e))?;
+    report(100, "Extracting", "");
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("Failed to open zip: {}", e))?;
     let mut files: Vec<PathBuf> = Vec::new();
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| format!("zip 읽기 실패: {}", e))?;
+        let mut entry = archive.by_index(i).map_err(|e| format!("Failed to read zip: {}", e))?;
         let Some(rel) = entry.enclosed_name() else { continue };
         if !safe_rel(&rel) { continue; }
         let out = extract_dir.join(&rel);
@@ -166,16 +166,16 @@ async fn run_install(
         }
         if let Some(parent) = out.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
         let mut buf = Vec::new();
-        entry.read_to_end(&mut buf).map_err(|e| format!("압축 해제 실패: {}", e))?;
-        fs::write(&out, &buf).map_err(|e| format!("압축 해제 실패: {}", e))?;
+        entry.read_to_end(&mut buf).map_err(|e| format!("Extract failed: {}", e))?;
+        fs::write(&out, &buf).map_err(|e| format!("Extract failed: {}", e))?;
         files.push(rel);
     }
     if !files.iter().any(|f| f.as_os_str() == def.exe.as_str()) {
-        return Err(format!("zip 안에 {} 가 없습니다", def.exe));
+        return Err(format!("{} not found in zip", def.exe));
     }
-    if cancelled() { return Err("취소했습니다".to_string()); }
+    if cancelled() { return Err("Cancelled".to_string()); }
 
-    report(90, "앱 종료 중", "");
+    report(100, "Stopping app", "");
     let mut was_running = false;
     if def.key != "installer" {
         let exe_path = dir.join(&def.exe);
@@ -186,7 +186,7 @@ async fn run_install(
         }
     }
 
-    report(94, "파일 교체 중", "");
+    report(100, "Replacing files", "");
     let mut placed: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
     for rel in &files {
         let src = extract_dir.join(rel);
@@ -194,7 +194,7 @@ async fn run_install(
         if let Some(parent) = dest.parent() {
             if let Err(e) = fs::create_dir_all(parent) {
                 rollback_files(&placed);
-                return Err(format!("폴더 생성 실패: {}", e));
+                return Err(format!("Failed to create folder: {}", e));
             }
         }
         let bak = bak_path(&dest);
@@ -203,7 +203,7 @@ async fn run_install(
             let _ = fs::remove_file(&bak);
             if let Err(e) = fs::rename(&dest, &bak) {
                 rollback_files(&placed);
-                return Err(format!("{} 교체 실패 (사용 중일 수 있음): {}", rel.display(), e));
+                return Err(format!("Failed to replace {} (may be in use): {}", rel.display(), e));
             }
             had_old = true;
         }
@@ -211,7 +211,7 @@ async fn run_install(
         if let Err(e) = moved {
             if had_old { let _ = fs::rename(&bak, &dest); }
             rollback_files(&placed);
-            return Err(format!("{} 배치 실패: {}", rel.display(), e));
+            return Err(format!("Failed to place {}: {}", rel.display(), e));
         }
         placed.push((dest, if had_old { Some(bak) } else { None }));
     }
@@ -222,7 +222,7 @@ async fn run_install(
     if was_running {
         launch_exe(&dir.join(&def.exe), dir);
     }
-    report(100, "완료", "");
+    report(100, "Done", "");
     Ok(InstallOutcome { was_running })
 }
 
@@ -262,13 +262,13 @@ mod tests {
 
 pub fn remove_app(def: &AppDef, dir: &Path) -> Result<(), String> {
     if def.key == "installer" {
-        return Err("installer 자신은 제거할 수 없습니다".to_string());
+        return Err("The installer cannot remove itself".to_string());
     }
     let exe = dir.join(&def.exe);
     kill_process(&exe);
     std::thread::sleep(Duration::from_millis(600));
     if exe.exists() {
-        fs::remove_file(&exe).map_err(|e| format!("{} 삭제 실패: {}", def.exe, e))?;
+        fs::remove_file(&exe).map_err(|e| format!("Failed to delete {}: {}", def.exe, e))?;
     }
     Ok(())
 }

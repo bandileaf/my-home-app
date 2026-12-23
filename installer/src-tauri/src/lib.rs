@@ -90,7 +90,7 @@ fn build_overview(state: &AppState) -> Overview {
             let present = def.key == "installer" || is_installed(&def, &dir);
             let recorded = settings.installed_tags.get(&def.key).map(|t| t.as_str());
             let installed = if present {
-                Some(recorded.map(show_tag).unwrap_or_else(|| "알 수 없음".to_string()))
+                Some(recorded.map(show_tag).unwrap_or_else(|| "Unknown".to_string()))
             } else {
                 None
             };
@@ -131,7 +131,7 @@ async fn check_remote(app: &AppHandle, state: &AppState) -> Result<(), String> {
         let s = state.settings.lock().unwrap();
         (s.repo.clone(), s.include_prerelease)
     };
-    push_log(app, state, &format!("릴리즈 조회: {}", repo));
+    push_log(app, state, &format!("Checking releases: {}", repo));
     let releases = fetch_releases(&repo).await?;
     let mut found = 0;
     {
@@ -145,29 +145,29 @@ async fn check_remote(app: &AppHandle, state: &AppState) -> Result<(), String> {
         }
     }
     *state.last_checked.lock().unwrap() = chrono::Local::now().format("%H:%M").to_string();
-    push_log(app, state, &format!("릴리즈 {}건 조회, 앱 {}개의 최신 버전 확인", releases.len(), found));
+    push_log(app, state, &format!("{} releases found, latest tag known for {} apps", releases.len(), found));
     let _ = app.emit("installer://overview", ());
     Ok(())
 }
 
 async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(), String> {
-    let def = find_app(key).ok_or("알 수 없는 앱입니다")?;
+    let def = find_app(key).ok_or("Unknown app")?;
     let remote = state
         .remote
         .lock()
         .unwrap()
         .get(key)
         .cloned()
-        .ok_or("릴리즈 정보가 없습니다. 먼저 확인하세요")?;
+        .ok_or("No release info. Check for updates first")?;
     if !state.busy.lock().unwrap().insert(key.to_string()) {
-        return Err("이미 진행 중입니다".to_string());
+        return Err("Already in progress".to_string());
     }
     state.cancel.lock().unwrap().remove(key);
     let _ = app.emit("installer://overview", ());
 
     // installer 자신은 항상 지금 실행 중인 exe 가 있는 폴더를 교체한다
     let dir = if key == "installer" { state.exe_dir.clone() } else { get_install_dir(state) };
-    push_log(app, state, &format!("{} {} 설치 시작", def.name, remote.tag));
+    push_log(app, state, &format!("Install started: {} {}", def.name, remote.tag));
 
     let report = |pct: u8, status: &str, detail: &str| {
         let _ = app.emit(
@@ -183,13 +183,13 @@ async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(),
 
     match result {
         Ok(outcome) => {
-            let note = if outcome.was_running { " (다시 실행함)" } else { "" };
+            let note = if outcome.was_running { " (restarted)" } else { "" };
             {
                 let mut s = state.settings.lock().unwrap();
                 s.installed_tags.insert(key.to_string(), remote.tag.clone());
                 let _ = save_settings(&state.settings_path, &s);
             }
-            push_log(app, state, &format!("{} {} 설치 완료{}", def.name, remote.tag, note));
+            push_log(app, state, &format!("Install finished: {} {}{}", def.name, remote.tag, note));
             let _ = app.emit("installer://overview", ());
             if key == "installer" {
                 install::launch_exe_later(&dir.join(&def.exe));
@@ -198,7 +198,7 @@ async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(),
             Ok(())
         }
         Err(e) => {
-            push_log(app, state, &format!("{} 실패: {}", def.name, e));
+            push_log(app, state, &format!("{} failed: {}", def.name, e));
             let _ = app.emit("installer://overview", ());
             Err(e)
         }
@@ -257,7 +257,7 @@ fn cancel_install(state: State<'_, AppState>, key: String) {
 
 #[tauri::command]
 fn remove_app(app: AppHandle, state: State<'_, AppState>, key: String) -> Result<(), String> {
-    let def = find_app(&key).ok_or("알 수 없는 앱입니다")?;
+    let def = find_app(&key).ok_or("Unknown app")?;
     let dir = get_install_dir(&state);
     install::remove_app(&def, &dir)?;
     {
@@ -265,7 +265,7 @@ fn remove_app(app: AppHandle, state: State<'_, AppState>, key: String) -> Result
         s.installed_tags.remove(&key);
         let _ = save_settings(&state.settings_path, &s);
     }
-    push_log(&app, &state, &format!("{} 제거함", def.name));
+    push_log(&app, &state, &format!("Removed {}", def.name));
     let _ = app.emit("installer://overview", ());
     Ok(())
 }
@@ -401,8 +401,8 @@ pub fn run() {
                 .data_directory(get_webview_dir(&exe_dir))
                 .build()?;
 
-            let open_item = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+            let open_item = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
             let mut tray = TrayIconBuilder::new()
                 .tooltip("Family Installer")

@@ -12,8 +12,8 @@ import SettingsPage from './pages/SettingsPage'
 type Page = 'apps' | 'settings'
 
 const NAV: Array<[Page, string, typeof List]> = [
-  ['apps', '앱 목록', List],
-  ['settings', '설정', SettingsIcon],
+  ['apps', 'Apps', List],
+  ['settings', 'Settings', SettingsIcon],
 ]
 
 export default function App() {
@@ -83,10 +83,10 @@ export default function App() {
       <footer className="statusbar">
         <span>
           {overview
-            ? `${overview.interval_min > 0 ? `${overview.interval_min >= 60 ? `${overview.interval_min / 60}시간` : `${overview.interval_min}분`}마다 확인` : '직접 확인'} · 자동 업데이트 ${overview.auto_count}개 켜짐`
+            ? `${overview.interval_min > 0 ? `Check every ${overview.interval_min >= 60 ? `${overview.interval_min / 60}h` : `${overview.interval_min}min`}` : 'Manual check'} · Auto-update on: ${overview.auto_count}`
             : ''}
         </span>
-        <span>{overview ? `설치 폴더 ${overview.install_dir}` : ''}</span>
+        <span>{overview ? `Install folder ${overview.install_dir}` : ''}</span>
       </footer>
     </div>
   )

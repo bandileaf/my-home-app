@@ -44,5 +44,5 @@ pub fn load_settings(path: &Path) -> Settings {
 
 pub fn save_settings(path: &Path, settings: &Settings) -> Result<(), String> {
     let text = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
-    fs::write(path, text).map_err(|e| format!("설정 저장 실패: {}", e))
+    fs::write(path, text).map_err(|e| format!("Failed to save settings: {}", e))
 }

@@ -68,6 +68,7 @@ main { flex: 1; min-width: 0; overflow-y: auto; }
 
 /* buttons */
 .btn { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: transparent; border: 1px solid var(--border-ctl); border-radius: 6px; font-size: 12px; }
+.btn.icon { width: 32px; padding: 0; }
 .btn.lg { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.outline { border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 0 14px; }

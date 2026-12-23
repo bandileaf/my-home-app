@@ -1,4 +1,4 @@
-import { Download, RefreshCw } from 'lucide-react'
+import { DownloadCloud, RefreshCw } from 'lucide-react'
 import { AppStatus, Overview, Progress } from '../api'
 import AppRow from '../components/AppRow'
 
@@ -28,34 +28,34 @@ export default function AppListPage(p: Props) {
     <div className="page">
       <div className="toolbar">
         <div>
-          <h1>설치된 앱</h1>
+          <h1>Apps</h1>
           <div className="sub-line">
             <span className="mono">{ov.repo}</span>
             <span>·</span>
-            <span>{ov.last_checked ? `${ov.last_checked}에 확인함` : '아직 확인하지 않음'}</span>
+            <span>{ov.last_checked ? `Checked at ${ov.last_checked}` : 'Not checked yet'}</span>
           </div>
         </div>
         <div className="toolbar-actions">
-          <button className="btn lg" disabled={p.checking || any_busy} onClick={p.on_check}>
+          <button className="btn lg" data-action="check" title="Check for updates" aria-label="Check for updates" disabled={p.checking || any_busy} onClick={p.on_check}>
             <RefreshCw size={16} className={p.checking ? 'spin' : ''} />
-            {p.checking ? '확인 중' : '전체 확인'}
+            {p.checking ? 'Checking' : 'Check'}
           </button>
-          <button className="btn lg primary" disabled={updates === 0 || any_busy} onClick={p.on_update_all}>
-            <Download size={16} />
-            전체 업데이트 ({updates})
+          <button className="btn lg primary" data-action="update-all" title="Update all" aria-label="Update all" disabled={updates === 0 || any_busy} onClick={p.on_update_all}>
+            <DownloadCloud size={16} />
+            Update all ({updates})
           </button>
         </div>
       </div>
 
       <div className="chips">
-        <div className="chip warn"><i className="dot" />업데이트 {updates}</div>
-        <div className="chip ok"><i className="dot" />최신 {latest}</div>
-        <div className="chip none"><i className="dot ring" />미설치 {missing}</div>
+        <div className="chip warn"><i className="dot" />Updates {updates}</div>
+        <div className="chip ok"><i className="dot" />Latest {latest}</div>
+        <div className="chip none"><i className="dot ring" />Missing {missing}</div>
       </div>
 
       <div className="table">
         <div className="row head">
-          <div>앱</div><div>설치된 태그</div><div>최신 태그</div><div>상태</div><div className="right">작업</div>
+          <div>App</div><div>Installed tag</div><div>Latest tag</div><div>Status</div><div className="right">Actions</div>
         </div>
         {ov.apps.map((a) => (
           <AppRow

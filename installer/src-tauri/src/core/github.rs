@@ -44,13 +44,13 @@ pub async fn fetch_releases(repo: &str) -> Result<Vec<GhRelease>, String> {
         .timeout(Duration::from_secs(15))
         .send()
         .await
-        .map_err(|e| format!("릴리즈 조회 실패: {}", e))?;
+        .map_err(|e| format!("Release lookup failed: {}", e))?;
     if !resp.status().is_success() {
-        return Err(format!("릴리즈 조회 실패: HTTP {}", resp.status()));
+        return Err(format!("Release lookup failed: HTTP {}", resp.status()));
     }
     resp.json::<Vec<GhRelease>>()
         .await
-        .map_err(|e| format!("릴리즈 해석 실패: {}", e))
+        .map_err(|e| format!("Release parse failed: {}", e))
 }
 
 /// 앱의 zip 을 가진 릴리즈 중 가장 높은 버전을 고른다. 태그 형식은 가리지 않는다.
