@@ -87,7 +87,7 @@ main { flex: 1; min-width: 0; overflow-y: auto; }
 
 /* table */
 .table { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
-.row { position: relative; min-height: 56px; display: grid; grid-template-columns: minmax(0, 2.2fr) 76px 76px 150px 170px; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border-soft); }
+.row { position: relative; min-height: 56px; display: grid; grid-template-columns: minmax(0, 2.2fr) 92px 92px 150px 160px; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border-soft); }
 .row:last-child { border-bottom: 0; }
 .row.head { min-height: 32px; font-size: 11px; letter-spacing: .04em; color: var(--text-muted); background: var(--panel-head); border-bottom: 1px solid var(--border); }
 .row.busy { background: var(--row-busy); }

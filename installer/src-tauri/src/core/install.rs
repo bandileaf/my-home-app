@@ -8,20 +8,15 @@ use std::time::Duration;
 
 use super::github::Remote;
 use super::registry::AppDef;
-use super::version::read_file_version;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 pub struct InstallOutcome {
-    pub version: String,
     pub was_running: bool,
 }
 
-/// 설치되어 있으면 exe 파일 버전, 버전을 읽지 못하면 "?". 설치되어 있지 않으면 None.
-pub fn detect_installed(def: &AppDef, dir: &Path) -> Option<String> {
-    let exe = dir.join(&def.exe);
-    if !exe.is_file() { return None; }
-    Some(read_file_version(&exe).unwrap_or_else(|| "?".to_string()))
+pub fn is_installed(def: &AppDef, dir: &Path) -> bool {
+    dir.join(&def.exe).is_file()
 }
 
 fn safe_rel(rel: &Path) -> bool {
@@ -76,7 +71,7 @@ pub fn launch_exe(exe: &Path, dir: &Path) {
 pub fn launch_exe_later(exe: &Path) {
     use std::os::windows::process::CommandExt;
     let _ = Command::new("cmd")
-        .args(["/C", &format!("ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"", exe.display())])
+        .raw_arg(format!("/C ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"", exe.display()))
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 }
@@ -130,7 +125,11 @@ async fn run_install(
     let total = resp.content_length().unwrap_or(remote.size);
     let mut bytes: Vec<u8> = Vec::new();
     let mut stream = resp.bytes_stream();
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let next = tokio::time::timeout(Duration::from_secs(30), stream.next())
+            .await
+            .map_err(|_| "다운로드가 30초 동안 응답이 없어 중단했습니다".to_string())?;
+        let Some(chunk) = next else { break };
         if cancelled() { return Err("취소했습니다".to_string()); }
         let c = chunk.map_err(|e| format!("다운로드 중 끊김: {}", e))?;
         bytes.extend_from_slice(&c);
@@ -224,7 +223,7 @@ async fn run_install(
         launch_exe(&dir.join(&def.exe), dir);
     }
     report(100, "완료", "");
-    Ok(InstallOutcome { version: remote.version.clone(), was_running })
+    Ok(InstallOutcome { was_running })
 }
 
 #[cfg(test)]
@@ -248,7 +247,7 @@ mod tests {
 
         let out = install_app(&def, &remote, &dir, &noop, &no_cancel).await.unwrap();
         assert!(dir.join(&def.exe).exists());
-        assert!(detect_installed(&def, &dir).is_some());
+        assert!(is_installed(&def, &dir));
         let _ = out;
 
         install_app(&def, &remote, &dir, &noop, &no_cancel).await.unwrap();

@@ -1,10 +1,10 @@
 mod core;
 
 use core::github::{fetch_releases, pick_latest, Remote};
-use core::install::{self, detect_installed};
+use core::install::{self, is_installed};
 use core::registry::{find_app, list_apps};
 use core::settings::{load_settings, save_settings, Settings};
-use core::version::parse_version;
+use core::version::{is_newer_tag, show_tag};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -34,6 +34,8 @@ struct AppStatus {
     exe: String,
     color: String,
     installed: Option<String>,
+    /// 설치되어 있는데 어떤 태그를 설치했는지 기록이 없으면 false (알 수 없음)
+    installed_known: bool,
     latest: Option<String>,
     /// latest | update | missing | unknown
     state: String,
@@ -85,15 +87,18 @@ fn build_overview(state: &AppState) -> Overview {
     let apps: Vec<AppStatus> = list_apps()
         .into_iter()
         .map(|def| {
-            let installed = detect_installed(&def, &dir);
-            let latest = remote.get(&def.key).map(|r| r.version.clone());
-            let state_name = match (&installed, &latest) {
-                (_, None) => if installed.is_none() { "missing" } else { "unknown" },
-                (None, Some(_)) => "missing",
-                (Some(i), Some(l)) => match (parse_version(i), parse_version(l)) {
-                    (Some(iv), Some(lv)) => if lv > iv { "update" } else { "latest" },
-                    _ => "update",
-                },
+            let present = def.key == "installer" || is_installed(&def, &dir);
+            let recorded = settings.installed_tags.get(&def.key).map(|t| t.as_str());
+            let installed = if present {
+                Some(recorded.map(show_tag).unwrap_or_else(|| "알 수 없음".to_string()))
+            } else {
+                None
+            };
+            let latest = remote.get(&def.key).map(|r| show_tag(&r.tag));
+            let state_name = match (present, remote.get(&def.key)) {
+                (false, _) => "missing",
+                (true, None) => "unknown",
+                (true, Some(r)) => if is_newer_tag(recorded, &r.tag) { "update" } else { "latest" },
             };
             AppStatus {
                 busy: busy.contains(&def.key),
@@ -103,6 +108,7 @@ fn build_overview(state: &AppState) -> Overview {
                 exe: def.exe,
                 color: def.color,
                 installed,
+                installed_known: recorded.is_some(),
                 latest,
                 state: state_name.to_string(),
             }
@@ -159,7 +165,8 @@ async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(),
     state.cancel.lock().unwrap().remove(key);
     let _ = app.emit("installer://overview", ());
 
-    let dir = get_install_dir(state);
+    // installer 자신은 항상 지금 실행 중인 exe 가 있는 폴더를 교체한다
+    let dir = if key == "installer" { state.exe_dir.clone() } else { get_install_dir(state) };
     push_log(app, state, &format!("{} {} 설치 시작", def.name, remote.tag));
 
     let report = |pct: u8, status: &str, detail: &str| {
@@ -177,7 +184,12 @@ async fn run_install(app: &AppHandle, state: &AppState, key: &str) -> Result<(),
     match result {
         Ok(outcome) => {
             let note = if outcome.was_running { " (다시 실행함)" } else { "" };
-            push_log(app, state, &format!("{} {} 설치 완료{}", def.name, outcome.version, note));
+            {
+                let mut s = state.settings.lock().unwrap();
+                s.installed_tags.insert(key.to_string(), remote.tag.clone());
+                let _ = save_settings(&state.settings_path, &s);
+            }
+            push_log(app, state, &format!("{} {} 설치 완료{}", def.name, remote.tag, note));
             let _ = app.emit("installer://overview", ());
             if key == "installer" {
                 install::launch_exe_later(&dir.join(&def.exe));
@@ -248,6 +260,11 @@ fn remove_app(app: AppHandle, state: State<'_, AppState>, key: String) -> Result
     let def = find_app(&key).ok_or("알 수 없는 앱입니다")?;
     let dir = get_install_dir(&state);
     install::remove_app(&def, &dir)?;
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.installed_tags.remove(&key);
+        let _ = save_settings(&state.settings_path, &s);
+    }
     push_log(&app, &state, &format!("{} 제거함", def.name));
     let _ = app.emit("installer://overview", ());
     Ok(())

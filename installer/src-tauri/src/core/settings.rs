@@ -17,6 +17,8 @@ pub struct Settings {
     pub install_dir: String,
     pub autostart: bool,
     pub auto_update: BTreeMap<String, bool>,
+    /// 앱 키 → 마지막으로 설치한 git 태그 이름. 없으면 알 수 없음(0.0.0)으로 본다.
+    pub installed_tags: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -28,6 +30,7 @@ impl Default for Settings {
             install_dir: String::new(),
             autostart: false,
             auto_update: BTreeMap::new(),
+            installed_tags: BTreeMap::new(),
         }
     }
 }

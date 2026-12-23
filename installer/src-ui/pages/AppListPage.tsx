@@ -55,7 +55,7 @@ export default function AppListPage(p: Props) {
 
       <div className="table">
         <div className="row head">
-          <div>앱</div><div>설치 버전</div><div>최신 버전</div><div>상태</div><div className="right">작업</div>
+          <div>앱</div><div>설치된 태그</div><div>최신 태그</div><div>상태</div><div className="right">작업</div>
         </div>
         {ov.apps.map((a) => (
           <AppRow

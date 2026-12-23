@@ -1,5 +1,4 @@
 use semver::Version;
-use std::path::Path;
 
 /// "v0.0.48", "bulletin-v0.1.1", "0.1.0" 모두 처리한다.
 pub fn parse_version(text: &str) -> Option<Version> {
@@ -15,37 +14,17 @@ pub fn parse_version(text: &str) -> Option<Version> {
     None
 }
 
-#[cfg(windows)]
-pub fn read_file_version(path: &Path) -> Option<String> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
-    };
-
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
-    let root: Vec<u16> = "\\".encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        let mut handle = 0u32;
-        let size = GetFileVersionInfoSizeW(wide.as_ptr(), &mut handle);
-        if size == 0 { return None; }
-        let mut buf = vec![0u8; size as usize];
-        if GetFileVersionInfoW(wide.as_ptr(), 0, size, buf.as_mut_ptr() as *mut _) == 0 {
-            return None;
-        }
-        let mut ptr: *mut core::ffi::c_void = std::ptr::null_mut();
-        let mut len = 0u32;
-        if VerQueryValueW(buf.as_ptr() as *const _, root.as_ptr(), &mut ptr, &mut len) == 0 || ptr.is_null() {
-            return None;
-        }
-        let info = &*(ptr as *const VS_FIXEDFILEINFO);
-        Some(format!(
-            "{}.{}.{}",
-            info.dwFileVersionMS >> 16,
-            info.dwFileVersionMS & 0xffff,
-            info.dwFileVersionLS >> 16
-        ))
+/// 기록한 태그보다 최신 태그가 새것인지. 기록이 없으면(알 수 없음 = 0.0.0) 항상 새것이다.
+/// 둘 다 숫자 버전으로 읽히면 크기를 비교하고, 아니면 이름이 다르기만 하면 새것으로 본다.
+pub fn is_newer_tag(recorded: Option<&str>, latest: &str) -> bool {
+    let Some(rec) = recorded else { return true };
+    match (parse_version(rec), parse_version(latest)) {
+        (Some(r), Some(l)) => l > r,
+        _ => rec != latest,
     }
 }
 
-#[cfg(not(windows))]
-pub fn read_file_version(_path: &Path) -> Option<String> { None }
+/// 화면에 보여줄 태그: 숫자 버전이 있으면 "v0.0.1", 없으면 태그 그대로.
+pub fn show_tag(tag: &str) -> String {
+    parse_version(tag).map(|v| format!("v{}", v)).unwrap_or_else(|| tag.to_string())
+}

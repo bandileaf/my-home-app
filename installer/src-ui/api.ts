@@ -8,6 +8,7 @@ export interface AppStatus {
   exe: string
   color: string
   installed: string | null
+  installed_known: boolean
   latest: string | null
   state: AppState
   busy: boolean

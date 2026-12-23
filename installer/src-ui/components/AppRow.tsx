@@ -41,7 +41,7 @@ export default function AppRow({ app, progress, on_install, on_cancel, on_remove
           <span className="exe">{app.exe}</span>
         </div>
       </div>
-      <div className={`mono${app.installed ? '' : ' muted'}`}>{installed}</div>
+      <div className={`mono${app.installed && app.installed_known ? '' : ' muted'}`}>{installed}</div>
       <div className={`mono${app.state === 'update' ? ' warn-text' : ' sub'}`}>{app.latest ?? '—'}</div>
       <StatusCell app={app} progress={progress} />
       <div className="actions">
