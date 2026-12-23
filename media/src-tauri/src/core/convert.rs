@@ -10,7 +10,6 @@ fn new_cmd(exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
     cmd

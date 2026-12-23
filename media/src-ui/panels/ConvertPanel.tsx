@@ -241,7 +241,7 @@ export function ConvertPanel(): JSX.Element {
     set_items(prev => prev.map(i =>
       i.srcPath === item.srcPath ? { ...i, state: { status: 'converting', percent: 0 } } : i
     ))
-    bridge?.convert_start?.(item.srcPath, targetFmt, deleteOriginal, item.needsFix, item.fixMessage)
+    bridge?.convert_start?.(item.srcPath, targetFmt, deleteOriginal, item.needsFix)
   }
 
   function bulk_apply(): void {
@@ -256,7 +256,7 @@ export function ConvertPanel(): JSX.Element {
       set_items(prev => prev.map(i =>
         i.srcPath === item.srcPath ? { ...i, state: { status: 'converting', percent: 0 } } : i
       ))
-      bridge?.convert_start?.(item.srcPath, targetFmt, deleteOriginal, item.needsFix, item.fixMessage)
+      bridge?.convert_start?.(item.srcPath, targetFmt, deleteOriginal, item.needsFix)
     }
   }
 

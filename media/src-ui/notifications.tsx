@@ -2,12 +2,10 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode
 } from 'react'
-import { get_bridge } from './bridge'
 
 export type ToastType = 'info' | 'error'
 
@@ -58,18 +56,6 @@ export function NotificationProvider({ children }: { children: ReactNode }): JSX
     },
     [dismiss_toast]
   )
-
-  // 메인 프로세스가 IPC 로 보내는 알림을 큐에 넣는다 (독립 동작).
-  useEffect(() => {
-    const unsubscribe = get_bridge()?.on_notify?.((payload) =>
-      notify(payload.message, payload.type ?? 'info')
-    )
-    return () => {
-      if (unsubscribe) {
-        unsubscribe()
-      }
-    }
-  }, [notify])
 
   return (
     <NotifyContext.Provider value={notify}>

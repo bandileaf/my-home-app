@@ -139,33 +139,6 @@ pub fn delete_entry(conn: &Connection, full_path: &str) -> Result<(), String> {
         .map_err(|e| e.to_string()).map(|_| ())
 }
 
-pub fn delete_entries_for_dir(conn: &Connection, root_dir: &str) -> Result<(), String> {
-    conn.execute(
-        "DELETE FROM file_entries WHERE full_path = ?1 OR full_path LIKE ?2 OR full_path LIKE ?3",
-        params![root_dir, format!("{}/%" , root_dir), format!("{}\\%", root_dir)]
-    ).map_err(|e| e.to_string()).map(|_| ())
-}
-
-pub fn is_dir_done(conn: &Connection, root_dir: &str, exclude_sig: &str) -> bool {
-    conn.query_row(
-        "SELECT exclude_sig FROM scan_checkpoint WHERE root_dir = ?1",
-        [root_dir],
-        |r| r.get::<_, String>(0)
-    ).map(|sig| sig == exclude_sig).unwrap_or(false)
-}
-
-pub fn checkpoint_dir(conn: &Connection, root_dir: &str, exclude_sig: &str) -> Result<(), String> {
-    conn.execute(
-        "INSERT OR REPLACE INTO scan_checkpoint (root_dir, exclude_sig) VALUES (?1, ?2)",
-        [root_dir, exclude_sig]
-    ).map_err(|e| e.to_string()).map(|_| ())
-}
-
-pub fn remove_checkpoint(conn: &Connection, root_dir: &str) -> Result<(), String> {
-    conn.execute("DELETE FROM scan_checkpoint WHERE root_dir = ?1", [root_dir])
-        .map_err(|e| e.to_string()).map(|_| ())
-}
-
 pub fn load_summary(conn: &Connection) -> Option<IndexSummary> {
     get_state(conn, "lastSummary")
         .and_then(|s| serde_json::from_str(&s).ok())

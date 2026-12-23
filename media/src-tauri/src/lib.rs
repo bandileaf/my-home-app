@@ -59,7 +59,6 @@ fn start_dir_watch(
     dirs:    Vec<String>,
     exclude: globset::GlobSet,
     state:   Arc<AppState>,
-    app:     AppHandle,
 ) {
     // Drop previous watcher before creating a new one
     *state.dir_watcher.lock().unwrap() = None;
@@ -100,13 +99,11 @@ fn start_dir_watch(
                     if let Some(entry) = indexer::entry_from_path(path) {
                         { let g = state.db.lock().unwrap(); if let Some(c) = g.as_ref() { let _ = db::upsert_entry(c, &entry); } }
                         state.log(&format!("watch +add: {}", entry.full_path));
-                        let _ = app.emit("index:changed", serde_json::json!({ "added": entry.full_path }));
                     }
                 } else if is_remove {
                     let path_str = path.to_string_lossy().to_string();
                     { let g = state.db.lock().unwrap(); if let Some(c) = g.as_ref() { let _ = db::delete_entry(c, &path_str); } }
                     state.log(&format!("watch -del: {}", path_str));
-                    let _ = app.emit("index:changed", serde_json::json!({ "removed": path_str }));
                 }
             }
         }
@@ -245,7 +242,7 @@ async fn start_indexing(app: AppHandle, state: AS<'_>) -> Result<IndexSummary, S
     // (Re)start directory watcher for live file add/remove detection
     let watch_dirs = state.current_dirs.read().await.clone();
     let watch_excl = state.current_excl.read().await.clone();
-    start_dir_watch(watch_dirs, indexer::build_excluder(&watch_excl), Arc::clone(&state), app.clone());
+    start_dir_watch(watch_dirs, indexer::build_excluder(&watch_excl), Arc::clone(&state));
 
     let _ = app.emit("index:done", &summary);
     Ok(summary)
@@ -556,7 +553,6 @@ fn convert_start(
     target_fmt:      String,
     delete_original: Option<bool>,
     needs_fix:       Option<bool>,
-    fix_message:     Option<String>,
     app:             AppHandle,
     state:           AS<'_>,
 ) {
@@ -565,8 +561,6 @@ fn convert_start(
     let cancel = Arc::new(AtomicBool::new(false));
     state.cvt_cancel.lock().unwrap().insert(src_path.clone(), Arc::clone(&cancel));
 
-    let src2 = src_path.clone();
-    let src3 = src_path.clone();
     let app2 = app.clone();
     let app3 = app.clone();
 
@@ -603,10 +597,8 @@ fn convert_cancel(src_path: String, state: AS<'_>) {
 }
 
 #[tauri::command]
-fn convert_delete_file(file_path: String, app: AppHandle) -> Result<(), String> {
-    std::fs::remove_file(&file_path).map_err(|e| e.to_string())?;
-    let _ = app.emit("convert:file_deleted", serde_json::json!({ "path": file_path }));
-    Ok(())
+fn convert_delete_file(file_path: String) -> Result<(), String> {
+    std::fs::remove_file(&file_path).map_err(|e| e.to_string())
 }
 
 // ── run ───────────────────────────────────────────────────────────────────────
@@ -653,7 +645,6 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_focus();
@@ -816,7 +807,7 @@ pub fn run() {
 
                     // Start watching dirs so live add/remove is detected without re-indexing
                     let excluder = indexer::build_excluder(&excl);
-                    start_dir_watch(dirs, excluder, state2.clone(), handle.clone());
+                    start_dir_watch(dirs, excluder, state2.clone());
                 }
             });
 

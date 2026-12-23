@@ -79,8 +79,6 @@ export interface AppBridge {
   get_settings_path?: () => Promise<string>
   settings_status?: () => Promise<{ path: string; exists: boolean }>
   create_default_settings?: () => Promise<void>
-  path_for_file?: (file: File) => string
-  on_notify?: (callback: (payload: { message: string; type?: 'info' | 'error' }) => void) => () => void
   on_index_done?: (callback: (summary: IndexSummary) => void) => () => void
   app_state_get?: (key: string) => Promise<string | null>
   app_state_set?: (key: string, value: string) => void
@@ -103,10 +101,9 @@ export interface AppBridge {
   on_youtube_error_video?: (callback: (data: { url: string; message: string }) => void) => () => void
   convert_pick_folder?: () => Promise<string | null>
   convert_scan_folder?: (dir: string, targetExt: string) => Promise<{ path: string; needsFix?: boolean; fixMessage?: string }[]>
-  convert_start?: (srcPath: string, targetFmt: string, deleteOriginal?: boolean, needsFix?: boolean, fixMessage?: string) => void
+  convert_start?: (srcPath: string, targetFmt: string, deleteOriginal?: boolean, needsFix?: boolean) => void
   convert_cancel?: (srcPath: string) => void
   convert_delete_file?: (filePath: string) => void
-  on_convert_file_deleted?: (cb: (d: { path: string }) => void) => () => void
   on_convert_progress?: (cb: (d: { srcPath: string; percent: number }) => void) => () => void
   on_convert_done?: (cb: (d: { srcPath: string; destPath: string }) => void) => () => void
   on_convert_error?: (cb: (d: { srcPath: string; message: string }) => void) => () => void
@@ -152,9 +149,7 @@ const bridge: AppBridge = {
 
   create_default_settings: () => invoke<void>('create_default_settings'),
 
-  path_for_file: (_file) => '',
 
-  on_notify: (cb) => on_event<{ message: string; type?: 'info' | 'error' }>('notify', cb),
 
   app_state_get: (key) => invoke<string | null>('app_state_get', { key }),
 
@@ -212,15 +207,14 @@ const bridge: AppBridge = {
     return []
   },
 
-  convert_start: (srcPath, targetFmt, deleteOriginal, needsFix, fixMessage) => {
-    void invoke('convert_start', { srcPath, targetFmt, deleteOriginal, needsFix, fixMessage })
+  convert_start: (srcPath, targetFmt, deleteOriginal, needsFix) => {
+    void invoke('convert_start', { srcPath, targetFmt, deleteOriginal, needsFix })
   },
 
   convert_cancel: (srcPath) => { void invoke('convert_cancel', { srcPath }) },
 
   convert_delete_file: (filePath) => { void invoke('convert_delete_file', { filePath }) },
 
-  on_convert_file_deleted: (cb) => on_event<{ path: string }>('convert:file_deleted', cb),
 
   on_convert_progress: (cb) => on_event<{ srcPath: string; percent: number }>('convert:progress', cb),
 

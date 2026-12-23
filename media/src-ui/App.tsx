@@ -211,23 +211,13 @@ export function App(): JSX.Element {
     }
   }, [activeId, tabs, loaded])
 
-  // 외부 파일 drag & drop → 에디터로 열기 (기본 동작=창 이동 방지)
+  // 외부 파일 drag & drop 의 기본 동작(창 이동)을 막는다
   useEffect(() => {
     function on_dragover(event: DragEvent): void {
       event.preventDefault()
     }
     function on_drop(event: DragEvent): void {
       event.preventDefault()
-      const path_for_file = get_bridge()?.path_for_file
-      if (!path_for_file || !event.dataTransfer) {
-        return
-      }
-      for (const file of Array.from(event.dataTransfer.files)) {
-        const path = path_for_file(file)
-        if (path) {
-          open_editor(path)
-        }
-      }
     }
     window.addEventListener('dragover', on_dragover)
     window.addEventListener('drop', on_drop)
