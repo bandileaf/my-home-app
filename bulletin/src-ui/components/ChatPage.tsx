@@ -144,7 +144,7 @@ export function ChatPage({ session, get_profile, online_users, hook }: ChatPageP
               <div className={`chat-row ${is_mine ? 'chat-row-mine' : 'chat-row-other'}`}>
                 {is_mine ? (
                   <>
-                    <button className="chat-del-btn" onClick={() => hook.remove(msg.id)}><Trash2 size={14} /></button>
+                    <button data-testid={`chat-delete-${msg.id}`} className="chat-del-btn" onClick={() => hook.remove(msg.id)}><Trash2 size={14} /></button>
                     {meta}
                     <div className="chat-bubble chat-bubble-mine"><MessageBody text={msg.text} senderUserId={msg.userId} /></div>
                   </>
@@ -166,13 +166,14 @@ export function ChatPage({ session, get_profile, online_users, hook }: ChatPageP
 
       <div className="chat-input-row">
         <input
+          data-testid="chat-input"
           className="chat-input"
           placeholder="메시지를 입력하세요..."
           value={text}
           onChange={(e) => set_text(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') send() }}
         />
-        <button className="chat-send-btn" onClick={send}><Send size={20} /></button>
+        <button data-testid="chat-send-btn" className="chat-send-btn" onClick={send}><Send size={20} /></button>
       </div>
     </div>
   )

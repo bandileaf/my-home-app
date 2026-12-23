@@ -125,7 +125,7 @@ export function App() {
     <div className="app-shell">
       <div className="titlebar">
         <span className="titlebar-name">Family Bulletin</span>
-        <div className="window-controls"><button className="wc-btn" onClick={hide}>─</button></div>
+        <div className="window-controls"><button data-testid="hide-btn" className="wc-btn" onClick={hide}>─</button></div>
       </div>
       {waiting_screen}
     </div>
@@ -138,8 +138,8 @@ export function App() {
       <div className="titlebar">
         <span className="titlebar-name">Family Bulletin</span>
         <div className="window-controls">
-          <button className="wc-btn" onClick={hide}>─</button>
-          {is_admin && <button className="wc-btn wc-btn-close" onClick={quit}>✕</button>}
+          <button data-testid="hide-btn" className="wc-btn" onClick={hide}>─</button>
+          {is_admin && <button data-testid="quit-btn" className="wc-btn wc-btn-close" onClick={quit}>✕</button>}
         </div>
       </div>
       <div className="body-row">

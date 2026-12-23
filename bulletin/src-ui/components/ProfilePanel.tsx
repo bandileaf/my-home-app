@@ -41,7 +41,7 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
   return (
     <div className="profile-overlay" onClick={on_close}>
       <div className="profile-panel" onClick={(e) => e.stopPropagation()}>
-        <button className="profile-close" onClick={on_close}><X size={20} /></button>
+        <button data-testid="profile-close-btn" className="profile-close" onClick={on_close}><X size={20} /></button>
         <div className="profile-avatar-wrap" onClick={() => file_ref.current?.click()}>
           {img
             ? <img src={img} className="profile-avatar-img" alt="avatar" />
@@ -52,12 +52,13 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
         <input ref={file_ref} type="file" accept="image/*" style={{ display: 'none' }} onChange={handle_file} />
         {img_warn && <p className="profile-warn">{img_warn}</p>}
         <input
+          data-testid="profile-name-input"
           className="profile-name-input"
           value={name}
           onChange={(e) => set_name(e.target.value)}
           placeholder={hostname}
         />
-        <button className="profile-save-btn" onClick={handle_save}>저장</button>
+        <button data-testid="profile-save-btn" className="profile-save-btn" onClick={handle_save}>저장</button>
       </div>
     </div>
   )

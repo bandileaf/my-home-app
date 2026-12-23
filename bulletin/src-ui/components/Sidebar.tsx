@@ -34,30 +34,30 @@ export function Sidebar({ active, session, hostname, is_admin, on_profile_save, 
   return (
     <>
       <div className="tabs">
-        <div className={`tab tab-notices ${active === 'notices' ? 'active' : ''}`}
+        <div data-testid="nav-notices" className={`tab tab-notices ${active === 'notices' ? 'active' : ''}`}
           onClick={() => on_section_change('notices')} style={{ cursor: 'pointer' }}>
           <StickyNote size={TAB_ICON_SIZE} strokeWidth={1.5} />
         </div>
-        <div className={`tab tab-messenger ${active === 'messenger' ? 'active' : ''}`}
+        <div data-testid="nav-messenger" className={`tab tab-messenger ${active === 'messenger' ? 'active' : ''}`}
           onClick={() => on_section_change('messenger')} style={{ cursor: 'pointer' }}>
           <MessageCircle size={TAB_ICON_SIZE} strokeWidth={1.5} />
         </div>
-        <div className={`tab tab-calendar ${active === 'calendar' ? 'active' : ''}`}
+        <div data-testid="nav-calendar" className={`tab tab-calendar ${active === 'calendar' ? 'active' : ''}`}
           onClick={() => on_section_change('calendar')} style={{ cursor: 'pointer' }}>
           <Calendar size={TAB_ICON_SIZE} strokeWidth={1.5} />
         </div>
-        <div className={`tab tab-games ${active === 'games' ? 'active' : ''}`}
+        <div data-testid="nav-games" className={`tab tab-games ${active === 'games' ? 'active' : ''}`}
           onClick={() => on_section_change('games')} style={{ cursor: 'pointer' }}>
           <Gamepad2 size={TAB_ICON_SIZE} strokeWidth={1.5} />
         </div>
         <div className="tab-spacer" />
         {is_admin && (
-          <div className={`tab tab-admin ${active === 'admin' ? 'active' : ''}`}
+          <div data-testid="nav-admin" className={`tab tab-admin ${active === 'admin' ? 'active' : ''}`}
             onClick={() => on_section_change('admin')} style={{ cursor: 'pointer' }}>
             <ShieldCheck size={TAB_ICON_SIZE} strokeWidth={1.5} />
           </div>
         )}
-        <div className="tab tab-me" onClick={() => set_open(true)} style={{ cursor: 'pointer' }}>
+        <div data-testid="nav-profile" className="tab tab-me" onClick={() => set_open(true)} style={{ cursor: 'pointer' }}>
           {session?.avatar
             ? <img src={session.avatar} className="tab-avatar" style={{ objectFit: 'cover' }} alt="me" />
             : <span className="tab-avatar">{initials}</span>

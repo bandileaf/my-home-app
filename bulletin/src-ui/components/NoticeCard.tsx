@@ -76,12 +76,12 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             <span className="card-author">{display_name_of(author_profile)}</span>
             <span className="card-time">{format_relative_time(notice.createdAt)}</span>
             {can_edit && !editing && (
-              <button className="card-edit-btn" onClick={() => { set_edit_text(notice.text); set_editing(true) }}>
+              <button data-testid={`notice-edit-${notice.id}`} className="card-edit-btn" onClick={() => { set_edit_text(notice.text); set_editing(true) }}>
                 <Pencil size={15} />
               </button>
             )}
             {is_mine && !editing && (
-              <button className="card-del-btn" onClick={() => on_delete(notice.id)}>
+              <button data-testid={`notice-delete-${notice.id}`} className="card-del-btn" onClick={() => on_delete(notice.id)}>
                 <Trash2 size={15} />
               </button>
             )}
@@ -89,10 +89,10 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
 
           {editing ? (
             <div className="card-edit-area">
-              <textarea className="card-edit-textarea" value={edit_text} onChange={(e) => set_edit_text(e.target.value)} autoFocus />
+              <textarea data-testid={`notice-edit-input-${notice.id}`} className="card-edit-textarea" value={edit_text} onChange={(e) => set_edit_text(e.target.value)} autoFocus />
               <div className="card-edit-actions">
-                <button className="edit-cancel-btn" onClick={() => set_editing(false)}>취소</button>
-                <button className="edit-save-btn" onClick={handle_edit_save}><Check size={14} /> 저장</button>
+                <button data-testid={`notice-edit-cancel-${notice.id}`} className="edit-cancel-btn" onClick={() => set_editing(false)}>취소</button>
+                <button data-testid={`notice-edit-save-${notice.id}`} className="edit-save-btn" onClick={handle_edit_save}><Check size={14} /> 저장</button>
               </div>
             </div>
           ) : file_share ? (
@@ -134,10 +134,10 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
 
           {notice.kind === 'vote' && (
             <div className="vote-area">
-              <button className={`vote-btn vote-yes ${my_vote === 'yes' ? 'selected' : ''}`} onClick={() => on_vote(notice.id, 'yes')}>
+              <button data-testid={`notice-vote-yes-${notice.id}`} className={`vote-btn vote-yes ${my_vote === 'yes' ? 'selected' : ''}`} onClick={() => on_vote(notice.id, 'yes')}>
                 👍 Yes {yes_count > 0 && <span className="vote-count">{yes_count}</span>}
               </button>
-              <button className={`vote-btn vote-no ${my_vote === 'no' ? 'selected' : ''}`} onClick={() => on_vote(notice.id, 'no')}>
+              <button data-testid={`notice-vote-no-${notice.id}`} className={`vote-btn vote-no ${my_vote === 'no' ? 'selected' : ''}`} onClick={() => on_vote(notice.id, 'no')}>
                 👎 No {no_count > 0 && <span className="vote-count">{no_count}</span>}
               </button>
             </div>
@@ -165,6 +165,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
             >
               <Avatar profile={my_profile} size={26} />
               <input
+                data-testid={`notice-reply-input-${notice.id}`}
                 className="reply-input"
                 placeholder="답글을 입력하세요..."
                 value={reply_text}
@@ -178,6 +179,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
           {notice.kind !== 'file_share' && (
             <div className="card-foot">
               <button
+                data-testid={`notice-reply-btn-${notice.id}`}
                 className={`reply-btn ${replying && !leaving ? 'reply-btn-active' : ''}`}
                 onClick={replying ? submit_reply : open_reply}
               >

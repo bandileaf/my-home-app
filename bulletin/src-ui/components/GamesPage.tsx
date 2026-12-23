@@ -92,8 +92,8 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
             <div className="games-reset-title">새 게임</div>
             <div className="games-reset-desc">라이어 게임 기록을 전부 초기화하고 새로 시작합니다. 진행 중인 라운드가 있다면 모두 사라집니다.</div>
             <div className="games-reset-actions">
-              <button className="liar-ghost-btn" onClick={() => set_reset_menu_open(false)}>취소</button>
-              <button className="liar-primary-btn" onClick={handle_reset}>초기화하고 시작</button>
+              <button data-testid="games-reset-cancel-btn" className="liar-ghost-btn" onClick={() => set_reset_menu_open(false)}>취소</button>
+              <button data-testid="games-reset-confirm-btn" className="liar-primary-btn" onClick={handle_reset}>초기화하고 시작</button>
             </div>
           </div>
         </div>

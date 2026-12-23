@@ -182,9 +182,9 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
     <div className="page calendar-page">
       <div className="cal-top">
         <div className="cal-header">
-          <button className="cal-nav-btn" onClick={prev_month}><ChevronLeft size={17} /></button>
+          <button data-testid="cal-prev-month-btn" className="cal-nav-btn" onClick={prev_month}><ChevronLeft size={17} /></button>
           <span className="cal-month-label">{year}년 {MONTHS_KO[month]}</span>
-          <button className="cal-nav-btn" onClick={next_month}><ChevronRight size={17} /></button>
+          <button data-testid="cal-next-month-btn" className="cal-nav-btn" onClick={next_month}><ChevronRight size={17} /></button>
           <div style={{ flex: 1 }} />
         </div>
         <div className="cal-dow-row">
@@ -255,7 +255,7 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
                       </div>
                     </div>
                     {is_mine && (
-                      <button className="cal-event-del" onClick={() => void hook.remove(ev.id)}>
+                      <button data-testid={`cal-event-delete-${ev.id}`} className="cal-event-del" onClick={() => void hook.remove(ev.id)}>
                         <Trash2 size={13} />
                       </button>
                     )}
@@ -271,22 +271,22 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
         <div className="cal-compose" style={{ left: compose_pos.x, top: compose_pos.y, width: PANEL_W }}>
           <div className="cal-compose-head" onMouseDown={on_drag_start}>
             <span>일정 추가</span>
-            <button className="cal-compose-close" onMouseDown={e => e.stopPropagation()} onClick={() => set_composing(false)}><X size={17} /></button>
+            <button data-testid="cal-compose-close-btn" className="cal-compose-close" onMouseDown={e => e.stopPropagation()} onClick={() => set_composing(false)}><X size={17} /></button>
           </div>
           <div className="cal-compose-body">
-            <input className="cal-field" placeholder="제목" value={f_title}
+            <input data-testid="cal-title-input" className="cal-field" placeholder="제목" value={f_title}
               onChange={e => set_f_title(e.target.value)} autoFocus
               onKeyDown={e => { if (e.key === 'Enter') void handle_submit() }} />
             <div className="cal-color-row">
               {COLORS.map(c => (
-                <button key={c} className={`cal-color-dot ${f_color === c ? 'cal-color-dot-sel' : ''}`}
+                <button key={c} data-testid={`cal-color-${c}`} className={`cal-color-dot ${f_color === c ? 'cal-color-dot-sel' : ''}`}
                   style={{ background: c }} onClick={() => set_f_color(c)}>
                   {f_color === c && <Check size={11} color="#fff" strokeWidth={3} />}
                 </button>
               ))}
             </div>
             <div className="cal-dt-row">
-              <input className="cal-field cal-dt-date" type="date" value={f_date}  onChange={e => set_f_date(e.target.value)} />
+              <input data-testid="cal-date-input" className="cal-field cal-dt-date" type="date" value={f_date}  onChange={e => set_f_date(e.target.value)} />
               <TimeInput value={f_time}  onChange={v => { set_f_time(v); set_f_etime(add_hour(v)) }} disabled={f_allday} />
               <span className="cal-sep">~</span>
               <input className="cal-field cal-dt-date" type="date" value={f_edate} onChange={e => set_f_edate(e.target.value)} />
@@ -306,9 +306,9 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
                 <span>매달</span>
               </label>
             </div>
-            <textarea className="cal-field cal-memo" placeholder="메모 (선택)" value={f_memo} onChange={e => set_f_memo(e.target.value)} />
+            <textarea data-testid="cal-memo-input" className="cal-field cal-memo" placeholder="메모 (선택)" value={f_memo} onChange={e => set_f_memo(e.target.value)} />
           </div>
-          <button className="cal-submit-btn" onClick={() => void handle_submit()}>저장</button>
+          <button data-testid="cal-submit-btn" className="cal-submit-btn" onClick={() => void handle_submit()}>저장</button>
         </div>
       )}
     </div>

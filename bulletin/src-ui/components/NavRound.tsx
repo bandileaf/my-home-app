@@ -9,7 +9,7 @@ interface NavRoundProps {
 export function NavRound({ direction, disabled = false, on_click }: NavRoundProps){
   const Icon = direction === 'left' ? ChevronLeft : ChevronRight
   return (
-    <button className="nav-round" disabled={disabled} onClick={on_click}>
+    <button data-testid={`nav-round-${direction}`} className="nav-round" disabled={disabled} onClick={on_click}>
       <Icon size={34} strokeWidth={1.5} />
     </button>
   )

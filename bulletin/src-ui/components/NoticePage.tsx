@@ -110,15 +110,15 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
           <div className="compose-topbar">
             <div className="kind-selector">
               {KIND_OPTIONS.map((o) => (
-                <button key={o.key} className={`kind-btn ${kind === o.key ? 'active' : ''}`} onClick={() => set_kind(o.key)}>{o.label}</button>
+                <button key={o.key} data-testid={`compose-kind-${o.key}`} className={`kind-btn ${kind === o.key ? 'active' : ''}`} onClick={() => set_kind(o.key)}>{o.label}</button>
               ))}
             </div>
-            <button className="compose-close-btn" onClick={reset_compose}><X size={20} /></button>
+            <button data-testid="compose-close-btn" className="compose-close-btn" onClick={reset_compose}><X size={20} /></button>
           </div>
           <div className="compose-area">
             {kind === 'file_share' ? (
               <>
-                <input className="compose-title-input" placeholder="제목을 입력하세요..." value={file_title}
+                <input data-testid="compose-title-input" className="compose-title-input" placeholder="제목을 입력하세요..." value={file_title}
                   onChange={(e) => set_file_title(e.target.value)} onMouseDown={(e) => e.stopPropagation()} autoFocus />
                 <div className="compose-filedrop-hint">
                   <Paperclip size={28} strokeWidth={1.5} />
@@ -129,20 +129,20 @@ export function NoticePage({ session, get_profile, hook }: NoticePageProps){
                       {pending_paths.map((p) => (
                         <li key={p}>
                           <span>{p.split(/[\\/]/).pop()}</span>
-                          <button onClick={() => remove_pending(p)}><X size={13} /></button>
+                          <button data-testid="compose-remove-file-btn" onClick={() => remove_pending(p)}><X size={13} /></button>
                         </li>
                       ))}
                     </ul>
                   )}
                   <span className="compose-filedrop-sub">여러 번 끌어다 놓아 파일을 더 추가할 수 있습니다</span>
                 </div>
-                <button className="compose-post-btn" disabled={!file_title.trim() || pending_paths.length === 0} onClick={handle_post_file_share}>게시</button>
+                <button data-testid="compose-post-file-btn" className="compose-post-btn" disabled={!file_title.trim() || pending_paths.length === 0} onClick={handle_post_file_share}>게시</button>
               </>
             ) : (
               <>
-                <textarea className="compose-textarea" placeholder="가족에게 알릴 내용을 입력하세요..." value={compose_text}
+                <textarea data-testid="compose-text-input" className="compose-textarea" placeholder="가족에게 알릴 내용을 입력하세요..." value={compose_text}
                   onChange={(e) => set_compose_text(e.target.value)} onMouseDown={(e) => e.stopPropagation()} autoFocus />
-                <button className="compose-post-btn" onClick={handle_post}>게시</button>
+                <button data-testid="compose-post-btn" className="compose-post-btn" onClick={handle_post}>게시</button>
               </>
             )}
           </div>
