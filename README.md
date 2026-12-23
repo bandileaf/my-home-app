@@ -115,14 +115,14 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ## media-settings.json (media 전용)
 
-`family_media.exe` 옆에 위치하며 bulletin 의 `bulletin-settings.json` 과는 완전히 별개다. 버려도 되는 파일은 `Cache\media\` 에 만들어지고 위치는 설정으로 바꿀 수 없다 (인덱스 `Cache\media\indexing.db`, 도구 `Cache\media\bins\`). 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
+`family_media.exe` 옆에 위치하며 bulletin 의 `bulletin-settings.json` 과는 완전히 별개다. 인덱스는 `Cache\media\indexing.db`, 내려받은 도구는 `Data\media\` 에 만들어지고 위치는 설정으로 바꿀 수 없다. 옛 위치(exe 옆 `bins\`, `Cache\media\bins\`)에 있으면 시작할 때 옮긴다. 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `musicSearch.searchDirectories` | `string[]` | 인덱싱할 폴더 경로 목록 |
 | `musicSearch.exclude` | `{ [glob]: boolean }` | `true` 인 패턴 제외 |
 | `musicSearch.downloadDirectory` | `string` | YouTube 다운로드 저장 경로 (비면 exe 옆 `Downloads`) |
-| `musicSearch.ytdlpPath` / `ffmpegPath` / `mp3valPath` | `string` | 각 도구의 경로 (비면 `bins` 폴더) |
+| `musicSearch.ytdlpPath` / `ffmpegPath` / `mp3valPath` | `string` | 각 도구의 경로 (비면 `Data\media`) |
 | `media.bins` | `array` | 내려받을 도구 목록 (`url`, `exes`, `version`). 기본 파일에 yt-dlp, ffmpeg, mp3val 이 들어 있다 |
 
 ---
@@ -319,7 +319,7 @@ cd ../foldersize && npm ci
 ### 실행에 필요한 것
 
 - `bulletin-settings.json` — 빌드된 exe 옆에 둔다 (위 [bulletin-settings.json](#bulletin-settingsjson) 참고). `hub.supabase.*` 는 `bulletin` 에만 필요하다.
-- `media` 의 외부 도구(`yt-dlp`, `ffmpeg`, `ffprobe`, `mp3val`)는 **직접 설치하지 않는다.** 앱 시작 시 `media-settings.json` 의 `media.bins` 에 적힌 URL 에서 exe 옆 `bins/` 폴더로 자동 다운로드되므로 인터넷 연결만 있으면 된다.
+- `media` 의 외부 도구(`yt-dlp`, `ffmpeg`, `ffprobe`, `mp3val`)는 **직접 설치하지 않는다.** 앱 시작 시 `media-settings.json` 의 `media.bins` 에 적힌 URL 에서 `Data\media\` 폴더로 자동 다운로드되므로 인터넷 연결만 있으면 된다.
 
 ---
 

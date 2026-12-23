@@ -108,12 +108,12 @@ jobs:
 
       - name: Create release zips
         run: |
-          New-Item -ItemType Directory -Force -Path _bulletin, _media, _foldersize, _pdf\ai_connector, _terminal
+          New-Item -ItemType Directory -Force -Path _bulletin, _media, _foldersize, _pdf\ai_connector, _pdf\Data\pdf, _terminal
           Copy-Item release\family_bulletin.exe   _bulletin\family_bulletin.exe
           Copy-Item release\family_media.exe      _media\family_media.exe
           Copy-Item release\family_foldersize.exe _foldersize\family_foldersize.exe
           Copy-Item release\family_pdf.exe        _pdf\family_pdf.exe
-          Copy-Item _pdfium\bin\pdfium.dll         _pdf\pdfium.dll
+          Copy-Item _pdfium\bin\pdfium.dll         _pdf\Data\pdf\pdfium.dll
           Copy-Item pdf\ai_connector\claude_connector.py _pdf\ai_connector\claude_connector.py
           Copy-Item release\family_terminal.exe   _terminal\family_terminal.exe
           Compress-Archive -Path _bulletin\*   -DestinationPath family_bulletin.zip   -Force

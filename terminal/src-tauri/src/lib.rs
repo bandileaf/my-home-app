@@ -293,7 +293,7 @@ fn kill_pty(id: u32, manager: State<'_, PtyManager>) {
 pub fn run() {
     let app_dir = system::resolve_app_dir();
     let settings_file = app_dir.join("terminal-settings.json");
-    let log_path = app_dir.join("log").join("family_terminal.log");
+    let log_path = app_dir.join("Cache").join("log").join("family_terminal.log");
 
     let panic_log = log_path.clone();
     std::panic::set_hook(Box::new(move |info| {

@@ -178,6 +178,7 @@ pub fn run() {
         }));
     }
 
+    system::migrate_cache(&app_dir);
     let db_path = system::db_path(&app_dir);
     let db_conn = db::open_db(&db_path).ok();
     if db_conn.is_none() {

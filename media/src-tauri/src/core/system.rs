@@ -9,7 +9,7 @@ pub fn app_dir() -> PathBuf {
 }
 
 pub fn log_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("log").join("family_media.log")
+    app_dir.join("Cache").join("log").join("family_media.log")
 }
 
 pub fn settings_path(app_dir: &Path) -> PathBuf {
@@ -21,14 +21,15 @@ pub fn cache_dir(app_dir: &Path) -> PathBuf {
     app_dir.join("Cache").join("media")
 }
 
-/// 인덱스 DB 위치는 고정이다 (설정으로 바꿀 수 없다).
+pub fn data_dir(app_dir: &Path) -> PathBuf {
+    app_dir.join("Data").join("media")
+}
+
 pub fn db_path(app_dir: &Path) -> PathBuf {
     cache_dir(app_dir).join("indexing.db")
 }
 
-/// 옛 위치(exe 옆)의 인덱스 DB 와 bins 를 Cache\media 로 옮긴다.
-/// 새 위치에 이미 있으면 건드리지 않고, 옮기지 못하면 새로 만들어진다 (재인덱싱, 도구 재다운로드).
-pub fn migrate_cache(app_dir: &Path) {
+pub fn migrate_storage(app_dir: &Path) {
     let dest = cache_dir(app_dir);
     let _ = fs::create_dir_all(&dest);
     let move_item = |name: &str| -> bool {
@@ -40,7 +41,18 @@ pub fn migrate_cache(app_dir: &Path) {
         move_item("indexing.db-wal");
         move_item("indexing.db-shm");
     }
-    move_item("bins");
+    let data = data_dir(app_dir);
+    let _ = fs::create_dir_all(&data);
+    for old_bins in [dest.join("bins"), data.join("bins"), app_dir.join("bins")] {
+        let Ok(entries) = fs::read_dir(&old_bins) else { continue };
+        for entry in entries.flatten() {
+            let target = data.join(entry.file_name());
+            if !target.exists() {
+                let _ = fs::rename(entry.path(), target);
+            }
+        }
+        let _ = fs::remove_dir(&old_bins);
+    }
 }
 
 pub fn log(log_path: &Path, msg: &str) {
@@ -144,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn migrate_cache_moves_old_files_once() {
+    fn migrate_storage_moves_old_files_once() {
         let root = std::env::temp_dir().join(format!("media-mig-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("bins")).unwrap();
@@ -154,18 +166,18 @@ mod tests {
         fs::write(root.join("bins").join("ffmpeg.exe"), "x").unwrap();
         fs::create_dir_all(root.join("Downloads")).unwrap();
 
-        migrate_cache(&root);
+        migrate_storage(&root);
         let c = cache_dir(&root);
         assert_eq!(fs::read_to_string(c.join("indexing.db")).unwrap(), "db");
         assert!(c.join("indexing.db-wal").exists() && c.join("indexing.db-shm").exists());
-        assert!(c.join("bins").join("ffmpeg.exe").exists());
+        assert!(data_dir(&root).join("ffmpeg.exe").exists());
         assert!(!root.join("indexing.db").exists() && !root.join("bins").exists());
         assert!(root.join("Downloads").exists(), "Downloads must stay");
         assert_eq!(db_path(&root), c.join("indexing.db"));
 
         // 새 위치에 이미 있으면 옛 파일을 덮어쓰지 않는다
         fs::write(root.join("indexing.db"), "old").unwrap();
-        migrate_cache(&root);
+        migrate_storage(&root);
         assert_eq!(fs::read_to_string(c.join("indexing.db")).unwrap(), "db");
         let _ = fs::remove_dir_all(&root);
     }

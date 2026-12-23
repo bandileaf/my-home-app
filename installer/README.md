@@ -7,7 +7,7 @@ Family 앱(installer, bulletin, media, foldersize, pdf, terminal)을 GitHub 릴�
 | 파일 | 용도 |
 |------|------|
 | `installer-settings.json` | 설정. 아래 표 참고 |
-| `log/family_installer.log` | 로그 (1MB 넘으면 `.log.old`) |
+| `Cache/log/family_installer.log` | 로그 (1MB 넘으면 `.log.old`) |
 | `Cache/webview-data/` | WebView2 데이터. 다른 앱과 공유 |
 
 ## installer-settings.json

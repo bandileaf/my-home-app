@@ -1453,6 +1453,7 @@ fn test_control_json(status: u16, body: &str) -> Vec<u8> {
 pub fn run() {
     let app_dir = system::app_dir();
     let log_path = system::log_path(&app_dir);
+    session::migrate(&app_dir);
     let session_path = session::path(&app_dir);
     let loaded_session = session::load_or_init(&session_path);
 

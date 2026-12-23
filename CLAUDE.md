@@ -12,7 +12,7 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 ## 실행 환경
 
 - 이 폴더는 개발·테스트 공간이다. 실제 동작·로그 확인은 실행 중인 exe 의 설치 위치에서 한다 (`release/` 는 빌드 산출물일 뿐 운영 환경이 아니다).
-- `settings`, `log/`, `Cache/` 경로는 exe 와 같은 폴더로 매번 계산된다. 위치를 가정하지 말고 `Get-Process <exe> | Select-Object Path` 로 확인한다.
+- `settings`, `Cache/` 경로는 exe 와 같은 폴더로 매번 계산된다. 로그는 `Cache\log\family_<앱>.log`, 임시 파일은 `Cache\tmp\` 에 둔다. 위치를 가정하지 말고 `Get-Process <exe> | Select-Object Path` 로 확인한다.
 - 모든 앱이 `Cache\webview-data` 를 공유한다 (terminal 관리자 모드만 `webview-data-admin`).
 
 ## 앱
@@ -20,9 +20,9 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 | 폴더 | exe | 설정 파일 | 메모 |
 |------|-----|-----------|------|
 | `bulletin` | `family_bulletin.exe` | `bulletin-settings.json` | 가족 게시판. 보라색 `#a78bfa` |
-| `media` | `family_media.exe` | `media-settings.json` | 음악 검색·변환. 파란색. 캐시는 `Cache\media\` |
+| `media` | `family_media.exe` | `media-settings.json` | 음악 검색·변환. 파란색. 인덱스는 `Cache\media\`, 도구는 `Data\media\` |
 | `foldersize` | `family_foldersize.exe` | | 폴더 용량 |
-| `pdf` | `family_pdf.exe` | | PDF 뷰어. zip 에 `pdfium.dll`, `ai_connector/` 포함 |
+| `pdf` | `family_pdf.exe` | | PDF 뷰어. `Data\pdf\` 에 `pdfium.dll`, `session.toml`. zip 에 `ai_connector/` 포함 |
 | `terminal` | `family_terminal.exe` | `terminal-settings.json` | 독립 터미널 |
 | `installer` | `family_installer.exe` | `installer-settings.json` | 위 앱들을 GitHub 릴리즈에서 설치·업데이트 |
 

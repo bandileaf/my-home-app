@@ -9,7 +9,7 @@ pub fn app_dir() -> PathBuf {
 }
 
 pub fn log_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("log").join("family_pdf.log")
+    app_dir.join("Cache").join("log").join("family_pdf.log")
 }
 
 pub fn log(log_path: &Path, msg: &str) {

@@ -68,7 +68,18 @@ pub struct ActivityBarItem {
 }
 
 pub fn path(app_dir: &Path) -> PathBuf {
-    app_dir.join("session.toml")
+    app_dir.join("Data").join("pdf").join("session.toml")
+}
+
+pub fn migrate(app_dir: &Path) {
+    let new = path(app_dir);
+    if let Some(parent) = new.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let old = app_dir.join("session.toml");
+    if old.exists() && !new.exists() && std::fs::rename(&old, &new).is_err() && std::fs::copy(&old, &new).is_ok() {
+        let _ = std::fs::remove_file(&old);
+    }
 }
 
 // If the file doesn't exist yet (first run), create one with empty defaults.
@@ -112,5 +123,25 @@ pub fn save(path: &Path, session: &Session) {
             out.push('\n');
         }
         let _ = std::fs::write(path, out);
+    }
+}
+
+#[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    #[test]
+    fn migrate_moves_session_into_data_pdf() {
+        let dir = std::env::temp_dir().join(format!("pdf-mig-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("session.toml"), "old").unwrap();
+        migrate(&dir);
+        assert!(!dir.join("session.toml").exists());
+        assert_eq!(std::fs::read_to_string(path(&dir)).unwrap(), "old");
+        std::fs::write(dir.join("session.toml"), "newer").unwrap();
+        migrate(&dir);
+        assert_eq!(std::fs::read_to_string(path(&dir)).unwrap(), "old");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

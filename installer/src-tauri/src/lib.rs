@@ -388,7 +388,7 @@ pub fn run() {
                 last_checked: Mutex::new(String::new()),
                 busy: Mutex::new(HashSet::new()),
                 cancel: Mutex::new(HashSet::new()),
-                log_path: exe_dir.join("log").join("family_installer.log"),
+                log_path: exe_dir.join("Cache").join("log").join("family_installer.log"),
             });
 
             let hidden = std::env::args().any(|a| a == "--hidden");

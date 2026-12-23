@@ -9,11 +9,27 @@ pub fn app_dir() -> PathBuf {
 }
 
 pub fn log_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("log").join("family_foldersize.log")
+    app_dir.join("Cache").join("log").join("family_foldersize.log")
+}
+
+pub fn cache_dir(app_dir: &Path) -> PathBuf {
+    app_dir.join("Cache").join("foldersize")
 }
 
 pub fn db_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("foldersize.db")
+    cache_dir(app_dir).join("foldersize.db")
+}
+
+pub fn migrate_cache(app_dir: &Path) {
+    let dest = cache_dir(app_dir);
+    let _ = fs::create_dir_all(&dest);
+    for name in ["foldersize.db", "foldersize.db-wal", "foldersize.db-shm"] {
+        let old = app_dir.join(name);
+        let new = dest.join(name);
+        if old.exists() && !new.exists() {
+            let _ = fs::rename(&old, &new);
+        }
+    }
 }
 
 pub fn log(log_path: &Path, msg: &str) {

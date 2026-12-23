@@ -616,7 +616,7 @@ pub fn run() {
         }));
     }
 
-    system::migrate_cache(&app_dir);
+    system::migrate_storage(&app_dir);
 
     let initial_bins_status = if settings_path.exists() {
         bins::initial_statuses_from_settings(&system::read_settings(&settings_path))

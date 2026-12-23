@@ -1127,7 +1127,7 @@ pub fn run() {
     let log_path = {
         let exe = std::env::current_exe().unwrap_or_default();
         let dir = exe.parent().unwrap_or(std::path::Path::new("."));
-        let log_dir = dir.join("log");
+        let log_dir = dir.join("Cache").join("log");
         let _ = std::fs::create_dir_all(&log_dir);
         log_dir.join(format!("{}.log", env!("CARGO_PKG_NAME"))).to_string_lossy().to_string()
     };

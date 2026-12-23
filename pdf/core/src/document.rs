@@ -22,11 +22,13 @@ fn exe_dir() -> std::path::PathBuf {
 fn engine() -> &'static Pdfium {
     PDFIUM.get_or_init(|| {
         let dir = exe_dir();
-        let bindings = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&dir))
+        let data_dir = dir.join("Data").join("pdf");
+        let bindings = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&data_dir))
+            .or_else(|_| Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&dir)))
             .or_else(|_| Pdfium::bind_to_system_library())
             .expect(
                 "Could not find the pdfium library. Place pdfium.dll (Windows) or \
-                 libpdfium.so (Linux) next to the executable.",
+                 libpdfium.so (Linux) in Data\\pdf next to the executable.",
             );
         Pdfium::new(bindings)
     })

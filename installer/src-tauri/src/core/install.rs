@@ -92,7 +92,7 @@ pub async fn install_app(
     report: &(dyn Fn(u8, &str, &str) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<InstallOutcome, String> {
-    let work = dir.join("tmp").join("installer").join(&def.key);
+    let work = dir.join("Cache").join("tmp").join("installer").join(&def.key);
     let _ = fs::remove_dir_all(&work);
     let extract_dir = work.join("extract");
     fs::create_dir_all(&extract_dir).map_err(|e| format!("Failed to create temp folder: {}", e))?;
@@ -252,7 +252,7 @@ mod tests {
 
         install_app(&def, &remote, &dir, &noop, &no_cancel).await.unwrap();
         assert!(!dir.join(format!("{}.bak", def.exe)).exists());
-        assert!(!dir.join("tmp").join("installer").join("terminal").exists());
+        assert!(!dir.join("Cache").join("tmp").join("installer").join("terminal").exists());
 
         remove_app(&def, &dir).unwrap();
         assert!(!dir.join(&def.exe).exists());

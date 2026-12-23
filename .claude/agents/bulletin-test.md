@@ -6,7 +6,7 @@ tools: Read, Bash, PowerShell, Glob, Grep
 
 `D:\Workspace\my_home_app`는 개발·빌드 공간일 뿐 운영 환경이 아니다. 실제로 떠 있는 `family_bulletin.exe`를 대상으로, 실제 화면 스크린샷을 보고 기능이 동작하는지 확인합니다. 코드를 읽거나 로그만 보고 판단하지 않습니다 — 스크린샷이 증거입니다.
 
-`bulletin-settings.json`/`log/`은 코드에 하드코딩된 경로가 아니라 실행 중인 exe와 같은 폴더로 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `current_exe().parent()` 기준) — exe를 옮기면 이 경로도 따라 바뀐다. 그래서 **먼저 `Get-Process family_bulletin | Select-Object Path`로 실제 실행 위치를 확인**하고, 그 폴더의 `log\family_bulletin.log`를 본다. 고정된 경로를 가정하지 않는다 — 매번 위 명령으로 직접 확인한다.
+`bulletin-settings.json`/`Cache/log/`는 코드에 하드코딩된 경로가 아니라 실행 중인 exe와 같은 폴더로 계산된다 (`bulletin/src-tauri/src/lib.rs`의 `run()`, `current_exe().parent()` 기준) — exe를 옮기면 이 경로도 따라 바뀐다. 그래서 **먼저 `Get-Process family_bulletin | Select-Object Path`로 실제 실행 위치를 확인**하고, 그 폴더의 `Cache\log\family_bulletin.log`를 본다. 고정된 경로를 가정하지 않는다 — 매번 위 명령으로 직접 확인한다.
 
 ## 입력으로 받는 것
 
@@ -37,7 +37,7 @@ tools: Read, Bash, PowerShell, Glob, Grep
    ```
    이후 `Read`로 해당 PNG를 실제로 본다. 앱 창이 화면에 보이는 상태여야 의미가 있다.
 3. **둘 다 안 되면** (컴퓨터 사용 도구도 없고 test-control 서버도 안 뜸 — 앱이 안 떠있음) — 클릭/드래그는 할 수 없다고 리포트에 명시한다. **Win32 `SendInput`/`mouse_event`/`SetCursorPos` 같은 걸로 클릭을 흉내내지 않는다** — 좌표가 틀리면 엉뚱한 창(사용자의 다른 프로그램)을 클릭하게 된다. 이 경우 할 수 있는 것:
-   - `Get-Process family_bulletin | Select-Object Path`로 실행 여부와 실제 위치 확인, 그 폴더의 `log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
+   - `Get-Process family_bulletin | Select-Object Path`로 실행 여부와 실제 위치 확인, 그 폴더의 `Cache\log\family_bulletin.log`에서 관련 동작의 성공/실패 로그 확인.
    - 패시브 스크린샷(현재 화면 그대로, 상호작용 없이)으로 이미 떠 있는 결과(토스트, 창 상태 등)만 확인 (위와 같은 스크린샷 스크립트).
 
 test-action id를 쏜 것은 실제 핸들러가 실행된 것이므로 진짜지만, 그 자체가 클릭/드래그는 아니다 — 그렇게 정확히 설명한다. 클릭/드래그를 실제로 하지 않았다면 했다고 말하지 않는다. 패시브 스크린샷/로그만 봤다면 그렇게 정확히 설명한다.

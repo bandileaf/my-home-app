@@ -130,7 +130,7 @@ pub async fn run_update_check(
 
     if notify.is_update_cancelled() { log("update: cancelled before download"); return false; }
 
-    let tmp_dir = Path::new(base_dir).join("tmp");
+    let tmp_dir = Path::new(base_dir).join("Cache").join("tmp");
     if let Err(e) = fs::create_dir_all(&tmp_dir) {
         log(&format!("update: tmp dir error — {}", e)); return false;
     }
