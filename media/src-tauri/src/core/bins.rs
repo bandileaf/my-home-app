@@ -37,7 +37,7 @@ fn dest_name(exe_path: &str) -> String {
 }
 
 pub fn initial_statuses_from_settings(settings: &serde_json::Value) -> Vec<BinStatusEntry> {
-    let Some(arr) = settings["hub.bins"].as_array() else { return vec![] };
+    let Some(arr) = settings["media.bins"].as_array() else { return vec![] };
     arr.iter().filter_map(|b| {
         let exes: Vec<String> = b["exes"].as_array()?
             .iter().filter_map(|v| v.as_str().map(String::from)).collect();
@@ -57,7 +57,7 @@ where
     let _ = std::fs::create_dir_all(bins_dir);
     let mut result = HashMap::new();
 
-    let bins = match settings["hub.bins"].as_array() {
+    let bins = match settings["media.bins"].as_array() {
         Some(a) => a.clone(),
         None    => return result,
     };

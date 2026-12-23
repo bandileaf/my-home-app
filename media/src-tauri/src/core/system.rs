@@ -17,7 +17,7 @@ pub fn settings_path(app_dir: &Path) -> PathBuf {
 }
 
 pub fn db_path(app_dir: &Path, settings: &serde_json::Value) -> PathBuf {
-    let name = settings["hub.app.media.db"].as_str().unwrap_or("indexing.db");
+    let name = settings["media.db"].as_str().unwrap_or("indexing.db");
     app_dir.join(name)
 }
 
@@ -48,7 +48,28 @@ pub fn default_settings_text() -> &'static str {
   "musicSearch.downloadDirectory": "",
   "musicSearch.ytdlpPath": "",
   "musicSearch.ffmpegPath": "",
-  "musicSearch.mp3valPath": ""
+  "musicSearch.mp3valPath": "",
+  "media.db": "indexing.db",
+  "media.bins": [
+    {
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
+      "exes": ["yt-dlp.exe"],
+      "version": ""
+    },
+    {
+      "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip",
+      "exes": [
+        "ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe",
+        "ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe"
+      ],
+      "version": ""
+    },
+    {
+      "url": "http://downloads.sourceforge.net/mp3val/mp3val-0.1.8-bin-win32.zip",
+      "exes": ["mp3val.exe"],
+      "version": "unknown"
+    }
+  ]
 }
 "#
 }
