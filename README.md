@@ -22,8 +22,6 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 | `hub.auto-update` | `boolean` | `false` 이면 자동 업데이트 건너뜀 |
 | `hub.tag` | `string` | 현재 설치된 릴리즈 태그. 업데이트 후 자동 갱신 |
 | `hub.bulletin.zip` | `string` | bulletin 업데이트 zip 파일명 (예: `family_bulletin.zip`) |
-| `hub.media.zip` | `string` | media 업데이트 zip 파일명 (예: `family_media.zip`) |
-| `hub.app.media.db` | `string` | media 인덱싱 DB 파일명 |
 | `hub.supabase.url` | `string` | Supabase 프로젝트 URL — **커밋 금지** |
 | `hub.supabase.key` | `string` | Supabase anon key — **커밋 금지** |
 | `hub.app.bulletin.admin` | `boolean` | `true` 이면 관리자 패널 활성화 (해당 기기 로컬에만 설정) |
@@ -40,8 +38,6 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
   "hub.auto-update": true,
   "hub.tag": "v0.0.1",
   "hub.bulletin.zip": "family_bulletin.zip",
-  "hub.media.zip": "family_media.zip",
-  "hub.app.media.db": "indexing.db",
   "hub.supabase.url": "https://xxxx.supabase.co",
   "hub.supabase.key": "sb_publishable_xxxx"
 }
@@ -119,13 +115,18 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ---
 
-## media settings.json 항목 (미디어 검색)
+## media-settings.json (media 전용)
+
+`family_media.exe` 옆에 위치하며 bulletin 의 `settings.json` 과는 완전히 별개다. 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
 | `musicSearch.searchDirectories` | `string[]` | 인덱싱할 폴더 경로 목록 |
 | `musicSearch.exclude` | `{ [glob]: boolean }` | `true` 인 패턴 제외 |
-| `musicSearch.downloadDirectory` | `string` | YouTube 다운로드 저장 경로 |
+| `musicSearch.downloadDirectory` | `string` | YouTube 다운로드 저장 경로 (비면 exe 옆 `Downloads`) |
+| `musicSearch.ytdlpPath` / `ffmpegPath` / `mp3valPath` | `string` | 각 도구의 경로 (비면 `bins` 폴더) |
+| `hub.app.media.db` | `string` | 인덱싱 DB 파일명 (기본 `indexing.db`) |
+| `hub.bins` | `array` | 내려받을 도구 목록 (`url`, `exes`, `version`) |
 
 ---
 

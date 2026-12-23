@@ -1,0 +1,111 @@
+name: Release app
+
+# media / foldersize / pdf / terminal 중 하나만 빌드하고 릴리즈한다.
+# 태그: media-v0.0.1, foldersize-v0.0.1, pdf-v0.0.1, terminal-v0.0.1
+# 기존 release.yml(v* 전체 릴리즈), release-installer.yml(installer-v*) 과 별개이며,
+# 이 릴리즈는 latest 로 표시하지 않는다 (옛 bulletin 이 releases/latest 에서 family_bulletin.zip 을 찾기 때문).
+
+on:
+  push:
+    tags:
+      - 'media-v*'
+      - 'foldersize-v*'
+      - 'pdf-v*'
+      - 'terminal-v*'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'App to build (builds only; no release is uploaded)'
+        required: true
+        type: choice
+        options: [media, foldersize, pdf, terminal]
+      version:
+        description: 'Version without prefix (e.g. 0.0.1)'
+        required: true
+        default: '0.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse tag
+        id: parse
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ github.event.inputs.app }}-v${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}" }
+          if ($tag -notmatch '^(media|foldersize|pdf|terminal)-v(\d+\.\d+\.\d+)$') { throw "Tag must look like media-v0.0.1 (got $tag)" }
+          "app=$($Matches[1])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($Matches[2])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "app = $($Matches[1]), version = $($Matches[2])"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ steps.parse.outputs.app }}/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.parse.outputs.app == 'pdf' && 'pdf' || format('{0}/src-tauri', steps.parse.outputs.app) }}
+
+      - name: Set version from tag
+        run: |
+          $app = "${{ steps.parse.outputs.app }}"
+          $ver = "${{ steps.parse.outputs.version }}"
+          $replace = '"version": "' + $ver + '"'
+          (Get-Content "$app\package.json")              -replace '"version": "[^"]*"', $replace | Set-Content "$app\package.json"
+          (Get-Content "$app\src-tauri\tauri.conf.json") -replace '"version": "[^"]*"', $replace | Set-Content "$app\src-tauri\tauri.conf.json"
+          # Cargo.toml: [package] 의 첫 version 줄만 바꾼다
+          $path = "$app\src-tauri\Cargo.toml"
+          $lines = Get-Content $path
+          $done = $false
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if (-not $done -and $lines[$i] -match '^version = "') { $lines[$i] = 'version = "' + $ver + '"'; $done = $true }
+          }
+          if (-not $done) { throw "version line not found in $path" }
+          $lines | Set-Content $path
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: ${{ steps.parse.outputs.app }}
+
+      - name: Build
+        run: npm run build:exe
+        working-directory: ${{ steps.parse.outputs.app }}
+
+      - name: Download pdfium
+        if: steps.parse.outputs.app == 'pdf'
+        run: |
+          New-Item -ItemType Directory -Force -Path _pdfium
+          Invoke-WebRequest https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8165/pdfium-win-x64.tgz -OutFile _pdfium\pdfium.tgz
+          tar -xzf _pdfium\pdfium.tgz -C _pdfium
+          if (-not (Test-Path _pdfium\bin\pdfium.dll)) { throw 'pdfium.dll not found' }
+
+      - name: Create release zip
+        run: |
+          $app = "${{ steps.parse.outputs.app }}"
+          New-Item -ItemType Directory -Force -Path "_pkg"
+          Copy-Item "release\family_$app.exe" "_pkg\family_$app.exe"
+          if ($app -eq 'pdf') {
+            New-Item -ItemType Directory -Force -Path "_pkg\ai_connector"
+            Copy-Item _pdfium\bin\pdfium.dll _pkg\pdfium.dll
+            Copy-Item pdf\ai_connector\claude_connector.py _pkg\ai_connector\claude_connector.py
+          }
+          Compress-Archive -Path _pkg\* -DestinationPath "family_$app.zip" -Force
+          Get-ChildItem "family_$app.zip"
+
+      - name: Upload to Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: family_${{ steps.parse.outputs.app }}.zip
+          fail_on_unmatched_files: true
+          make_latest: false
+          generate_release_notes: true

@@ -391,7 +391,7 @@ body {
   padding: 12px;
 }
 
-/* 파일 에디터 패널 (settings.json, 드롭 파일 등) */
+/* 파일 에디터 패널 (media-settings.json, 드롭 파일 등) */
 .editor-panel {
   display: flex;
   flex-direction: column;

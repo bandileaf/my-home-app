@@ -23,13 +23,13 @@ export const icon_registry: IconEntry[] = [
   { id: 'musicSearch', label: 'Search', Icon: Search, panel: MusicSearchPanel },
   { id: 'youtubeSearch', label: 'YouTube Search', Icon: FileVideo, panel: YoutubeSearchPanel },
   { id: 'convert', label: '변환', Icon: ArrowRightLeft, panel: ConvertPanel },
-  // settings 는 패널이 아니라 settings.json 을 에디터 탭으로 연다 (App 에서 처리)
+  // settings 는 패널이 아니라 media-settings.json 을 에디터 탭으로 연다 (App 에서 처리)
   { id: 'settings', label: 'Settings', Icon: AlignHorizontalDistributeCenter, align: 'bottom' }
 ]
 
 /**
  * 아이콘 표시/숨김 기본값.
- * TODO: settings.json 의 "activityBar.icons" 로 대체.
+ * TODO: media-settings.json 의 "activityBar.icons" 로 대체.
  */
 export const default_icon_visibility: Record<string, boolean> = {
   musicSearch: true,

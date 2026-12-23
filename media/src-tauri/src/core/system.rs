@@ -13,7 +13,7 @@ pub fn log_path(app_dir: &Path) -> PathBuf {
 }
 
 pub fn settings_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("settings.json")
+    app_dir.join("media-settings.json")
 }
 
 pub fn db_path(app_dir: &Path, settings: &serde_json::Value) -> PathBuf {

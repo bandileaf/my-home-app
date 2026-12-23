@@ -127,7 +127,7 @@ export function App(): JSX.Element {
     }
   }, [tabs, activeId])
 
-  // 시작 흐름: settings.json 을 찾는다.
+  // 시작 흐름: media-settings.json 을 찾는다.
   //  - 있으면 → 인덱싱 시작 (상태 바에 진행 표시)
   //  - 없으면 → "기본 설정을 만들까요?" 알림(Create 버튼). 누르면 생성 후 에디터로 연다.
   useEffect(() => {
@@ -154,7 +154,7 @@ export function App(): JSX.Element {
             run_indexing()
           } else {
             set_indexStatus({ phase: 'nosettings' })
-            notify('settings.json not found. Create a default one?', 'info', {
+            notify('media-settings.json not found. Create a default one?', 'info', {
               label: 'Create',
               run: () => {
                 get_bridge()
@@ -422,7 +422,7 @@ export function App(): JSX.Element {
       .catch(() => {})
   }
 
-  // settings.json 이면 저장 후 재인덱싱하는 헬퍼.
+  // media-settings.json 이면 저장 후 재인덱싱하는 헬퍼.
   function write_doc(path: string, text: string): void {
     const write = get_bridge()?.write_file
     if (!write) {

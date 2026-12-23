@@ -16,13 +16,13 @@ function describe_status(status: IndexStatus): string {
   switch (status.phase) {
     case 'disabled':   return 'Music Search disabled — not indexing'
     case 'unavailable':return 'Indexing runs in the app (Electron)'
-    case 'nosettings': return 'No settings.json — create it from the notification'
+    case 'nosettings': return 'No media-settings.json — create it from the notification'
     case 'pending':    return 'Preparing to index…'
     case 'scanning':   return `Indexing… ${status.indexed} files`
     case 'done':
       return status.hasTarget
         ? `Indexed ${status.indexed} files`
-        : 'No folders to index (check settings.json)'
+        : 'No folders to index (check media-settings.json)'
     case 'error':      return `Index error: ${status.message}`
   }
 }
