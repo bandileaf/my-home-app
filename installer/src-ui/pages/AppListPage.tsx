@@ -20,8 +20,6 @@ function count_state(apps: AppStatus[], state: string): number {
 export default function AppListPage(p: Props) {
   const { overview: ov } = p
   const updates = count_state(ov.apps, 'update')
-  const latest = count_state(ov.apps, 'latest')
-  const missing = count_state(ov.apps, 'missing')
   const any_busy = ov.apps.some((a) => a.busy)
 
   return (
@@ -45,12 +43,6 @@ export default function AppListPage(p: Props) {
             Update all ({updates})
           </button>
         </div>
-      </div>
-
-      <div className="chips">
-        <div className="chip warn"><i className="dot" />Updates {updates}</div>
-        <div className="chip ok"><i className="dot" />Latest {latest}</div>
-        <div className="chip none"><i className="dot ring" />Missing {missing}</div>
       </div>
 
       <div className="table">
