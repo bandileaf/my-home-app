@@ -49,6 +49,16 @@ fn needs_update(local_tag: &str, latest_tag: &str) -> bool {
     }
 }
 
+fn save_tag(settings_path: &str, tag: &str, log: &impl Fn(&str)) {
+    if let Ok(c) = fs::read_to_string(settings_path) {
+        if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
+            v["hub.tag"] = serde_json::json!(tag);
+            let _ = fs::write(settings_path, serde_json::to_string_pretty(&v).unwrap_or(c));
+            log(&format!("update: hub.tag saved as {}", tag));
+        }
+    }
+}
+
 pub async fn run_update_check(
     settings_path: &str,
     base_dir: &str,
@@ -195,14 +205,6 @@ pub async fn run_update_check(
     }
     log(&format!("update: bat written to {}", bat_path.display()));
 
-    if let Ok(c) = fs::read_to_string(settings_path) {
-        if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
-            v["hub.tag"] = serde_json::json!(latest_tag);
-            let _ = fs::write(settings_path, serde_json::to_string_pretty(&v).unwrap_or(c));
-            log(&format!("update: hub.tag saved as {}", latest_tag));
-        }
-    }
-
     handle.progress(95);
     handle.status("재시작 준비 중...");
 
@@ -216,7 +218,11 @@ pub async fn run_update_check(
             .creation_flags(0x08000000)
             .spawn()
         {
-            Ok(mut child) => { child.wait().ok(); log("update: bat spawned"); }
+            Ok(mut child) => {
+                child.wait().ok();
+                log("update: bat spawned");
+                save_tag(settings_path, latest_tag, &log);
+            }
             Err(e) => { log(&format!("update: spawn error — {}", e)); return false; }
         }
     }

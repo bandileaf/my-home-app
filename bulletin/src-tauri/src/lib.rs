@@ -778,7 +778,7 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
         ("POST", "/update") => {
             state.log("control: update triggered");
             if let Ok(c) = std::fs::read_to_string(sp) {
-                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&c) {
+                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
                     v.as_object_mut().map(|m| m.remove("hub.tag"));
                     let _ = system::save_settings(sp, &v);
                 }
@@ -813,7 +813,7 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
         }
         ("POST", "/disable") => {
             if let Ok(c) = std::fs::read_to_string(sp) {
-                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&c) {
+                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
                     v["hub.disabled"] = serde_json::json!(true);
                     let _ = system::save_settings(sp, &v);
                 }
@@ -823,7 +823,7 @@ async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Ar
         }
         ("POST", "/enable") => {
             if let Ok(c) = std::fs::read_to_string(sp) {
-                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&c) {
+                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(c.trim_start_matches('\u{feff}')) {
                     v.as_object_mut().map(|m| m.remove("hub.disabled"));
                     let _ = system::save_settings(sp, &v);
                 }
