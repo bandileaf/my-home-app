@@ -56,7 +56,7 @@ pub fn log(log_path: &Path, msg: &str) {
 pub fn read_settings(settings_path: &Path) -> serde_json::Value {
     fs::read_to_string(settings_path)
         .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or(serde_json::Value::Object(serde_json::Map::new()))
 }
 
@@ -133,6 +133,15 @@ pub fn resolve_download_dir(app_dir: &Path, configured: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_settings_ignores_bom() {
+        let path = std::env::temp_dir().join(format!("media-bom-{}.json", std::process::id()));
+        fs::write(&path, "\u{feff}{\"a\": 1}").unwrap();
+        let v = read_settings(&path);
+        let _ = fs::remove_file(&path);
+        assert_eq!(v["a"], 1);
+    }
 
     #[test]
     fn migrate_cache_moves_old_files_once() {
