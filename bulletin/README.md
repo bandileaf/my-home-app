@@ -17,13 +17,13 @@ This template should help get you started developing with Tauri, React and Types
 
 ### 관리자 패널
 
-로컬 `settings.json` 에 `hub.app.bulletin.admin: true` 를 넣으면 Shield 아이콘이 보인다. 구현은 `src-tauri/src/modules/admin.rs` (서브넷 스캔 + 원격 명령 전송).
+로컬 `bulletin-settings.json` 에 `hub.app.bulletin.admin: true` 를 넣으면 Shield 아이콘이 보인다. 구현은 `src-tauri/src/modules/admin.rs` (서브넷 스캔 + 원격 명령 전송).
 
-### 부트스트랩 (settings.json 없음)
+### 부트스트랩 (bulletin-settings.json 없음)
 
 창을 바로 띄우고(트레이 숨김 없음) `NoSettingsPage` 를 보여 준다. 제어 서버는 실행 중이라서, 관리자가 `POST /settings` 를 보내면 앱이 자동으로 재시작한다.
 
 ### 트레이 동작
 
-- settings.json 있음: 시작 시 창을 숨기고 트레이에 상주한다.
+- bulletin-settings.json 있음: 시작 시 창을 숨기고 트레이에 상주한다.
 - X 버튼은 창 숨김이다(종료 아님). 트레이 클릭은 창 표시, 종료는 트레이 우클릭 메뉴.

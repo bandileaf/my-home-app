@@ -1,13 +1,14 @@
 name: Release app
 
-# media / foldersize / pdf / terminal 중 하나만 빌드하고 릴리즈한다.
-# 태그: media-v0.0.1, foldersize-v0.0.1, pdf-v0.0.1, terminal-v0.0.1
+# bulletin / media / foldersize / pdf / terminal 중 하나만 빌드하고 릴리즈한다.
+# 태그: bulletin-v0.0.1, media-v0.0.1, foldersize-v0.0.1, pdf-v0.0.1, terminal-v0.0.1
 # 기존 release.yml(v* 전체 릴리즈), release-installer.yml(installer-v*) 과 별개이며,
 # 이 릴리즈는 latest 로 표시하지 않는다 (옛 bulletin 이 releases/latest 에서 family_bulletin.zip 을 찾기 때문).
 
 on:
   push:
     tags:
+      - 'bulletin-v*'
       - 'media-v*'
       - 'foldersize-v*'
       - 'pdf-v*'
@@ -18,7 +19,7 @@ on:
         description: 'App to build (builds only; no release is uploaded)'
         required: true
         type: choice
-        options: [media, foldersize, pdf, terminal]
+        options: [bulletin, media, foldersize, pdf, terminal]
       version:
         description: 'Version without prefix (e.g. 0.0.1)'
         required: true
@@ -38,7 +39,7 @@ jobs:
         id: parse
         run: |
           $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ github.event.inputs.app }}-v${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}" }
-          if ($tag -notmatch '^(media|foldersize|pdf|terminal)-v(\d+\.\d+\.\d+)$') { throw "Tag must look like media-v0.0.1 (got $tag)" }
+          if ($tag -notmatch '^(bulletin|media|foldersize|pdf|terminal)-v(\d+\.\d+\.\d+)$') { throw "Tag must look like media-v0.0.1 (got $tag)" }
           "app=$($Matches[1])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$($Matches[2])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "app = $($Matches[1]), version = $($Matches[2])"

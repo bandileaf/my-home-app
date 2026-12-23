@@ -244,9 +244,9 @@ lib.rs
 | `list_users` | 사용자 목록 |
 | `save_alias` | 닉네임 저장 |
 | `save_avatar` | 아바타 저장 |
-| `get_settings` | settings.json 읽기 |
-| `save_settings_cmd` | settings.json 쓰기 |
-| `has_settings` | settings.json 존재 여부 |
+| `get_settings` | bulletin-settings.json 읽기 |
+| `save_settings_cmd` | bulletin-settings.json 쓰기 |
+| `has_settings` | bulletin-settings.json 존재 여부 |
 | `is_admin` | 관리자 여부 |
 | `hide_window` | 메인 창 숨기기 |
 | `show_window` | 메인 창 표시 |
@@ -269,9 +269,9 @@ lib.rs
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | GET | `/status` | deviceId, hostname, version, has_settings, disabled |
-| GET | `/settings` | settings.json 내용 |
+| GET | `/settings` | bulletin-settings.json 내용 |
 | GET | `/log` | 로그 파일 내용 |
-| POST | `/settings` | settings.json 교체 |
+| POST | `/settings` | bulletin-settings.json 교체 |
 | POST | `/restart` | 앱 재시작 |
 | POST | `/update` | hub.tag 초기화 후 재시작 (업데이트 강제) |
 | POST | `/disable` | hub.disabled=true 저장 |

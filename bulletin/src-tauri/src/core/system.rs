@@ -33,7 +33,17 @@ fn default_bg_poll_min() -> u64 { 10 }
 
 pub fn read_settings(path: &str) -> Option<Settings> {
     let content = fs::read_to_string(path).ok()?;
-    serde_json::from_str(&content).ok()
+    serde_json::from_str(content.trim_start_matches('\u{feff}')).ok()
+}
+
+pub fn migrate_settings(dir: &std::path::Path) {
+    let old = dir.join("settings.json");
+    let new = dir.join("bulletin-settings.json");
+    if old.exists() && !new.exists() {
+        if fs::rename(&old, &new).is_err() && fs::copy(&old, &new).is_ok() {
+            let _ = fs::remove_file(&old);
+        }
+    }
 }
 
 pub fn save_settings(path: &str, value: &serde_json::Value) -> std::io::Result<()> {
@@ -148,4 +158,24 @@ pub async fn describe_network_environment(supabase_url: &str) -> String {
     };
 
     format!("local_ip={} dns({})={} tcp443={}", local_ip, host, dns, tcp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrate_settings_renames_once() {
+        let dir = std::env::temp_dir().join(format!("bul-mig-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("settings.json"), "old").unwrap();
+        migrate_settings(&dir);
+        assert!(!dir.join("settings.json").exists());
+        assert_eq!(fs::read_to_string(dir.join("bulletin-settings.json")).unwrap(), "old");
+        fs::write(dir.join("settings.json"), "newer").unwrap();
+        migrate_settings(&dir);
+        assert_eq!(fs::read_to_string(dir.join("bulletin-settings.json")).unwrap(), "old");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

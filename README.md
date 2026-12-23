@@ -9,9 +9,9 @@
 
 ---
 
-## settings.json
+## bulletin-settings.json
 
-각 앱 실행 파일 옆에 위치. **없으면 관리자에게 문의 화면이 표시되며 관리자가 원격으로 전송할 때까지 대기한다.**
+`family_bulletin.exe` 옆에 위치. 예전 이름 `settings.json` 이 있고 `bulletin-settings.json` 이 없으면 시작할 때 `bulletin-settings.json` 으로 이름을 바꾸며, 이후에는 `bulletin-settings.json` 만 쓴다. **없으면 관리자에게 문의 화면이 표시되며 관리자가 원격으로 전송할 때까지 대기한다.**
 JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ### 전체 항목
@@ -20,8 +20,7 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 |----|------|------|
 | `hub.repo` | `string` | GitHub 저장소 (`owner/repo`) |
 | `hub.auto-update` | `boolean` | `false` 이면 자동 업데이트 건너뜀 |
-| `hub.tag` | `string` | 현재 설치된 릴리즈 태그. 업데이트 후 자동 갱신 |
-| `hub.bulletin.zip` | `string` | bulletin 업데이트 zip 파일명 (예: `family_bulletin.zip`) |
+| `hub.tag` | `string` | 현재 설치된 릴리즈 태그 (`bulletin-v0.0.1` 형식). 없으면 알 수 없음(0.0.0)으로 보고 최신으로 업데이트한다. 업데이트 후 자동 갱신 |
 | `hub.supabase.url` | `string` | Supabase 프로젝트 URL — **커밋 금지** |
 | `hub.supabase.key` | `string` | Supabase anon key — **커밋 금지** |
 | `hub.app.bulletin.admin` | `boolean` | `true` 이면 관리자 패널 활성화 (해당 기기 로컬에만 설정) |
@@ -36,8 +35,7 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 {
   "hub.repo": "owner/my-home-app",
   "hub.auto-update": true,
-  "hub.tag": "v0.0.1",
-  "hub.bulletin.zip": "family_bulletin.zip",
+  "hub.tag": "bulletin-v0.0.1",
   "hub.supabase.url": "https://xxxx.supabase.co",
   "hub.supabase.key": "sb_publishable_xxxx"
 }
@@ -61,11 +59,11 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ```
 앱 시작
-  1. settings.json 없음 → 관리자 대기 화면 표시 (제어 서버는 계속 실행)
-  2. settings.json 있음 → hub.auto-update 확인
+  1. bulletin-settings.json 없음 → 관리자 대기 화면 표시 (제어 서버는 계속 실행)
+  2. bulletin-settings.json 있음 → hub.auto-update 확인
   3. false → 업데이트 건너뜀
-  4. GitHub API로 최신 릴리즈 태그 조회
-  5. hub.tag 와 다르면 → hub.<app>.zip 다운로드
+  4. GitHub API로 릴리즈 목록 조회 → bulletin-v<버전> 태그 중 가장 큰 것만 최신으로 본다
+  5. hub.tag 가 없거나 최신보다 작으면 → family_bulletin.zip 다운로드
   6. 압축 해제 → <exe명>_update.bat 생성 및 실행
      (예: family_bulletin_update.bat)
   7. 배치 파일: 앱 종료 → exe 교체 → 재시작
@@ -83,9 +81,9 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 | 메서드 | 엔드포인트 | 설명 |
 |--------|-----------|------|
 | GET | `/status` | deviceId, hostname, version, has_settings, disabled 반환 |
-| GET | `/settings` | settings.json 반환 (없으면 `{}`) |
+| GET | `/settings` | bulletin-settings.json 반환 (없으면 `{}`) |
 | GET | `/log` | 로그 파일 반환 |
-| POST | `/settings` | settings.json 교체 (재시작 없음) |
+| POST | `/settings` | bulletin-settings.json 교체 (재시작 없음) |
 | POST | `/restart` | 앱 재시작 |
 | POST | `/update` | hub.tag 삭제 후 재시작 → 강제 업데이트 |
 | POST | `/disable` | hub.disabled=true 저장 (관리자 기기 제외) |
@@ -95,14 +93,14 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ## 관리자 패널
 
-로컬 `settings.json`에 `"hub.app.bulletin.admin": true` 를 추가하면
+로컬 `bulletin-settings.json`에 `"hub.app.bulletin.admin": true` 를 추가하면
 사이드바에 Shield 아이콘이 나타난다.
 
 - **네트워크 스캔**: 로컬 서브넷(포트 61799)에서 기기 검색. 스캔 중 현재 탐색 IP 실시간 표시
 - **재시작**: 명령 전송 → `/status` 폴링(600ms 간격, 최대 15초) → 복귀 확인 후 완료 표시
 - **업데이트 강제**: hub.tag 삭제 후 재시작 → 최신 버전 자동 다운로드
 - **정지 / 해제**: hub.disabled 토글 (정지 시 자동 재시작 포함)
-- **가져오기**: 선택 기기의 settings.json을 에디터로 불러옴
+- **가져오기**: 선택 기기의 bulletin-settings.json을 에디터로 불러옴
 - **내보내기**: 에디터 내용을 선택 기기에 전송
 - **로그 보기**: 선택 기기의 로그 파일 표시
 - **전체 재시작 / 전체 업데이트**: 스캔된 모든 기기에 일괄 실행
@@ -117,7 +115,7 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 
 ## media-settings.json (media 전용)
 
-`family_media.exe` 옆에 위치하며 bulletin 의 `settings.json` 과는 완전히 별개다. 버려도 되는 파일은 `Cache\media\` 에 만들어지고 위치는 설정으로 바꿀 수 없다 (인덱스 `Cache\media\indexing.db`, 도구 `Cache\media\bins\`). 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
+`family_media.exe` 옆에 위치하며 bulletin 의 `bulletin-settings.json` 과는 완전히 별개다. 버려도 되는 파일은 `Cache\media\` 에 만들어지고 위치는 설정으로 바꿀 수 없다 (인덱스 `Cache\media\indexing.db`, 도구 `Cache\media\bins\`). 없으면 알림에서 기본 파일을 만들 수 있다. JSONC 가 아닌 일반 JSON.
 
 | 키 | 타입 | 설명 |
 |----|------|------|
@@ -172,7 +170,7 @@ npm run build:exe   # → release/family_terminal.exe
 
 창은 하나씩 별도 프로세스라서, 각 창이 이 파일이 있는 폴더를 지켜보다가 다른 창이 저장해 파일이 바뀌면 다시 읽어 자기 화면에 적용한다(내가 저장한 것은 같은 내용이라 건너뛴다). 설정 탭이 열려 있는 창도 똑같이 바로 반영하며, 그 창에서 편집 중이던 값은 버리고 새 설정으로 다시 시작한다("다른 창에서 설정이 바뀌어…" 안내가 뜬다). 어느 프로세스에서 저장하든 모든 프로세스가 같은 규칙으로 따른다. 이미 시작한 터미널 세션의 시작 폴더·환경변수처럼 세션이 시작될 때 정해진 값은 바뀌지 않는다. 같은 파일을 여러 창이 저장하면 나중에 저장한 쪽이 파일 전체를 쓴다.
 
-exe 옆에 저장된다. 없으면 기본값으로 동작하며, hub 의 `settings.json` 과는 별개다.
+exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `bulletin-settings.json` 과는 별개다.
 
 | 키 | 타입 | 기본값 | 설명 |
 |----|------|--------|------|
@@ -320,7 +318,7 @@ cd ../foldersize && npm ci
 
 ### 실행에 필요한 것
 
-- `settings.json` — 빌드된 exe 옆에 둔다 (위 [settings.json](#settingsjson) 참고). `hub.supabase.*` 는 `bulletin` 에만 필요하다.
+- `bulletin-settings.json` — 빌드된 exe 옆에 둔다 (위 [bulletin-settings.json](#bulletin-settingsjson) 참고). `hub.supabase.*` 는 `bulletin` 에만 필요하다.
 - `media` 의 외부 도구(`yt-dlp`, `ffmpeg`, `ffprobe`, `mp3val`)는 **직접 설치하지 않는다.** 앱 시작 시 `media-settings.json` 의 `media.bins` 에 적힌 URL 에서 exe 옆 `bins/` 폴더로 자동 다운로드되므로 인터넷 연결만 있으면 된다.
 
 ---

@@ -1003,7 +1003,7 @@ async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         let state = state.clone();
         move |msg: &str| state.log(msg)
     };
-    let should_quit = update::run_update_check(&sp, &base_dir, "hub.bulletin.zip", &state.notify, log_fn).await;
+    let should_quit = update::run_update_check(&sp, &base_dir, &state.notify, log_fn).await;
     if should_quit {
         state.log("update: quitting for update");
         tokio::time::sleep(tokio::time::Duration::from_millis(1800)).await;
@@ -1121,7 +1121,8 @@ pub fn run() {
     let settings_path = {
         let exe = std::env::current_exe().unwrap_or_default();
         let dir = exe.parent().unwrap_or(std::path::Path::new("."));
-        dir.join("settings.json").to_string_lossy().to_string()
+        system::migrate_settings(dir);
+        dir.join("bulletin-settings.json").to_string_lossy().to_string()
     };
     let log_path = {
         let exe = std::env::current_exe().unwrap_or_default();
@@ -1201,7 +1202,7 @@ pub fn run() {
             let ip = system::get_local_ip().unwrap_or_else(|| "null".to_string());
             state.log(&format!("identity: deviceId={} hostname={} mac=[{}] ip={}", state.device_id, state.hostname, macs.join(", "), ip));
             let has_settings = std::path::Path::new(&state.settings_path).exists();
-            state.log(&format!("settings.json: {}", if has_settings { "있음" } else { "없음 — 관리자 대기 모드" }));
+            state.log(&format!("bulletin-settings.json: {}", if has_settings { "있음" } else { "없음 — 관리자 대기 모드" }));
 
             let state_init = state.clone();
             let state_ctrl = state.clone();
