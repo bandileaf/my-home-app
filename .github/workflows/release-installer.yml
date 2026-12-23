@@ -1,0 +1,80 @@
+name: Release installer
+
+# installer 만 빌드하고 릴리즈한다. 태그: installer-v0.1.0
+# 기존 release.yml(v* 전체 릴리즈)과 별개이며, 이 릴리즈는 latest 로 표시하지 않는다
+# (옛 bulletin 이 releases/latest 에서 family_bulletin.zip 을 찾기 때문).
+
+on:
+  push:
+    tags:
+      - 'installer-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without prefix (e.g. 0.1.0). Builds only; no release is uploaded.'
+        required: true
+        default: '0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: installer/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: installer/src-tauri
+
+      - name: Set version from tag
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "installer-v${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}" }
+          if ($tag -notmatch '^installer-v(\d+\.\d+\.\d+)$') { throw "Tag must look like installer-v0.1.0 (got $tag)" }
+          $ver = $Matches[1]
+          Write-Host "version = $ver"
+          $replace = '"version": "' + $ver + '"'
+          (Get-Content installer\package.json)            -replace '"version": "[^"]*"', $replace | Set-Content installer\package.json
+          (Get-Content installer\src-tauri\tauri.conf.json) -replace '"version": "[^"]*"', $replace | Set-Content installer\src-tauri\tauri.conf.json
+          # Cargo.toml: [package] 의 첫 version 줄만 바꾼다 (exe 파일 버전의 원천)
+          $path = 'installer\src-tauri\Cargo.toml'
+          $lines = Get-Content $path
+          $done = $false
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if (-not $done -and $lines[$i] -match '^version = "') { $lines[$i] = 'version = "' + $ver + '"'; $done = $true }
+          }
+          if (-not $done) { throw 'version line not found in Cargo.toml' }
+          $lines | Set-Content $path
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: installer
+
+      - name: Build installer
+        run: npm run build:exe
+        working-directory: installer
+
+      - name: Create release zip
+        run: |
+          New-Item -ItemType Directory -Force -Path _installer
+          Copy-Item release\family_installer.exe _installer\family_installer.exe
+          Compress-Archive -Path _installer\* -DestinationPath family_installer.zip -Force
+
+      - name: Upload to Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: family_installer.zip
+          fail_on_unmatched_files: true
+          make_latest: false
+          generate_release_notes: true

@@ -67,6 +67,13 @@ my-home-app/
    - `family_pdf.zip` — `family_pdf.exe`, `pdfium.dll` (chromium/8165, CI 에서 받음), `ai_connector/claude_connector.py` (api_key.txt 는 넣지 않는다)
    - `family_terminal.zip` — `family_terminal.exe`
 
+### installer 만 따로 릴리즈
+
+- 태그 `installer-v<버전>` (예: `installer-v0.1.0`) 을 push 하면 `.github/workflows/release-installer.yml` 이 installer 만 빌드해 `family_installer.zip` 하나를 올린다.
+- 이 릴리즈는 `latest` 로 표시하지 않는다. 옛 bulletin 이 `releases/latest` 에서 `family_bulletin.zip` 을 찾기 때문이다.
+- 태그에서 뽑은 버전을 `package.json`, `tauri.conf.json`, `Cargo.toml` 에 치환한다 (exe 파일 버전의 원천).
+- Actions 의 수동 실행(`workflow_dispatch`) 은 빌드만 하고 릴리즈는 올리지 않는다.
+
 ## How Self-Update Works
 
 - **media**: `media/src-tauri/src/core/update.rs` (미구현 — TODO)
