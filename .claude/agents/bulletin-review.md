@@ -12,7 +12,7 @@ tools: Read, Grep, Glob, Bash
 
 1. **요구사항 충족** — 각 요구사항을 구현하는 file:line을 찾는다. 없으면 finding.
 2. **불필요한 흔적** — 죽은 코드, 안 쓰이는 export/props, 디버그 로그, 범위를 벗어난 추가 작업.
-3. **배치 위치** (`CLAUDE.md` 레이어 기준): `src-tauri/core`=인프라만, `src-tauri/modules`=도메인 로직, `lib.rs`=`modules::*`에 위임하는 얇은 명령 래퍼, `src-ui/hooks`=데이터/상태, `src-ui/components`=프레젠테이션. 틀린 위치에 있으면 지적.
+3. **배치 위치** (`CLAUDE.md` 레이어 기준): `src-tauri/core`=인프라만, `src-tauri/modules`=도메인 로직, `commands/`=`modules::*`에 위임하는 얇은 명령 래퍼, `lib.rs`=모듈 선언과 `run()`, `src-ui/hooks`=데이터/상태, `src-ui/components`=프레젠테이션. 틀린 위치에 있으면 지적.
 4. **테스트 가능성** — 새로 추가/수정된 클릭 가능한 UI(버튼, 카드, 탭 등)마다 `useTestAction` id가 실제 핸들러 옆에 등록돼 있는지 확인한다 (`src-ui/test_action.ts`). bulletin-test 에이전트는 이 id로만 클릭을 재현할 수 있으므로, id가 없으면 그 요소는 화면으로 검증 불가능하다 — 이것도 finding으로 보고한다.
 
 확신이 안 서면 `cd bulletin/src-tauri && cargo check`, `cd bulletin && npx tsc --noEmit`로 검증 (exe 빌드/실행은 하지 않음).

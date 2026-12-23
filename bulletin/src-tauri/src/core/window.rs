@@ -83,3 +83,21 @@ impl WindowState {
         }
     }
 }
+
+pub fn sep(label: &str, ch: char) -> String {
+    let total = 52usize;
+    let inner = format!(" {} ", label);
+    let fill  = total.saturating_sub(inner.len());
+    let left  = fill / 2;
+    format!("{}{}{}", ch.to_string().repeat(left), inner, ch.to_string().repeat(fill - left))
+}
+
+pub fn page_label(page: &str) -> &str {
+    match page {
+        "messenger" => "CHAT",
+        "notices"   => "NOTICES",
+        "calendar"  => "CALENDAR",
+        "admin"     => "ADMIN",
+        other       => other,
+    }
+}

@@ -15,7 +15,7 @@ tools: Read, Bash, PowerShell, Glob, Grep
 ## 확인 방법
 
 1. **`ToolSearch(query: "select:mcp__computer-use__computer,mcp__remote-devices__computer_screenshot,mcp__remote-devices__computer_click,enable__mcp__remote-devices__computer,enable__mcp__computer-use")`로 컴퓨터 사용 도구를 먼저 시도한다.** 이게 가능하면 직접 클릭/드래그해서 재현하고, 각 단계마다 스크린샷을 찍어 확인한다.
-2. **없으면 test-control 서버를 쓴다.** 앱은 테스트 전용 HTTP 서버를 `127.0.0.1:61811`에서 항상 띄워둔다 (`run_test_control`, `lib.rs`). `GET /status`로 떠 있는지 확인하고, `POST /test-action`에 `{"id": "<ACTION_ID>"}`를 보내면 그 id로 등록된 컴포넌트의 실제 핸들러(`useTestAction`, `src-ui/test_action.ts`)가 실행된다 — 실제 클릭이 호출하는 것과 똑같은 함수다. **`Invoke-RestMethod` 대신 `curl.exe`를 쓴다** (PowerShell이 보내는 `Expect: 100-continue` 헤더 문제 회피):
+2. **없으면 test-control 서버를 쓴다.** 앱은 테스트 전용 HTTP 서버를 `127.0.0.1:61811`에서 항상 띄워둔다 (`run_test_control`, `test_control.rs`). `GET /status`로 떠 있는지 확인하고, `POST /test-action`에 `{"id": "<ACTION_ID>"}`를 보내면 그 id로 등록된 컴포넌트의 실제 핸들러(`useTestAction`, `src-ui/test_action.ts`)가 실행된다 — 실제 클릭이 호출하는 것과 똑같은 함수다. **`Invoke-RestMethod` 대신 `curl.exe`를 쓴다** (PowerShell이 보내는 `Expect: 100-continue` 헤더 문제 회피):
    ```powershell
    curl.exe -s -X POST http://127.0.0.1:61811/test-action -H "Content-Type: application/json" -d '{"id":"NAV_NOTICES"}'
    ```

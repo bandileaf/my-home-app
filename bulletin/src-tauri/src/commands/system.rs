@@ -1,0 +1,94 @@
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+use crate::state::AppState;
+use crate::core::{system::{self, Settings}, window::{Page, sep, page_label}, notify::{self, PendingEvents}};
+use crate::modules::chat;
+use crate::startup::{do_quit, init_db_and_session};
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, Arc<AppState>>) -> Result<Option<Settings>, String> {
+    Ok(system::read_settings(&state.settings_path))
+}
+
+#[tauri::command]
+pub async fn has_settings(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
+    Ok(std::path::Path::new(&state.settings_path).exists())
+}
+
+#[derive(serde::Serialize)]
+pub struct DbStatus {
+    ready: bool,
+    error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn get_db_status(state: State<'_, Arc<AppState>>) -> Result<DbStatus, String> {
+    Ok(DbStatus {
+        ready: state.db.lock().await.is_some(),
+        error: state.db_error.lock().await.clone(),
+    })
+}
+
+#[tauri::command]
+pub async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> Result<(), String> {
+    *state.db_error.lock().await = None;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        init_db_and_session(state, app).await;
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn hide_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
+    state.log(&sep("TO TRAY", '='));
+    if let Some(w) = app.get_webview_window("main") { let _ = w.hide(); }
+    state.window.set_visible(false);
+}
+
+#[tauri::command]
+pub async fn quit_app(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    do_quit(app, state.inner().clone()).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn show_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
+    state.log(&sep("FROM TRAY", '='));
+    if let Some(w) = app.get_webview_window("main") {
+        let monitor = w.current_monitor().ok().flatten()
+            .and_then(|m| m.name().map(|s| s.to_string()));
+        state.window.set_monitor(monitor);
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    state.window.set_visible(true);
+}
+
+#[tauri::command]
+pub fn set_active_page(state: State<'_, Arc<AppState>>, page: String) {
+    state.log(&sep(&format!("ENTER {}", page_label(&page)), '-'));
+    state.window.set_page(Page::from_str(&page));
+}
+
+#[tauri::command]
+pub fn chat_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
+    chat::enter(state.inner().clone(), app);
+}
+
+#[tauri::command]
+pub fn get_toast_event(window: tauri::WebviewWindow, pending: State<'_, PendingEvents>) -> Option<notify::ToastEvent> {
+    pending.0.lock().unwrap().remove(window.label())
+}
+
+#[tauri::command]
+pub fn toast_closed(window: tauri::WebviewWindow, state: State<'_, Arc<AppState>>) {
+    let label = window.label().to_string();
+    state.log(&format!("toast_closed cmd: label={}", label));
+    state.notify.window_closed(label);
+}
+
+#[tauri::command]
+pub fn log_msg(msg: String, state: State<'_, Arc<AppState>>) {
+    state.log(&format!("[front] {}", msg));
+}

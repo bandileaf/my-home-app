@@ -33,7 +33,12 @@ bulletin/
 │       └── DisabledPage.tsx
 │
 └── src-tauri/src/                ← Rust 백엔드
-    ├── lib.rs                    ← AppState, 명령 등록, 폴링, 제어 서버
+    ├── lib.rs                    ← 모듈 선언, run() (트레이·창·명령 등록)
+    ├── state.rs                  ← AppState, TestHandle
+    ├── startup.rs                ← DB 연결·세션 초기화, keepalive, 종료 처리
+    ├── control.rs                ← 제어 서버 (61799)
+    ├── test_control.rs           ← 테스트 제어 서버 (61811)
+    ├── commands/                 ← #[tauri::command] 래퍼 (notice, liar, chat, files, calendar, user, system, admin)
     ├── main.rs                   ← 진입점 (lib::run() 호출만)
     ├── core/
     │   ├── system.rs             ← Settings 읽기/쓰기, 로그, device_id

@@ -1,0 +1,121 @@
+use std::sync::Arc;
+use tauri::State;
+use crate::state::AppState;
+use crate::modules::games::liar;
+
+pub fn spawn_liar_push(state: &State<'_, Arc<AppState>>, room_id: String, user_id: String) {
+    let state2 = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        let db = state2.db.lock().await.clone();
+        if let Some(db) = db {
+            liar::push_to_others(&db, &room_id, &user_id).await;
+        }
+    });
+}
+
+#[tauri::command]
+pub async fn liar_get_room(state: State<'_, Arc<AppState>>) -> Result<Option<liar::LiarRoomView>, String> {
+    let user_id = state.get_user_id().await?;
+    let guard = state.db.lock().await;
+    let db = guard.as_ref().ok_or("no db")?;
+    Ok(liar::get_latest(db).await?.map(|room| liar::to_view(&room, &user_id)))
+}
+
+#[tauri::command]
+pub async fn liar_join(state: State<'_, Arc<AppState>>) -> Result<liar::LiarRoomView, String> {
+    let user_id = state.get_user_id().await?;
+    let room = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::join(db, &user_id).await?
+    };
+    spawn_liar_push(&state, room.id.clone(), user_id.clone());
+    Ok(liar::to_view(&room, &user_id))
+}
+
+#[tauri::command]
+pub async fn liar_leave(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let user_id = state.get_user_id().await?;
+    let room = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::leave(db, &user_id).await?
+    };
+    if let Some(room) = room {
+        spawn_liar_push(&state, room.id, user_id);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn liar_toggle_ready(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
+    let user_id = state.get_user_id().await?;
+    let room = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::toggle_ready(db, &room_id, &user_id).await?
+    };
+    spawn_liar_push(&state, room.id.clone(), user_id.clone());
+    Ok(liar::to_view(&room, &user_id))
+}
+
+#[tauri::command]
+pub async fn liar_open_voting(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
+    let user_id = state.get_user_id().await?;
+    let room = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::open_voting(db, &room_id).await?
+    };
+    spawn_liar_push(&state, room.id.clone(), user_id.clone());
+    Ok(liar::to_view(&room, &user_id))
+}
+
+#[tauri::command]
+pub async fn liar_cast_vote(state: State<'_, Arc<AppState>>, room_id: String, target_user_id: String) -> Result<liar::LiarRoomView, String> {
+    let user_id = state.get_user_id().await?;
+    let room = {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::cast_vote(db, &room_id, &user_id, &target_user_id).await?
+    };
+    spawn_liar_push(&state, room.id.clone(), user_id.clone());
+    Ok(liar::to_view(&room, &user_id))
+}
+
+#[tauri::command]
+pub async fn liar_list_messages(state: State<'_, Arc<AppState>>, room_id: String) -> Result<Vec<liar::LiarMessage>, String> {
+    let guard = state.db.lock().await;
+    let db = guard.as_ref().ok_or("no db")?;
+    liar::list_messages(db, &room_id).await
+}
+
+#[tauri::command]
+pub async fn liar_send_message(state: State<'_, Arc<AppState>>, room_id: String, text: String) -> Result<(), String> {
+    let user_id = state.get_user_id().await?;
+    {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::send_message(db, &room_id, &user_id, &text).await?;
+    }
+    spawn_liar_push(&state, room_id, user_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn liar_reset(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let user_id = state.get_user_id().await?;
+    {
+        let guard = state.db.lock().await;
+        let db = guard.as_ref().ok_or("no db")?;
+        liar::reset(db).await?;
+    }
+    let state2 = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        let db = state2.db.lock().await.clone();
+        if let Some(db) = db {
+            liar::push_reset_to_all(&db, &user_id).await;
+        }
+    });
+    Ok(())
+}
