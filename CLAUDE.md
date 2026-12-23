@@ -41,10 +41,10 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 - exe 는 반드시 `npm run build:exe` 로 빌드한다 (`cargo build --release` 직접 실행은 프론트엔드가 embed 되지 않는다). 확인은 `npx tsc --noEmit`.
 - `release/` 로 복사하기 직전에만 실행 중인 exe 를 종료한다. 내가 띄운 프로세스만 종료한다.
 - UI 테스트는 CDP 로 한다 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<포트>`). 모든 앱이 브라우저 프로세스를 공유하므로 같은 폴더의 앱은 인수를 맞춘다.
+- 새로 쓰는 코드에는 주석을 넣지 않는다.
 
 ## 규칙
 
 - 아이콘은 **lucide-react** 만 쓴다. (예외: `terminal` 의 프로필 아이콘 선택기는 Segoe Fluent Icons 와 `terminal/src-ui/assets/icons/*.svg`)
 - 함수 이름은 `<동사>_<명사>` (`play_track`, `scan_subnet`). `static` 과 전역 변수 참조를 쓰지 않고 의존성은 인자로 넘긴다.
-- 새로 쓰는 코드에는 주석을 넣지 않는다.
 - 테스트용 요소에는 `data-testid="<동작>-<대상>"` (kebab-case, 항목별은 id 접미사) 를 붙인다.
