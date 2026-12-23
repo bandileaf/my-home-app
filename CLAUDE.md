@@ -46,4 +46,5 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 
 - 아이콘은 **lucide-react** 만 쓴다. (예외: `terminal` 의 프로필 아이콘 선택기는 Segoe Fluent Icons 와 `terminal/src-ui/assets/icons/*.svg`)
 - 함수 이름은 `<동사>_<명사>` (`play_track`, `scan_subnet`). `static` 과 전역 변수 참조를 쓰지 않고 의존성은 인자로 넘긴다.
+- 새로 쓰는 코드에는 주석을 넣지 않는다.
 - 테스트용 요소에는 `data-testid="<동작>-<대상>"` (kebab-case, 항목별은 id 접미사) 를 붙인다.
