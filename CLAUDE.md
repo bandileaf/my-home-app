@@ -42,6 +42,7 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 - `release/` 로 복사하기 직전에만 실행 중인 exe 를 종료한다. 내가 띄운 프로세스만 종료한다.
 - UI 테스트는 CDP 로 한다 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<포트>`). 모든 앱이 브라우저 프로세스를 공유하므로 같은 폴더의 앱은 인수를 맞춘다.
 - 새로 쓰는 코드에는 주석을 넣지 않는다.
+- 파일이 1000줄을 넘으면 코드를 늘리기 전에 사용자에게 처리 방법(분리 방식 등)과 추천안을 제시하고 선택을 받는다.
 
 ## 규칙
 
