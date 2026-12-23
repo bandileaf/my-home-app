@@ -1,0 +1,43 @@
+#[cfg(windows)]
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+#[cfg(windows)]
+use windows::Win32::UI::Shell::DefSubclassProc;
+use std::sync::Arc;
+use tauri::{Emitter, Manager};
+use crate::state::AppState;
+
+// Receiver path for testing the scenario where an external Notepad++/SciTE-style
+// program sends SCI_SETTEXT (2181) straight over SendMessage at a Scintilla
+// control. SCI_SETTEXT is normally an in-process message, so its lParam pointer
+// is only valid in the sending process's address space — if the sender is a
+// separate exe, that pointer can be invalid in our process, and CStr::from_ptr
+// may simply crash (which is itself the diagnostic: "a separate process can't use this").
+#[cfg(windows)]
+pub const SCI_SETTEXT: u32 = 2181;
+
+#[cfg(windows)]
+pub const EXTERNAL_OPEN_SUBCLASS_ID: usize = 1;
+
+#[cfg(windows)]
+pub unsafe extern "system" fn external_open_subclass_proc(
+    hwnd: HWND,
+    umsg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _uidsubclass: usize,
+    dwrefdata: usize,
+) -> LRESULT {
+    if umsg == SCI_SETTEXT {
+        let app = unsafe { &*(dwrefdata as *const tauri::AppHandle) };
+        let text = unsafe { std::ffi::CStr::from_ptr(lparam.0 as *const i8) }.to_string_lossy().into_owned();
+        if let Some(state) = app.try_state::<Arc<AppState>>() {
+            let preview: String = text.chars().take(200).collect();
+            state.log(&format!("sci_settext 수신: len={} preview={:?}", text.len(), preview));
+        }
+        if text.to_lowercase().ends_with(".pdf") {
+            app.emit("menu-open-path", text).ok();
+        }
+        return LRESULT(0);
+    }
+    unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
+}
