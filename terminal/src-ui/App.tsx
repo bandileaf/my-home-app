@@ -18,7 +18,7 @@ import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_u
 import { editor_handlers } from './editor/editor_tab'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
-import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings } from './settings'
+import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings, file_kind, open_extensions } from './settings'
 import { read_history } from './history'
 import { is_app_shortcut, use_shortcuts } from './shortcuts'
 import { match_action, match_fixed, resolve_bindings, terminal_actions } from './keybindings'
@@ -120,7 +120,8 @@ export function App() {
       const all = list_all_profiles(found, saved)
       const asked = all.find(p => p.id === info.profile)
       const profile = asked ?? all.find(p => p.id === saved.defaultProfile) ?? found[0]
-      if (!profile || (!asked && (saved.startup !== 'default' || info.detached))) { void show_window(); return }
+      const has_openable_file = info.files.some(f => file_kind(f, open_extensions(saved)))
+      if (!profile || (!asked && (saved.startup !== 'default' || info.detached || has_openable_file))) { void show_window(); return }
       if (saved.profiles[profile.id]?.admin && !info.elevated) {
         void open_elevated(profile.id).then(() => close_window(), () => {
           setState(s => add_terminal(s, profile))

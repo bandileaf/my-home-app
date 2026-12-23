@@ -146,7 +146,7 @@ npm run build:exe   # → release/family_terminal.exe
 
 모니터가 2개 이상이면 모드 버튼 옆의 `⇄` 버튼으로 창을 다음 모니터로 옮길 수 있다.
 
-**실행 인수**: `family_terminal.exe [--profile 프로필아이디] [파일 …]`. `--profile` 로 처음에 열 프로필을 정하고(없으면 `defaultProfile`, `startup` 이 `none` 이면 탭 없이 시작), 파일 경로를 넘기면 확장자에 따라 마크다운 미리보기·JSON 편집기 탭으로 연다(확장자 목록은 아래 `profiles.markdown`·`profiles.json`). 상대 경로는 실행한 폴더 기준이다.
+**실행 인수**: `family_terminal.exe [--profile 프로필아이디] [파일 …]`. `--profile` 로 처음에 열 프로필을 정하고(없으면 `defaultProfile`, `startup` 이 `none` 이면 탭 없이 시작), 파일 경로를 넘기면 확장자에 따라 마크다운 미리보기·JSON 편집기 탭으로 연다(확장자 목록은 아래 `profiles.markdown`·`profiles.json`). 상대 경로는 실행한 폴더 기준이다. 열 수 있는 파일을 넘기면 기본 터미널 탭을 만들지 않고 그 파일만 연다 (`--profile` 을 함께 주면 그 프로필 탭도 연다).
 
 **탭을 새 창으로 떼어내기** (Tab 모드): 탭을 탭 줄 아래로 50px 이상 끌어내거나 창 밖으로 끌어 놓으면, 놓은 자리에 새 창이 뜬다. 새 창은 `family_terminal.exe` 를 한 번 더 실행한 **독립 프로세스**라서 원래 창을 닫아도 계속 실행된다. 끄는 도중 Esc 로 취소한다. 설정 탭과 탭이 하나뿐일 때는 떼어낼 수 없다.
 
