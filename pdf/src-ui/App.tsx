@@ -278,7 +278,6 @@ export function App() {
         onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}
         onToggleSidebar={() => update_sidebar_visible(!sidebar_visible)}
-        onToggleSearch={() => { set_panel('search'); update_sidebar_visible(true) }}
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
         highlightModeOn={highlight_mode}
