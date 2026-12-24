@@ -48,7 +48,7 @@ export function PasswordDialog({ request }: PasswordDialogProps) {
         <input
           ref={input_ref}
           data-testid="input-password"
-          className="pdf-settings-text-input"
+          className="pdf-settings-text-input pdf-password-input"
           type="password"
           value={password}
           autoFocus

@@ -1291,6 +1291,13 @@ button { cursor: pointer; }
   min-width: 0;
 }
 .pdf-settings-text-input:focus { border-color: var(--pdf-accent); }
+.pdf-password-input {
+  display: block;
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+}
 .pdf-settings-file-row { display: flex; gap: 6px; align-items: flex-start; }
 .pdf-settings-file-row .pdf-settings-text-input { margin-bottom: 0; }
 
