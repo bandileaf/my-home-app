@@ -17,7 +17,7 @@ use state::AppState;
 use test_control::run_test_control;
 #[cfg(windows)]
 use external_open::{external_open_subclass_proc, EXTERNAL_OPEN_SUBCLASS_ID};
-use external_open::pick_pdf_args;
+use external_open::{is_detached, pick_pdf_args, read_start_position};
 #[cfg(windows)]
 use windows::Win32::UI::Shell::SetWindowSubclass;
 
@@ -26,7 +26,14 @@ pub fn run() {
     let log_path = system::log_path(&app_dir);
     session::migrate(&app_dir);
     let session_path = session::path(&app_dir);
-    let loaded_session = session::load_or_init(&session_path);
+    let launch_args: Vec<String> = std::env::args().skip(1).collect();
+    let detached = is_detached(&launch_args);
+    let start_position = read_start_position(&launch_args);
+    let mut loaded_session = session::load_or_init(&session_path);
+    if detached {
+        loaded_session.open_files.clear();
+        loaded_session.active_file = None;
+    }
 
     // First run (no ai_source saved yet) points at the bundled Claude
     // connector script next to the exe — still fully user-editable from
@@ -37,7 +44,6 @@ pub fn run() {
         .map(|dir| dir.join("Data").join("pdf").join("claude_connector.py").display().to_string())
         .unwrap_or_default();
 
-    let launch_args: Vec<String> = std::env::args().skip(1).collect();
     let launch_cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default();
     let launch_files = pick_pdf_args(&launch_args, &launch_cwd);
 
@@ -52,9 +58,9 @@ pub fn run() {
         }));
     }
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    if !detached {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             for path in pick_pdf_args(&argv[1..], &cwd) {
                 let _ = app.emit("menu-open-path", path);
             }
@@ -62,7 +68,9 @@ pub fn run() {
                 let _ = win.unminimize();
                 let _ = win.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .manage(Arc::new(AppState {
             docs: Mutex::new(HashMap::new()),
             passwords: Mutex::new(HashMap::new()),
@@ -129,14 +137,19 @@ pub fn run() {
             commands::embedded::get_custom_outline,
             commands::embedded::set_custom_outline,
             commands::embedded::delete_custom_outline,
+            commands::detach::detach_tab,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Family PDF")
                 .inner_size(1100.0, 760.0)
-                .visible(true)
+                .visible(start_position.is_none())
                 .data_directory(get_webview_dir())
                 .build()?;
+            if let Some((x, y)) = start_position {
+                let _ = main_window.set_position(tauri::PhysicalPosition::new(x - 80, y - 16));
+                let _ = main_window.show();
+            }
 
             #[cfg(windows)]
             {
@@ -179,11 +192,13 @@ pub fn run() {
                     let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
                     let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
                     let meta_store = app_state.as_ref().map(|s| if *s.embedded_meta.lock().unwrap() { "embedded" } else { "standard" }.to_string());
-                    session::save(&session_path_for_close, &session::Session {
-                        open_files, active_file, mark_display,
-                        notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_executor, ai_source, sidebar_visible, ai_panel_open, meta_store,
-                    });
+                    if !detached {
+                        session::save(&session_path_for_close, &session::Session {
+                            open_files, active_file, mark_display,
+                            notes_sort, bookmarks_sort, last_open_dir, activity_bar,
+                            ai_executor, ai_source, sidebar_visible, ai_panel_open, meta_store,
+                        });
+                    }
                 }
             });
 

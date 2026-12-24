@@ -3,3 +3,4 @@ pub mod ui_state;
 pub mod annotations;
 pub mod embedded;
 pub mod assistant;
+pub mod detach;

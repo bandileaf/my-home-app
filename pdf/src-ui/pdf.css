@@ -374,6 +374,7 @@ button { cursor: pointer; }
   color: var(--pdf-text-dim);
   max-width: 220px;
   cursor: pointer;
+  user-select: none;
 }
 .pdf-tab-active {
   background: #ffffff;

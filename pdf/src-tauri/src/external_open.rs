@@ -53,3 +53,36 @@ pub fn pick_pdf_args(args: &[String], cwd: &str) -> Vec<String> {
         .map(|p| p.display().to_string())
         .collect()
 }
+
+pub fn is_detached(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--detached")
+}
+
+pub fn read_start_position(args: &[String]) -> Option<(i32, i32)> {
+    let index = args.iter().position(|a| a == "--pos")?;
+    let (x, y) = args.get(index + 1)?.split_once(',')?;
+    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn detached_flag_is_found() {
+        assert!(is_detached(&args(&["--detached", "a.pdf"])));
+        assert!(!is_detached(&args(&["a.pdf"])));
+    }
+
+    #[test]
+    fn start_position_is_parsed() {
+        assert_eq!(read_start_position(&args(&["--detached", "--pos", "120,-30"])), Some((120, -30)));
+        assert_eq!(read_start_position(&args(&["--pos", "x,1"])), None);
+        assert_eq!(read_start_position(&args(&["--pos"])), None);
+        assert_eq!(read_start_position(&args(&["a.pdf"])), None);
+    }
+}

@@ -445,6 +445,34 @@ export function App() {
     set_search_results(null)
   }
 
+  function handle_move_doc(path: string, target_path: string) {
+    set_docs((prev) => {
+      const from = prev.findIndex((d) => d.path === path)
+      const to = prev.findIndex((d) => d.path === target_path)
+      if (from < 0 || to < 0 || from === to) return prev
+      const next = [...prev]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
+  }
+
+  async function handle_detach_doc(path: string) {
+    const doc = docs.find((d) => d.path === path)
+    if (!doc) return
+    if (doc.modified) {
+      set_toast(`${doc_title(doc)} has unsaved changes, so it was not moved to a new window. Save it first.`)
+      return
+    }
+    try {
+      await invoke('detach_tab', { path })
+    } catch (e) {
+      set_toast(`Could not open ${doc_title(doc)} in a new window: ${e}`)
+      return
+    }
+    handle_close_doc(path)
+  }
+
   function handle_close_all_tabs() {
     set_docs((prev) => {
       for (const d of prev) void invoke('close_pdf', { path: d.path })
@@ -1021,6 +1049,8 @@ export function App() {
               onSelect={set_active_path}
               onClose={handle_close_doc}
               onContextMenu={(path, clientX, clientY) => set_tab_menu({ path, clientX, clientY })}
+              onMove={handle_move_doc}
+              onDetach={(path) => void handle_detach_doc(path)}
             />
           )}
           {active ? (
