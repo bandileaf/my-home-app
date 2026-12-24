@@ -244,8 +244,9 @@ pub struct Document {
 
 impl Document {
     pub fn open(path: &Path, password: Option<&str>) -> Result<Self, CoreError> {
+        let bytes = std::fs::read(path).map_err(|e| CoreError::Open(e.to_string()))?;
         let inner = engine()
-            .load_pdf_from_file(path, password)
+            .load_pdf_from_byte_vec(bytes, password)
             .map_err(|e| match e {
                 PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError) => {
                     if password.is_some() { CoreError::PasswordIncorrect } else { CoreError::PasswordRequired }
