@@ -1,5 +1,6 @@
 mod ai;
 mod sidecar;
+mod meta_store;
 #[cfg(windows)]
 mod printing;
 mod session;
@@ -80,8 +81,10 @@ pub fn run() {
             ai_source: Mutex::new(loaded_session.ai_source.clone().unwrap_or(default_ai_source)),
             sidebar_visible: Mutex::new(loaded_session.sidebar_visible.unwrap_or(true)),
             ai_panel_open: Mutex::new(loaded_session.ai_panel_open.unwrap_or(false)),
-            readonly_file: Mutex::new(loaded_session.readonly_file.unwrap_or(true)),
-            meta_all_record: Mutex::new(loaded_session.meta_all_record.unwrap_or(true)),
+            embedded_meta: Mutex::new(loaded_session.meta_store.as_deref() != Some("standard")),
+            meta_cache: Mutex::new(HashMap::new()),
+            meta_dirty: Mutex::new(std::collections::HashSet::new()),
+            pdf_dirty: Mutex::new(std::collections::HashSet::new()),
         }))
         .invoke_handler(tauri::generate_handler![
             commands::document::open_pdf,
@@ -114,6 +117,7 @@ pub fn run() {
             commands::annotations::list_meta_marks,
             commands::ui_state::set_ai_executor,
             commands::ui_state::set_ai_source,
+            commands::ui_state::set_meta_store,
             commands::assistant::ask_ai,
             commands::embedded::set_chat_history,
             commands::embedded::get_chat_history,
@@ -173,13 +177,11 @@ pub fn run() {
                     let ai_source = app_state.as_ref().map(|s| s.ai_source.lock().unwrap().clone());
                     let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
                     let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
-                    let readonly_file = app_state.as_ref().map(|s| *s.readonly_file.lock().unwrap());
-                    let meta_all_record = app_state.as_ref().map(|s| *s.meta_all_record.lock().unwrap());
+                    let meta_store = app_state.as_ref().map(|s| if *s.embedded_meta.lock().unwrap() { "embedded" } else { "standard" }.to_string());
                     session::save(&session_path_for_close, &session::Session {
                         open_files, active_file, mark_display,
                         notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                        ai_executor, ai_source, sidebar_visible, ai_panel_open, readonly_file,
-                        meta_all_record,
+                        ai_executor, ai_source, sidebar_visible, ai_panel_open, meta_store,
                     });
                 }
             });

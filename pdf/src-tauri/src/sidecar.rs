@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 // it when readonly_file is true (see session.rs) — so the original file's
 // bytes are never touched by these two features, avoiding pdfium's
 // full-re-encode Save entirely for them.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize, Clone)]
 pub struct SidecarData {
     #[serde(default)]
     pub chat_history: Option<String>,

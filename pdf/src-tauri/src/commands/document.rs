@@ -1,5 +1,6 @@
 use base64::Engine;
-use family_pdf_core::{Document, Metadata, OutlineNode, PageSize};
+use family_pdf_core::{embed_attachment, Document, Metadata, OutlineNode, PageSize, META_ATTACHMENT_NAME};
+use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;
 use tauri::Manager;
@@ -7,6 +8,7 @@ use tauri::Manager;
 use windows::Win32::Foundation::HWND;
 use crate::state::{AS, DocumentSearchResult};
 use crate::printing;
+use crate::meta_store;
 
 // Pdfium work (opening/rendering/searching) is synchronous, so leaving a
 // command plain-sync would run it on Tauri's main thread and freeze the
@@ -26,6 +28,7 @@ pub async fn open_pdf(path: String, password: Option<String>, state: AS<'_>) -> 
         if let Some(password) = password {
             state.passwords.lock().unwrap().insert(path_for_task.clone(), password);
         }
+        meta_store::load_into_cache(&state, &path_for_task, &doc);
         state.docs.lock().unwrap().insert(path_for_task, doc);
         Ok(meta)
     })
@@ -112,6 +115,7 @@ pub async fn get_outline(path: String, state: AS<'_>) -> Result<Vec<OutlineNode>
 pub fn close_pdf(path: String, state: AS<'_>) {
     state.docs.lock().unwrap().remove(&path);
     state.passwords.lock().unwrap().remove(&path);
+    meta_store::forget_path(&state, &path);
     state.log(&format!("close_pdf: path={}", path));
 }
 
@@ -178,14 +182,51 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
     let path_for_task = path.clone();
     let dest_for_task = dest_path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let guard = state.docs.lock().unwrap();
-        let doc = guard.get(&path_for_task).ok_or("No document is open")?;
+        let mut guard = state.docs.lock().unwrap();
+        let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
         let password = state.passwords.lock().unwrap().get(&path_for_task).cloned();
-        if remove_password {
-            let password = password.as_deref().ok_or("This document was not opened with a password")?;
-            doc.save_without_password(std::path::Path::new(&dest_for_task), password).map_err(|e| e.to_string())?;
+        let dest_path = std::path::Path::new(&dest_for_task);
+        let embedded = meta_store::is_embedded(&state);
+        let in_place = dest_for_task == path_for_task;
+        let needs_rewrite = !embedded
+            || remove_password
+            || password.is_some()
+            || state.pdf_dirty.lock().unwrap().contains(&path_for_task);
+        if needs_rewrite {
+            if embedded {
+                if let Some(json) = meta_store::json_for(&state, &path_for_task) {
+                    doc.set_meta(&json).map_err(|e| e.to_string())?;
+                }
+            }
+            if remove_password {
+                let password = password.as_deref().ok_or("This document was not opened with a password")?;
+                doc.save_without_password(dest_path, password).map_err(|e| e.to_string())?;
+            } else {
+                doc.save(dest_path).map_err(|e| e.to_string())?;
+            }
+            state.pdf_dirty.lock().unwrap().remove(&path_for_task);
         } else {
-            doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())?;
+            let meta_changed = state.meta_dirty.lock().unwrap().contains(&path_for_task);
+            match meta_store::json_for(&state, &path_for_task) {
+                Some(json) if meta_changed => {
+                    let source = std::fs::read(&path_for_task).map_err(|e| e.to_string())?;
+                    let bytes = embed_attachment(&source, None, META_ATTACHMENT_NAME, json.as_bytes()).map_err(|e| e.to_string())?;
+                    if in_place {
+                        let mut file = std::fs::OpenOptions::new().append(true).open(dest_path).map_err(|e| e.to_string())?;
+                        file.write_all(&bytes[source.len()..]).map_err(|e| e.to_string())?;
+                    } else {
+                        std::fs::write(dest_path, &bytes).map_err(|e| e.to_string())?;
+                    }
+                }
+                _ => {
+                    if !in_place {
+                        std::fs::copy(&path_for_task, dest_path).map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+        }
+        if in_place {
+            state.meta_dirty.lock().unwrap().remove(&path_for_task);
         }
         // Diagnostic only, doesn't fail the save: pdfium's full-rewrite save
         // can silently corrupt a page while leaving the page count correct

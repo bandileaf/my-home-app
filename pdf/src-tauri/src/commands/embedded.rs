@@ -1,11 +1,11 @@
 use std::sync::Arc;
 use crate::state::AS;
-use crate::sidecar;
+use crate::meta_store;
 
 // The AI panel's "Keep" button: embeds the current conversation (JSON,
-// shape owned entirely by the frontend). When readonly_file is true
+// shape owned entirely by the frontend). When embedded meta is true
 // (default), this goes to a <file>.meta sidecar instead of the PDF, so the
-// buffer-until-Save pattern below only applies to the readonly_file=false
+// buffer-until-Save pattern below only applies to the embedded meta=false
 // branch — the sidecar write happens immediately, no Save needed. Needs
 // get_mut (not add_highlight's get) because writing an attachment goes
 // through pdfium's attachments_mut(), unlike page content objects which
@@ -14,14 +14,14 @@ use crate::sidecar;
 pub async fn set_chat_history(path: String, json: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+        if embedded {
+            let mut data = meta_store::read(&state, std::path::Path::new(&path_for_task));
             data.chat_history = Some(json);
-            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+            meta_store::write(&state, std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
         } else {
             let mut guard = state.docs.lock().unwrap();
             let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
@@ -44,10 +44,10 @@ pub async fn set_chat_history(path: String, json: String, state: AS<'_>) -> Resu
 #[tauri::command]
 pub async fn get_chat_history(path: String, state: AS<'_>) -> Result<Option<String>, String> {
     let state = Arc::clone(state.inner());
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
     tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            Ok(sidecar::read(std::path::Path::new(&path)).chat_history)
+        if embedded {
+            Ok(meta_store::read(&state, std::path::Path::new(&path)).chat_history)
         } else {
             let guard = state.docs.lock().unwrap();
             let doc = guard.get(&path).ok_or("No document is open")?;
@@ -59,20 +59,20 @@ pub async fn get_chat_history(path: String, state: AS<'_>) -> Result<Option<Stri
 }
 
 // The AI panel's Keep-dialog "Delete" option — wipes any previously kept
-// chat history (from the sidecar when readonly_file is true, from the
+// chat history (from the sidecar when embedded meta is true, from the
 // in-memory document otherwise). A no-op success if nothing was ever kept.
 #[tauri::command]
 pub async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+        if embedded {
+            let mut data = meta_store::read(&state, std::path::Path::new(&path_for_task));
             data.chat_history = None;
-            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+            meta_store::write(&state, std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
         } else {
             let mut guard = state.docs.lock().unwrap();
             let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
@@ -97,14 +97,14 @@ pub async fn delete_chat_history(path: String, state: AS<'_>) -> Result<(), Stri
 pub async fn delete_custom_outline(path: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+        if embedded {
+            let mut data = meta_store::read(&state, std::path::Path::new(&path_for_task));
             data.custom_outline = None;
-            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+            meta_store::write(&state, std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
         } else {
             let mut guard = state.docs.lock().unwrap();
             let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;
@@ -127,10 +127,10 @@ pub async fn delete_custom_outline(path: String, state: AS<'_>) -> Result<(), St
 #[tauri::command]
 pub async fn get_custom_outline(path: String, state: AS<'_>) -> Result<Option<String>, String> {
     let state = Arc::clone(state.inner());
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
     tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            Ok(sidecar::read(std::path::Path::new(&path)).custom_outline)
+        if embedded {
+            Ok(meta_store::read(&state, std::path::Path::new(&path)).custom_outline)
         } else {
             let guard = state.docs.lock().unwrap();
             let doc = guard.get(&path).ok_or("No document is open")?;
@@ -147,14 +147,14 @@ pub async fn get_custom_outline(path: String, state: AS<'_>) -> Result<Option<St
 pub async fn set_custom_outline(path: String, raw: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let readonly = *state.readonly_file.lock().unwrap();
+    let embedded = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if readonly {
-            let mut data = sidecar::read(std::path::Path::new(&path_for_task));
+        if embedded {
+            let mut data = meta_store::read(&state, std::path::Path::new(&path_for_task));
             data.custom_outline = Some(raw);
-            sidecar::write(std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
+            meta_store::write(&state, std::path::Path::new(&path_for_task), &data).map_err(|e| e.to_string())
         } else {
             let mut guard = state.docs.lock().unwrap();
             let doc = guard.get_mut(&path_for_task).ok_or("No document is open")?;

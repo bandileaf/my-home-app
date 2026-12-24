@@ -2,6 +2,7 @@ use serde::Serialize;
 use tauri::Manager;
 use crate::state::AS;
 use crate::session;
+use crate::meta_store;
 
 #[derive(Debug, Serialize)]
 pub struct StartupState {
@@ -29,6 +30,8 @@ pub struct StartupState {
     pub sidebar_visible: bool,
     #[serde(rename = "aiPanelOpen")]
     pub ai_panel_open: bool,
+    #[serde(rename = "metaStore")]
+    pub meta_store: String,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -50,6 +53,7 @@ pub fn take_startup_state(state: AS<'_>) -> StartupState {
         ai_source: state.ai_source.lock().unwrap().clone(),
         sidebar_visible: *state.sidebar_visible.lock().unwrap(),
         ai_panel_open: *state.ai_panel_open.lock().unwrap(),
+        meta_store: if meta_store::is_embedded(&state) { "embedded" } else { "standard" }.to_string(),
     }
 }
 
@@ -115,6 +119,24 @@ pub fn set_ai_executor(executor: String, state: AS<'_>) -> Result<(), String> {
 #[tauri::command]
 pub fn set_ai_source(source: String, state: AS<'_>) -> Result<(), String> {
     *state.ai_source.lock().unwrap() = source;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_meta_store(store: String, state: AS<'_>) -> Result<(), String> {
+    let embedded = store != "standard";
+    *state.embedded_meta.lock().unwrap() = embedded;
+    if embedded {
+        let docs = state.docs.lock().unwrap();
+        let dirty = state.meta_dirty.lock().unwrap().clone();
+        for (path, doc) in docs.iter() {
+            state.pdf_dirty.lock().unwrap().insert(path.clone());
+            if !dirty.contains(path) {
+                meta_store::load_into_cache(&state, path, doc);
+            }
+        }
+    }
+    state.log(&format!("set_meta_store: {}", if embedded { "embedded" } else { "standard" }));
     Ok(())
 }
 

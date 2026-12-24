@@ -5,47 +5,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use thiserror::Error;
+use crate::embed::write_unprotected_copy;
 
 static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
-
-const SAVE_REMOVE_SECURITY: FPDF_DWORD = 3;
-
-#[repr(C)]
-struct ByteSink {
-    base: FPDF_FILEWRITE,
-    bytes: Vec<u8>,
-}
-
-unsafe extern "C" fn write_sink_block(
-    this: *mut FPDF_FILEWRITE,
-    data: *const std::ffi::c_void,
-    size: std::ffi::c_ulong,
-) -> std::ffi::c_int {
-    let sink = unsafe { &mut *(this as *mut ByteSink) };
-    let block = unsafe { std::slice::from_raw_parts(data as *const u8, size as usize) };
-    sink.bytes.extend_from_slice(block);
-    1
-}
-
-fn write_unprotected_copy(source: &[u8], password: &str, dest: &Path) -> Result<(), CoreError> {
-    let bindings = engine().bindings();
-    let handle = unsafe { bindings.FPDF_LoadMemDocument64(source, Some(password)) };
-    if handle.is_null() {
-        return Err(CoreError::Save("could not reload the document to remove its password".to_string()));
-    }
-    let mut sink = ByteSink {
-        base: FPDF_FILEWRITE { version: 1, WriteBlock: Some(write_sink_block) },
-        bytes: Vec::new(),
-    };
-    let saved = unsafe {
-        bindings.FPDF_SaveAsCopy(handle, &mut sink.base as *mut FPDF_FILEWRITE, SAVE_REMOVE_SECURITY)
-    };
-    unsafe { bindings.FPDF_CloseDocument(handle) };
-    if !bindings.is_true(saved) {
-        return Err(CoreError::Save("pdfium could not write the document without its password".to_string()));
-    }
-    std::fs::write(dest, &sink.bytes).map_err(|e| CoreError::Save(e.to_string()))
-}
 
 // Look next to the executable first (at deploy time, pdfium.dll/libpdfium.so sits beside the exe).
 fn exe_dir() -> std::path::PathBuf {
@@ -58,7 +20,7 @@ fn exe_dir() -> std::path::PathBuf {
 // Load the Pdfium bindings once per process and share them as a 'static reference.
 // This lets us store PdfDocument<'static> directly in a struct kept in Tauri
 // AppState / a Mutex, reusable across command calls without a self-referential struct.
-fn engine() -> &'static Pdfium {
+pub(crate) fn engine() -> &'static Pdfium {
     PDFIUM.get_or_init(|| {
         let dir = exe_dir();
         let data_dir = dir.join("Data").join("pdf");
@@ -888,7 +850,7 @@ impl Document {
     // None means "nothing has ever been kept under this name" — distinct
     // from an empty value, which callers represent however they like (e.g.
     // the chat history frontend uses "[]").
-    fn get_attachment(&self, name: &str) -> Option<String> {
+    pub(crate) fn get_attachment(&self, name: &str) -> Option<String> {
         let index = self.find_attachment_index(name)?;
         let bytes = self.inner.attachments().get(index).ok()?.save_to_bytes().ok()?;
         String::from_utf8(bytes).ok()
@@ -897,7 +859,7 @@ impl Document {
     // Replaces whatever was previously kept under this name (if any) with
     // `content`, verbatim — the caller owns the shape of this data, we just
     // store and retrieve bytes.
-    fn set_attachment(&mut self, name: &str, content: &str) -> Result<(), CoreError> {
+    pub(crate) fn set_attachment(&mut self, name: &str, content: &str) -> Result<(), CoreError> {
         if let Some(index) = self.find_attachment_index(name) {
             self.inner
                 .attachments_mut()

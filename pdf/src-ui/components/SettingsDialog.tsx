@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { open as open_file_dialog } from '@tauri-apps/plugin-dialog'
 
+export type MetaStore = 'embedded' | 'standard'
+
 interface SettingsDialogProps {
   open: boolean
+  metaStore: MetaStore
+  onChangeMetaStore: (store: MetaStore) => void
   aiExecutor: string
   aiSource: string
   onSaveAi: (executor: string, source: string) => void
@@ -14,7 +18,7 @@ interface SettingsDialogProps {
 // connector fields are the one exception: they're buffered in local state
 // and only committed on Save, so picking a script via the file browser (or
 // typing a path) doesn't spawn anything until the user means it to.
-export function SettingsDialog({ open, aiExecutor, aiSource, onSaveAi, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ open, metaStore, onChangeMetaStore, aiExecutor, aiSource, onSaveAi, onClose }: SettingsDialogProps) {
   const [local_executor, set_local_executor] = useState(aiExecutor)
   const [local_source, set_local_source] = useState(aiSource)
 
@@ -40,6 +44,34 @@ export function SettingsDialog({ open, aiExecutor, aiSource, onSaveAi, onClose }
     <div className="pdf-modal-overlay" onClick={onClose}>
       <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
         <div className="pdf-modal-title">Settings</div>
+
+        <div className="pdf-settings-section-title">Where notes, highlights and pencil strokes are saved</div>
+        <div className="pdf-settings-ai-group">
+          <label className="pdf-settings-radio">
+            <input
+              type="radio"
+              name="meta-store"
+              data-testid="radio-meta-embedded"
+              checked={metaStore === 'embedded'}
+              onChange={() => onChangeMetaStore('embedded')}
+            />
+            <span>
+              Embedded (recommended): one attachment inside the PDF, added without rewriting its pages. Applied when you press Save.
+            </span>
+          </label>
+          <label className="pdf-settings-radio">
+            <input
+              type="radio"
+              name="meta-store"
+              data-testid="radio-meta-standard"
+              checked={metaStore === 'standard'}
+              onChange={() => onChangeMetaStore('standard')}
+            />
+            <span>
+              Standard: real PDF annotations and page content, readable by other viewers (bookmarks show a [!mark] prefix there). Save rewrites the whole file.
+            </span>
+          </label>
+        </div>
 
         <div className="pdf-settings-section-title">AI connector (Ask AI panel)</div>
         <div className="pdf-settings-ai-group">

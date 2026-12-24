@@ -6,7 +6,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
-import { SettingsDialog } from './components/SettingsDialog'
+import { SettingsDialog, type MetaStore } from './components/SettingsDialog'
 import { AiPanel } from './components/AiPanel'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
@@ -189,6 +189,7 @@ export function App() {
   const [pen_width, set_pen_width] = useState<number>(PEN_WIDTHS[0])
   const [ai_panel_open, set_ai_panel_open] = useState(false)
   const [ai_executor, set_ai_executor] = useState('')
+  const [meta_store, set_meta_store] = useState<MetaStore>('embedded')
   const [ai_source, set_ai_source] = useState('')
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
@@ -218,10 +219,10 @@ export function App() {
       openFiles: string[]; launchFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
-      sidebarVisible: boolean; aiPanelOpen: boolean
+      sidebarVisible: boolean; aiPanelOpen: boolean; metaStore: MetaStore
     }>('take_startup_state').then(async ({
       openFiles, launchFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
-      sidebarVisible, aiPanelOpen,
+      sidebarVisible, aiPanelOpen, metaStore,
     }) => {
       set_mark_display(markDisplay)
       set_notes_sort(notesSort)
@@ -232,6 +233,7 @@ export function App() {
       set_ai_source(aiSource)
       set_sidebar_visible(sidebarVisible)
       set_ai_panel_open(aiPanelOpen)
+      set_meta_store(metaStore)
       for (const path of openFiles) await open_path(path)
       if (launchFiles.length > 0) {
         for (const path of launchFiles) await open_path(path)
@@ -1120,6 +1122,11 @@ export function App() {
           set_ai_source(source)
           void invoke('set_ai_executor', { executor })
           void invoke('set_ai_source', { source })
+        }}
+        metaStore={meta_store}
+        onChangeMetaStore={(store) => {
+          set_meta_store(store)
+          void invoke('set_meta_store', { store }).then(() => set_refresh_token((t) => t + 1))
         }}
         onClose={() => set_settings_open(false)}
       />

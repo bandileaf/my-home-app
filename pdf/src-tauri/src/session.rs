@@ -47,18 +47,11 @@ pub struct Session {
     pub sidebar_visible: Option<bool>,
     #[serde(default)]
     pub ai_panel_open: Option<bool>,
-    // When true (the default), the AI panel's Keep/Outline data is written to
-    // a <file>.meta sidecar next to the PDF instead of into the PDF itself.
-    // See the comment this module writes above the field in session.toml for
-    // why the default is conservative.
+    // "embedded" (default) keeps marks, notes and the AI panel's data in one
+    // attachment inside the PDF; "standard" writes real PDF annotations and
+    // page objects (the AI data still goes to attachments).
     #[serde(default)]
-    pub readonly_file: Option<bool>,
-    // When true (the default), the pencil/highlighter/bookmark/sticky-note
-    // tools write to the same <file>.meta sidecar instead of into the PDF
-    // (readonly_file only ever covered AI Keep/Outline). See the comment
-    // this module writes above the field in session.toml for why.
-    #[serde(default)]
-    pub meta_all_record: Option<bool>,
+    pub meta_store: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -92,14 +85,8 @@ pub fn load_or_init(path: &Path) -> Session {
     fresh
 }
 
-// Explains readonly_file/meta_all_record directly in session.toml, since
-// serde/toml serialization carries no Rust doc-comments into the file it
-// writes. Both default true while pdfium's Save re-encodes the whole PDF and
-// has been seen to corrupt pages; these notes exist until that's fixed
-// upstream or someone deliberately accepts the risk by setting one to false.
 const FIELD_COMMENTS: &[(&str, &str)] = &[
-    ("readonly_file", "# readonly_file = true keeps the original PDF untouched (AI Keep/Outline data goes to\n# a <file>.meta sidecar instead); set to false to write directly into the PDF again.\n# Default true because pdfium's Save fully re-encodes the file and has been seen to\n# corrupt pages — flip this only once that's fixed, or you've decided the risk is OK.\n"),
-    ("meta_all_record", "# meta_all_record = true keeps pencil/highlighter/bookmark/sticky-note data out of\n# the PDF too (same <file>.meta sidecar); set to false to write them into the PDF\n# again. Same reason and same default as readonly_file, just a wider set of tools.\n"),
+    ("meta_store", "# meta_store = \"embedded\" keeps sticky notes, bookmarks, highlights, pencil strokes and the\n# AI panel's data together in one attachment inside the PDF (appended without\n# rewriting the existing pages); \"standard\" writes real PDF annotations and page\n# objects instead, which rewrites the whole file on Save.\n"),
 ];
 
 pub fn save(path: &Path, session: &Session) {

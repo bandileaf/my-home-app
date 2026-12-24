@@ -1338,3 +1338,6 @@ button { cursor: pointer; }
   opacity: 0.92;
   color: var(--pdf-text);
 }
+
+.pdf-settings-radio { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.4; cursor: pointer; }
+.pdf-settings-radio input { margin-top: 2px; flex: none; }

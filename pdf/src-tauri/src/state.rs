@@ -1,9 +1,10 @@
 use family_pdf_core::{Document, SearchMatch};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use crate::{session, system};
+use crate::sidecar::SidecarData;
 
 // Keyed by path so each tab can keep its own independent Document open.
 pub struct AppState {
@@ -39,15 +40,10 @@ pub struct AppState {
     // refresh-on-toggle, write-on-close, restore-on-launch pattern.
     pub sidebar_visible: Mutex<bool>,
     pub ai_panel_open: Mutex<bool>,
-    // When true (default), the AI panel's Keep/Outline commands read/write a
-    // <file>.meta sidecar instead of touching the PDF's attachments at all —
-    // see session.rs for why. No Settings UI; this is a deliberate manual
-    // session.toml edit.
-    pub readonly_file: Mutex<bool>,
-    // Same idea as readonly_file, for the pencil/highlighter/bookmark/
-    // sticky-note commands instead of AI Keep/Outline. Independent flag —
-    // see session.rs.
-    pub meta_all_record: Mutex<bool>,
+    pub embedded_meta: Mutex<bool>,
+    pub meta_cache: Mutex<HashMap<String, SidecarData>>,
+    pub meta_dirty: Mutex<HashSet<String>>,
+    pub pdf_dirty: Mutex<HashSet<String>>,
 }
 
 // Wraps a "search the whole document set" result grouped by document — used

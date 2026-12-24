@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use crate::state::AS;
 use crate::sidecar;
+use crate::meta_store;
 
 // x/y are in that page's own PDF coordinates (rotation not applied) — the
 // frontend inverts whatever rotation/dpi it's currently viewing at before
@@ -13,16 +14,16 @@ use crate::sidecar;
 pub async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, text: String, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let meta_all_record = *state.meta_all_record.lock().unwrap();
+    let embedded_meta = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        if meta_all_record {
+        if embedded_meta {
             let (left, bottom) = doc.clamp_mark_bounds(page_index, x, y).map_err(|e| e.to_string())?;
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             data.annotations.push(sidecar::SidecarAnnotation {
                 id: sidecar::new_id(),
                 page_index,
@@ -32,7 +33,7 @@ pub async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, te
                 y_pt: bottom,
                 created_at: Some(chrono::Utc::now().timestamp()),
             });
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         } else {
             doc.add_text_annotation(page_index, x, y, &text).map_err(|e| e.to_string())
         }
@@ -56,13 +57,13 @@ pub async fn add_sticky_note(path: String, page_index: usize, x: f32, y: f32, te
 pub async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>) -> Result<String, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let meta_all_record = *state.meta_all_record.lock().unwrap();
+    let embedded_meta = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        if meta_all_record {
+        if embedded_meta {
             let text = doc.line_text_near(page_index, y).map_err(|e| e.to_string())?;
             let width_pt = doc.page_size(page_index).map_err(|e| e.to_string())?.width;
             // Same "icon at the right edge of this line" placement as the
@@ -70,7 +71,7 @@ pub async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>
             // so add_text_annotation's own clamp pins it to the right edge.
             let (left, bottom) = doc.clamp_mark_bounds(page_index, width_pt, y).map_err(|e| e.to_string())?;
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             data.annotations.push(sidecar::SidecarAnnotation {
                 id: sidecar::new_id(),
                 page_index,
@@ -80,7 +81,7 @@ pub async fn add_bookmark(path: String, page_index: usize, y: f32, state: AS<'_>
                 y_pt: bottom,
                 created_at: Some(chrono::Utc::now().timestamp()),
             });
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())?;
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())?;
             Ok(text)
         } else {
             doc.add_bookmark(page_index, y).map_err(|e| e.to_string())
@@ -109,19 +110,19 @@ pub async fn add_highlight(
 ) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let meta_all_record = *state.meta_all_record.lock().unwrap();
+    let embedded_meta = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        if meta_all_record {
+        if embedded_meta {
             // Same per-line narrowing add_highlight itself does, without
             // touching the page at all.
             let found = doc.text_line_rects_in_rect(page_index, (left, bottom, right, top)).map_err(|e| e.to_string())?;
             let rects = if found.is_empty() { vec![(left, bottom, right, top)] } else { found };
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             data.marks.push(sidecar::SidecarMark {
                 id: sidecar::new_id(),
                 page_index,
@@ -132,7 +133,7 @@ pub async fn add_highlight(
                 width_pt: None,
                 created_at: Some(chrono::Utc::now().timestamp()),
             });
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         } else {
             doc.add_highlight(page_index, (left, bottom, right, top), color).map_err(|e| e.to_string())
         }
@@ -159,18 +160,18 @@ pub async fn add_drawing(
 ) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
-    let meta_all_record = *state.meta_all_record.lock().unwrap();
+    let embedded_meta = meta_store::is_embedded(&state);
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if meta_all_record {
+        if embedded_meta {
             // Same length check core::Document::add_drawing itself makes —
             // no need to touch the page at all, a stroke is pure geometry.
             if points.len() < 2 {
                 return Err("Not enough points to draw".to_string());
             }
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             data.marks.push(sidecar::SidecarMark {
                 id: sidecar::new_id(),
                 page_index,
@@ -181,7 +182,7 @@ pub async fn add_drawing(
                 width_pt: Some(width_pt),
                 created_at: Some(chrono::Utc::now().timestamp()),
             });
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         } else {
             let guard = state.docs.lock().unwrap();
             let doc = guard.get(&path_for_task).ok_or("No document is open")?;
@@ -207,13 +208,13 @@ pub async fn list_highlights(path: String, page_index: usize, state: AS<'_>) -> 
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
         let mut list = doc.list_highlights(page_index);
-        // Sidecar-backed marks (meta_all_record) are always merged in after
+        // Sidecar-backed marks (embedded_meta) are always merged in after
         // the legacy ones, regardless of the flag's current value — it only
         // ever controls where a *new* highlight/stroke is written, not which
         // existing ones are visible. highlight_index continuing from the
         // legacy count keeps the same "position in this call's own list, not
         // a stable id" contract delete_highlight already relies on.
-        let sidecar_data = sidecar::read(std::path::Path::new(&path));
+        let sidecar_data = meta_store::read(&state, std::path::Path::new(&path));
         for mark in sidecar_data.marks.iter().filter(|m| m.page_index == page_index) {
             let (left_pt, bottom_pt, right_pt, top_pt) = mark.bounds();
             let highlight_index = list.len();
@@ -243,10 +244,11 @@ pub async fn delete_highlight(path: String, page_index: usize, highlight_index: 
         // same way, by recomputing the legacy count.
         let legacy_count = doc.list_highlights(page_index).len();
         if highlight_index < legacy_count {
+            meta_store::mark_pdf_dirty(&state, &path_for_task);
             doc.delete_highlight(page_index, highlight_index).map_err(|e| e.to_string())
         } else {
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             let target = highlight_index - legacy_count;
             let real_index = data
                 .marks
@@ -257,7 +259,7 @@ pub async fn delete_highlight(path: String, page_index: usize, highlight_index: 
                 .map(|(i, _)| i)
                 .ok_or_else(|| "No highlight at that index".to_string())?;
             data.marks.remove(real_index);
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         }
     })
     .await
@@ -288,6 +290,7 @@ pub async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, s
             doc.delete_object_at(page_index, x, y).map_err(|e| e.to_string())?
         };
         if hit {
+            meta_store::mark_pdf_dirty(&state, &path_for_task);
             return Ok(true);
         }
         // Not a legacy hit — fall back to a sidecar-backed mark on this page,
@@ -295,7 +298,7 @@ pub async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, s
         // (most recently added) first.
         const CLICK_TOLERANCE_PT: f32 = 3.0;
         let pdf_path = std::path::Path::new(&path_for_task);
-        let mut data = sidecar::read(pdf_path);
+        let mut data = meta_store::read(&state, pdf_path);
         let hit_index = data
             .marks
             .iter()
@@ -315,7 +318,7 @@ pub async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, s
         match hit_index {
             Some(i) => {
                 data.marks.remove(i);
-                sidecar::write(pdf_path, &data).map_err(|e| e.to_string())?;
+                meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())?;
                 Ok(true)
             }
             None => Ok(false),
@@ -350,9 +353,10 @@ pub struct MetaMarkInfo {
 // list_highlights) by the viewer's normal render path, so a sidecar-backed
 // highlight/stroke actually shows up on screen in plain viewing too.
 #[tauri::command]
-pub async fn list_meta_marks(path: String, page_index: usize) -> Result<Vec<MetaMarkInfo>, String> {
+pub async fn list_meta_marks(path: String, page_index: usize, state: AS<'_>) -> Result<Vec<MetaMarkInfo>, String> {
+    let state = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || {
-        let data = sidecar::read(std::path::Path::new(&path));
+        let data = meta_store::read(&state, std::path::Path::new(&path));
         Ok(data
             .marks
             .into_iter()
@@ -373,7 +377,7 @@ pub async fn list_annotations(path: String, state: AS<'_>) -> Result<Vec<Annotat
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
         let mut list = doc.list_annotations();
-        // Sidecar-backed annotations (meta_all_record) are always merged in
+        // Sidecar-backed annotations (embedded_meta) are always merged in
         // after that page's legacy ones, regardless of the flag's current
         // value — same policy as list_highlights. annotation_index per page
         // continues from that page's own legacy count, in the sidecar's own
@@ -382,7 +386,7 @@ pub async fn list_annotations(path: String, state: AS<'_>) -> Result<Vec<Annotat
         for a in &list {
             *legacy_counts.entry(a.page_index).or_insert(0) += 1;
         }
-        let sidecar_data = sidecar::read(std::path::Path::new(&path));
+        let sidecar_data = meta_store::read(&state, std::path::Path::new(&path));
         for ann in &sidecar_data.annotations {
             let count = legacy_counts.entry(ann.page_index).or_insert(0);
             list.push(AnnotationInfo {
@@ -419,10 +423,11 @@ pub async fn delete_annotation(path: String, page_index: usize, annotation_index
         // half it falls in the same way, by recomputing that page's legacy count.
         let legacy_count = doc.list_annotations().into_iter().filter(|a| a.page_index == page_index).count();
         if annotation_index < legacy_count {
+            meta_store::mark_pdf_dirty(&state, &path_for_task);
             doc.delete_annotation(page_index, annotation_index).map_err(|e| e.to_string())
         } else {
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             let target = annotation_index - legacy_count;
             let real_index = data
                 .annotations
@@ -433,7 +438,7 @@ pub async fn delete_annotation(path: String, page_index: usize, annotation_index
                 .map(|(i, _)| i)
                 .ok_or_else(|| "No annotation at that index".to_string())?;
             data.annotations.remove(real_index);
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         }
     })
     .await
@@ -461,10 +466,11 @@ pub async fn update_annotation(path: String, page_index: usize, annotation_index
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
         let legacy_count = doc.list_annotations().into_iter().filter(|a| a.page_index == page_index).count();
         if annotation_index < legacy_count {
+            meta_store::mark_pdf_dirty(&state, &path_for_task);
             doc.update_annotation(page_index, annotation_index, &kind, &text).map_err(|e| e.to_string())
         } else {
             let pdf_path = std::path::Path::new(&path_for_task);
-            let mut data = sidecar::read(pdf_path);
+            let mut data = meta_store::read(&state, pdf_path);
             let target = annotation_index - legacy_count;
             let real_index = data
                 .annotations
@@ -476,7 +482,7 @@ pub async fn update_annotation(path: String, page_index: usize, annotation_index
                 .ok_or_else(|| "No annotation at that index".to_string())?;
             data.annotations[real_index].kind = kind;
             data.annotations[real_index].text = text;
-            sidecar::write(pdf_path, &data).map_err(|e| e.to_string())
+            meta_store::write(&state, pdf_path, &data).map_err(|e| e.to_string())
         }
     })
     .await
