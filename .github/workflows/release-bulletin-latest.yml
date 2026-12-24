@@ -1,0 +1,67 @@
+name: Release bulletin latest
+
+# 옛 bulletin 은 releases/latest 에서 family_bulletin.zip 을 찾는다.
+# 태그 bulletin-latest-v0.0.57 을 push 하면 bulletin 만 빌드해서 v0.0.57 릴리즈를 만들고 latest 로 표시한다.
+# v* 태그를 직접 push 하면 release.yml 이 5개 앱을 모두 빌드하므로 이 방식을 쓴다.
+# 릴리즈를 만들면서 생기는 v0.0.57 태그는 GITHUB_TOKEN 으로 만들어져 다른 워크플로를 깨우지 않는다.
+
+on:
+  push:
+    tags:
+      - 'bulletin-latest-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse tag
+        id: parse
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^bulletin-latest-v(\d+\.\d+\.\d+)$') { throw "Tag must look like bulletin-latest-v0.0.57 (got $tag)" }
+          "version=$($Matches[1])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "release tag = v$($Matches[1])"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bulletin/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bulletin/src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: bulletin
+
+      - name: Build
+        run: npm run build:exe
+        working-directory: bulletin
+
+      - name: Create release zip
+        run: |
+          New-Item -ItemType Directory -Force -Path _pkg
+          Copy-Item release\family_bulletin.exe _pkg\family_bulletin.exe
+          Compress-Archive -Path _pkg\* -DestinationPath family_bulletin.zip -Force
+          Get-ChildItem family_bulletin.zip
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.parse.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ steps.parse.outputs.version }} (bulletin)
+          files: family_bulletin.zip
+          fail_on_unmatched_files: true
+          make_latest: true
+          generate_release_notes: true

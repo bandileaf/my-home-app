@@ -32,6 +32,7 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 
 - 태그 `v<버전>`: bulletin, media, foldersize, pdf, terminal 을 모두 빌드한다 (`release.yml`). 이 릴리즈만 `latest` 가 된다.
 - 태그 `<앱>-v<버전>`: 그 앱 하나만 빌드한다. `bulletin|media|foldersize|pdf|terminal` 은 `release-app.yml`, `installer` 는 `release-installer.yml`. `latest` 로 표시하지 않는다 (옛 bulletin 이 `releases/latest` 에서 `family_bulletin.zip` 을 찾기 때문).
+- 태그 `bulletin-latest-v<버전>`: bulletin 만 빌드해 `v<버전>` 릴리즈를 만들고 `latest` 로 표시한다 (`release-bulletin-latest.yml`). 옛 bulletin 이 `releases/latest` 로 새 bulletin 을 받게 할 때만 쓴다. 버전은 현재 latest(`v0.0.56`)보다 커야 한다.
 - 앱별 릴리즈는 태그의 버전을 `package.json`, `tauri.conf.json`, `Cargo.toml` 에 넣는다. Actions 수동 실행은 빌드만 하고 올리지 않는다.
 - installer 는 앱의 `<앱>-v...` 태그가 있으면 그 중 최신을, 없으면 전체 릴리즈(`v...`)에서 최신을 쓴다. 판단 기준은 git 태그이며 앱 내부 버전은 보지 않는다.
 - bulletin 자체 업데이트: `bulletin/src-tauri/src/core/update.rs` (`hub.tag` 와 `bulletin-v*` 태그 중 최신을 비교, 없으면 알 수 없음으로 보고 업데이트). media 에는 업데이트 코드가 없다.
