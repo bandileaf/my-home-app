@@ -1,5 +1,4 @@
 use crate::document::{engine, CoreError};
-use pdfium_render::prelude::*;
 use std::path::Path;
 
 pub fn merge_documents(inputs: &[(String, Option<String>)], output: &Path) -> Result<usize, CoreError> {

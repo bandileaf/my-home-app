@@ -22,6 +22,19 @@ pub struct SidecarData {
     // record with points instead of rects.
     #[serde(default)]
     pub marks: Vec<SidecarMark>,
+    #[serde(default)]
+    pub text_boxes: Vec<SidecarTextBox>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct SidecarTextBox {
+    pub id: u32,
+    pub page_index: usize,
+    pub left_pt: f32,
+    pub top_pt: f32,
+    pub text: String,
+    pub size_pt: f32,
+    pub color: (u8, u8, u8),
 }
 
 #[derive(Serialize, Deserialize, Clone)]

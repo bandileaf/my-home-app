@@ -7,7 +7,7 @@ import type { NoteEditorState } from './components/StickyNoteLayer'
 import type { TabMenuState } from './components/TabContextMenu'
 import type { UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import type { PasswordRequest } from './components/PasswordDialog'
-import type { ActivityBarItem, AnnotationInfo, AnnotationSort, DefaultZoomMode, DocumentSearchResult, HighlightColor, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile } from './types'
+import type { ActivityBarItem, AnnotationInfo, AnnotationSort, DefaultZoomMode, DocumentSearchResult, HighlightColor, MarkDisplay, Metadata, OutlineNode, PageSize, RecentFile, TextBoxInfo, TextEdit, TextStyle } from './types'
 
 export const DEFAULT_DPI = 150
 export const ORIGINAL_DPI = 72 // "Original Size" — 1 PDF point = 1 pixel
@@ -117,6 +117,16 @@ export interface AppContext {
   set_highlight_mode: Dispatch<SetStateAction<boolean>>
   highlight_color: HighlightColor
   set_highlight_color: Dispatch<SetStateAction<HighlightColor>>
+  text_mode: boolean
+  set_text_mode: Dispatch<SetStateAction<boolean>>
+  text_boxes: TextBoxInfo[]
+  set_text_boxes: Dispatch<SetStateAction<TextBoxInfo[]>>
+  text_boxes_token: number
+  set_text_boxes_token: Dispatch<SetStateAction<number>>
+  text_edit: TextEdit | null
+  set_text_edit: Dispatch<SetStateAction<TextEdit | null>>
+  text_style: TextStyle
+  set_text_style: Dispatch<SetStateAction<TextStyle>>
   edit_mode: boolean
   set_edit_mode: Dispatch<SetStateAction<boolean>>
   erase_mode: boolean

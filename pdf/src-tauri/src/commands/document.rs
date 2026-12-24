@@ -1,5 +1,5 @@
 use base64::Engine;
-use family_pdf_core::{embed_attachment, Document, Metadata, OutlineNode, PageSize, META_ATTACHMENT_NAME};
+use family_pdf_core::{embed_attachment, extract_text_boxes, Document, Metadata, OutlineNode, PageSize, META_ATTACHMENT_NAME};
 use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;
@@ -9,6 +9,7 @@ use windows::Win32::Foundation::HWND;
 use crate::state::{AS, DocumentSearchResult};
 use crate::printing;
 use crate::meta_store;
+use crate::commands::textbox::{load_text_font, text_boxes_of, may_have_text_boxes};
 
 // Pdfium work (opening/rendering/searching) is synchronous, so leaving a
 // command plain-sync would run it on Tauri's main thread and freeze the
@@ -23,12 +24,22 @@ pub async fn open_pdf(path: String, password: Option<String>, state: AS<'_>) -> 
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let doc = Document::open(std::path::Path::new(&path_for_task), password.as_deref()).map_err(|e| e.to_string())?;
+        let bytes = std::fs::read(&path_for_task).map_err(|e| e.to_string())?;
+        let extracted = if may_have_text_boxes(&bytes) { extract_text_boxes(&bytes, password.as_deref()).ok().flatten() } else { None };
+        let (doc_bytes, adopted) = match extracted {
+            Some(found) => (found.stripped, Some(found.boxes)),
+            None => (bytes, None),
+        };
+        let doc = Document::open_bytes(doc_bytes, password.as_deref()).map_err(|e| e.to_string())?;
         let meta = doc.metadata();
         if let Some(password) = password {
             state.passwords.lock().unwrap().insert(path_for_task.clone(), password);
         }
         meta_store::load_into_cache(&state, &path_for_task, &doc);
+        if let Some(boxes) = adopted {
+            meta_store::adopt_text_boxes(&state, &path_for_task, boxes);
+            meta_store::mark_pdf_dirty(&state, &path_for_task);
+        }
         state.docs.lock().unwrap().insert(path_for_task, doc);
         Ok(meta)
     })
@@ -194,10 +205,14 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
             || state.pdf_dirty.lock().unwrap().contains(&path_for_task);
         let attachments_before = if needs_rewrite { doc.attachment_summary() } else { Vec::new() };
         if needs_rewrite {
-            if let Some(json) = meta_store::json_for(&state, &path_for_task) {
+            if let Some(json) = meta_store::json_for(&state, &path_for_task, embedded) {
                 doc.set_meta(&json).map_err(|e| e.to_string())?;
             }
-            if remove_password {
+            let boxes = if embedded { Vec::new() } else { text_boxes_of(&state, &path_for_task) };
+            if !boxes.is_empty() {
+                let font = load_text_font()?;
+                doc.save_with_text_boxes(dest_path, password.as_deref(), remove_password, &boxes, &font).map_err(|e| e.to_string())?;
+            } else if remove_password {
                 let password = password.as_deref().ok_or("This document was not opened with a password")?;
                 doc.save_without_password(dest_path, password).map_err(|e| e.to_string())?;
             } else {
@@ -206,7 +221,7 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
             state.pdf_dirty.lock().unwrap().remove(&path_for_task);
         } else {
             let meta_changed = state.meta_dirty.lock().unwrap().contains(&path_for_task);
-            match meta_store::json_for(&state, &path_for_task) {
+            match meta_store::json_for(&state, &path_for_task, true) {
                 Some(json) if meta_changed => {
                     let source = std::fs::read(&path_for_task).map_err(|e| e.to_string())?;
                     let bytes = embed_attachment(&source, None, META_ATTACHMENT_NAME, json.as_bytes()).map_err(|e| e.to_string())?;

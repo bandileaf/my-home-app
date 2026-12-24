@@ -50,6 +50,8 @@ interface ToolbarProps {
   onToggleSearch: () => void
   markDisplay: MarkDisplay
   onCycleMarkDisplay: () => void
+  textModeOn: boolean
+  onToggleTextMode: () => void
   mergeDisabled: boolean
   onOpenMerge: () => void
   highlightModeOn: boolean
@@ -80,12 +82,11 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode/Highlight/Erase/Draw/Ask AI. Add Text is icon-only and does
-// nothing when clicked. Settings' own second entry point (a button in the
+// mode/Highlight/Erase/Draw/Add Text/Ask AI. Settings' own second entry point (a button in the
 // ActivityBar) was removed earlier as a duplicate of this one; this button
 // itself was briefly action-less too, until the AI connector's settings
 // needed a home and this was revived to open that dialog.
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, mergeDisabled, onOpenMerge, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, textModeOn, onToggleTextMode, mergeDisabled, onOpenMerge, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -292,7 +293,7 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
       <span className="pdf-toolbar-sep" />
 
       <div className="pdf-toolbar-group">
-        <button className="pdf-btn" title="Add Text">
+        <button className={`pdf-btn ${textModeOn ? 'active' : ''}`} data-testid="toggle-text-mode" onClick={onToggleTextMode} title="Add Text (click on the page)">
           <Type size={16} />
         </button>
       </div>

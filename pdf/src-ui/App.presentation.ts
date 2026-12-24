@@ -8,7 +8,7 @@ const WHEEL_STEP_MS = 150
 export function use_presentation(ctx: AppContext) {
   const {
     active, handle_go_to_page, patch_doc, presentation, presentation_restore_ref, set_ai_panel_open, set_context_menu, set_draw_mode,
-    set_edit_mode, set_erase_mode, set_highlight_mode, set_note_editor, set_presentation, set_sidebar_visible,
+    set_edit_mode, set_erase_mode, set_highlight_mode, set_note_editor, set_presentation, set_sidebar_visible, set_text_mode,
   } = ctx
 
   // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS
@@ -20,6 +20,7 @@ export function use_presentation(ctx: AppContext) {
     presentation_restore_ref.current = { dpi: active.dpi, pageView: active.pageView }
     set_highlight_mode(false)
     set_edit_mode(false)
+    set_text_mode(false)
     set_erase_mode(false)
     set_draw_mode(false)
     set_context_menu(null)

@@ -169,3 +169,45 @@ export function fraction_to_page_point(
   const { u0, v0 } = unrotate_fraction(u, v, rotation)
   return { x: u0 * pageSize.width, y: pageSize.height * (1 - v0) }
 }
+
+export interface TextBoxInfo {
+  id: number
+  pageIndex: number
+  leftPt: number
+  topPt: number
+  text: string
+  sizePt: number
+  color: [number, number, number]
+}
+
+export interface TextEdit {
+  id: number | null
+  pageIndex: number
+  leftPt: number
+  topPt: number
+  text: string
+  sizePt: number
+  color: [number, number, number]
+  dirty: boolean
+}
+
+export interface TextStyle {
+  sizePt: number
+  color: [number, number, number]
+}
+
+export const TEXT_COLORS: [number, number, number][] = [
+  [0, 0, 0], [220, 38, 38], [37, 99, 235], [22, 163, 74], [234, 88, 12], [147, 51, 234],
+]
+export const TEXT_SIZE_MIN = 6
+export const TEXT_SIZE_MAX = 96
+export const TEXT_LINE_HEIGHT = 1.33
+
+export function rotate_fraction(u0: number, v0: number, rotation: number): { u: number; v: number } {
+  switch (rotation) {
+    case 90: return { u: 1 - v0, v: u0 }
+    case 180: return { u: 1 - u0, v: 1 - v0 }
+    case 270: return { u: v0, v: 1 - u0 }
+    default: return { u: u0, v: v0 }
+  }
+}

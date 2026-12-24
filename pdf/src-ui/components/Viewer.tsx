@@ -3,8 +3,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
   HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
-  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageSize,
+  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageSize, type TextBoxInfo, type TextEdit,
 } from '../types'
+import { TextBoxLayer } from './TextBoxLayer'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -79,6 +80,13 @@ interface ViewerProps {
   eraseMode: boolean
   // Pencil tool: drag anywhere on the page to draw a freehand stroke.
   drawMode: boolean
+  textMode: boolean
+  textBoxes: TextBoxInfo[]
+  textEdit: TextEdit | null
+  onTextPageClick: (info: PageContextInfo) => void
+  onTextBoxClick: (id: number) => void
+  onTextEditChange: (patch: Partial<TextEdit>) => void
+  onTextEditDelete: () => void
   penColor: string
   penWidth: number
   onPageChange: (index: number) => void
@@ -102,7 +110,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -201,7 +209,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pre
   // Toolbar's own window-level outside-click listener from closing its
   // dropdown — so this is where that conflict gets guarded against instead).
   function handle_mouse_down(e: React.MouseEvent) {
-    if (highlightMode || drawMode || eraseMode || !pannable || e.button !== 0) return
+    if (highlightMode || drawMode || eraseMode || textMode || !pannable || e.button !== 0) return
     if ((e.target as HTMLElement).closest('.pdf-highlight-outline')) return
     const el = container_ref.current
     if (!el) return
@@ -509,6 +517,21 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pre
     return () => window.removeEventListener('keydown', on_key)
   }, [editMode, selected_highlight, onDeleteHighlight])
 
+  function handle_text_click(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    onTextPageClick({
+      pageIndex: idx,
+      u: (e.clientX - rect.left) / rect.width,
+      v: (e.clientY - rect.top) / rect.height,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pageRight: rect.right,
+      imageDataUrl: null,
+    })
+  }
+
   function handle_page_context_menu(e: React.MouseEvent<HTMLElement>, idx: number) {
     e.preventDefault()
     const rect = e.currentTarget.getBoundingClientRect()
@@ -723,10 +746,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pre
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                      onMouseDown={(e) => { if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
+                      onMouseDown={(e) => { if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
                       onMouseMove={(e) => handle_highlight_mouse_move(e, idx)}
                       onMouseLeave={handle_highlight_mouse_leave}
                     />
@@ -747,6 +770,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pre
                     </div>
                   )}
                   {render_meta_marks(idx)}
+                  {pageSize && (
+                    <TextBoxLayer
+                      pageIndex={idx} pageSize={pageSize} rotation={rotation} dpi={dpi} pageWidth={page_w} pageHeight={page_h}
+                      boxes={textBoxes} edit={textEdit} textMode={textMode}
+                      onBoxClick={onTextBoxClick} onEditChange={onTextEditChange} onEditDelete={onTextEditDelete}
+                    />
+                  )}
                   {!presentation && render_marks(idx)}
                   {drag_select && drag_select.pageIndex === idx && highlight_preview_boxes(idx, drag_select).map((box, i) => {
                     const [r, g, b] = HIGHLIGHT_COLOR_RGB[highlightColor]

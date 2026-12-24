@@ -4,6 +4,7 @@ import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
 import { MergeDialog } from './components/MergeDialog'
+import { use_textbox } from './App.textbox'
 import { make_merge } from './App.merge'
 import { AiPanel } from './components/AiPanel'
 import { Toolbar } from './components/Toolbar'
@@ -23,7 +24,7 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { PasswordDialog, type PasswordRequest } from './components/PasswordDialog'
 import { load_recent, remove_recent } from './recent'
-import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DocumentSearchResult, type HighlightColor, type MarkDisplay, PEN_WIDTHS, type RecentFile, type SearchOptions, type SearchScope } from './types'
+import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DocumentSearchResult, type HighlightColor, type MarkDisplay, PEN_WIDTHS, type RecentFile, type SearchOptions, type SearchScope, type TextBoxInfo, type TextEdit, type TextStyle } from './types'
 import { type AppContext, DEFAULT_ACTIVITY_ITEMS, DEFAULT_AI_PANEL_WIDTH, DEFAULT_DPI, DEFAULT_SIDEPANEL_WIDTH, type OpenDoc } from './App.types'
 import { dirname, doc_title, parse_custom_outline, removes_password } from './App.utils'
 import { make_activity } from './App.activity'
@@ -78,6 +79,11 @@ export function App() {
   // clicking one selects it (bold dashed outline), and Delete removes it.
   // Not persisted — always starts off, unlike Sidebar/AI panel visibility.
   const [edit_mode, set_edit_mode] = useState(false)
+  const [text_mode, set_text_mode] = useState(false)
+  const [text_boxes, set_text_boxes] = useState<TextBoxInfo[]>([])
+  const [text_boxes_token, set_text_boxes_token] = useState(0)
+  const [text_edit, set_text_edit] = useState<TextEdit | null>(null)
+  const [text_style, set_text_style] = useState<TextStyle>({ sizePt: 14, color: [0, 0, 0] })
   // Erase mode: off by default; shares edit mode's dashed-outline overlay
   // (so there's something to click), but clicking one deletes it directly —
   // no select-then-Delete-key step.
@@ -170,6 +176,16 @@ export function App() {
     set_highlight_color,
     edit_mode,
     set_edit_mode,
+    text_mode,
+    set_text_mode,
+    text_boxes,
+    set_text_boxes,
+    text_boxes_token,
+    set_text_boxes_token,
+    text_edit,
+    set_text_edit,
+    text_style,
+    set_text_style,
     erase_mode,
     set_erase_mode,
     draw_mode,
@@ -211,6 +227,9 @@ export function App() {
   const { open_path } = documents_actions
   const merge_actions = make_merge(ctx)
   const { browse_merge_output, run_merge } = merge_actions
+  const textbox_actions = use_textbox(ctx)
+  Object.assign(ctx, textbox_actions)
+  const { handle_text_box_click, handle_text_edit_change, handle_text_edit_delete, handle_text_page_click } = textbox_actions
   const tabs_actions = use_tabs(ctx)
   Object.assign(ctx, tabs_actions)
   const { handle_close_all_tabs, handle_close_doc, handle_detach_doc, handle_move_doc, handle_open } = tabs_actions
@@ -263,15 +282,17 @@ export function App() {
         markDisplay={mark_display}
         onCycleMarkDisplay={handle_cycle_mark_display}
         highlightModeOn={highlight_mode}
-        onToggleHighlightMode={() => { set_highlight_mode((v) => !v); set_draw_mode(false) }}
+        onToggleHighlightMode={() => { set_highlight_mode((v) => !v); set_draw_mode(false); set_text_mode(false) }}
         highlightColor={highlight_color}
         onChangeHighlightColor={set_highlight_color}
         editMode={edit_mode}
         onToggleEditMode={() => set_edit_mode((v) => !v)}
         eraseModeOn={erase_mode}
-        onToggleEraseMode={() => set_erase_mode((v) => !v)}
+        onToggleEraseMode={() => { set_erase_mode((v) => !v); set_text_mode(false) }}
         drawModeOn={draw_mode}
-        onToggleDrawMode={() => { set_draw_mode((v) => !v); set_highlight_mode(false) }}
+        onToggleDrawMode={() => { set_draw_mode((v) => !v); set_highlight_mode(false); set_text_mode(false) }}
+        textModeOn={text_mode}
+        onToggleTextMode={() => { set_text_mode((v) => !v); set_highlight_mode(false); set_draw_mode(false); set_erase_mode(false); set_edit_mode(false) }}
         penColor={pen_color}
         onChangePenColor={set_pen_color}
         penWidth={pen_width}
@@ -379,6 +400,13 @@ export function App() {
               editMode={edit_mode}
               eraseMode={erase_mode}
               drawMode={draw_mode}
+              textMode={text_mode}
+              textBoxes={text_boxes}
+              textEdit={text_edit}
+              onTextPageClick={handle_text_page_click}
+              onTextBoxClick={handle_text_box_click}
+              onTextEditChange={handle_text_edit_change}
+              onTextEditDelete={handle_text_edit_delete}
               penColor={pen_color}
               penWidth={pen_width}
               onPageChange={(index) => handle_page_change(active.path, index)}

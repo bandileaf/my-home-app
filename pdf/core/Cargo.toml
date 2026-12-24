@@ -11,3 +11,4 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "1"
 regex = "1"
 chrono = "0.4"
+ttf-parser = "0.25"

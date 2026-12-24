@@ -238,13 +238,17 @@ pub struct HighlightInfo {
 }
 
 pub struct Document {
-    inner: PdfDocument<'static>,
+    pub(crate) inner: PdfDocument<'static>,
     highlights: Mutex<HashMap<usize, Vec<HighlightRecord>>>,
 }
 
 impl Document {
     pub fn open(path: &Path, password: Option<&str>) -> Result<Self, CoreError> {
         let bytes = std::fs::read(path).map_err(|e| CoreError::Open(e.to_string()))?;
+        Self::open_bytes(bytes, password)
+    }
+
+    pub fn open_bytes(bytes: Vec<u8>, password: Option<&str>) -> Result<Self, CoreError> {
         let inner = engine()
             .load_pdf_from_byte_vec(bytes, password)
             .map_err(|e| match e {

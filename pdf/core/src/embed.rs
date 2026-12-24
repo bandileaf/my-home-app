@@ -9,9 +9,9 @@ const SAVE_INCREMENTAL: FPDF_DWORD = 1;
 const SAVE_REMOVE_SECURITY: FPDF_DWORD = 3;
 
 #[repr(C)]
-struct ByteSink {
-    base: FPDF_FILEWRITE,
-    bytes: Vec<u8>,
+pub(crate) struct ByteSink {
+    pub(crate) base: FPDF_FILEWRITE,
+    pub(crate) bytes: Vec<u8>,
 }
 
 unsafe extern "C" fn write_sink_block(this: *mut FPDF_FILEWRITE, data: *const c_void, size: c_ulong) -> std::ffi::c_int {
@@ -21,7 +21,7 @@ unsafe extern "C" fn write_sink_block(this: *mut FPDF_FILEWRITE, data: *const c_
     1
 }
 
-fn new_sink() -> ByteSink {
+pub(crate) fn new_sink() -> ByteSink {
     ByteSink { base: FPDF_FILEWRITE { version: 1, WriteBlock: Some(write_sink_block) }, bytes: Vec::new() }
 }
 
