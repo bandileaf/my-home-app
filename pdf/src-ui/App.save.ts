@@ -60,7 +60,7 @@ export function make_save(ctx: AppContext) {
     if (active) save_as_with_prompt(active.path)
   }
 
-  // Restores "Save Image As.../Copy Image/Copy Image Link", which WebView2
+  // Restores "Save Image As.../Copy Image", which WebView2
   // used to show on an <img> right-click, as our own menu items — shown
   // together with the sticky-note menu.
   async function handle_save_image_as() {
@@ -77,6 +77,21 @@ export function make_save(ctx: AppContext) {
     }
   }
 
+  async function handle_save_page_pdf() {
+    if (!context_menu || !active) return
+    const page_index = context_menu.pageIndex
+    const path = active.path
+    set_context_menu(null)
+    const default_path = path.replace(/\.pdf$/i, '') + `_p${page_index + 1}.pdf`
+    const dest = await save({ defaultPath: default_path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
+    if (!dest) return
+    try {
+      await invoke('save_page_pdf', { path, pageIndex: page_index, dest })
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   async function handle_copy_image() {
     if (!context_menu?.imageDataUrl) return
     const data_url = context_menu.imageDataUrl
@@ -85,12 +100,5 @@ export function make_save(ctx: AppContext) {
     await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
   }
 
-  async function handle_copy_image_link() {
-    if (!context_menu?.imageDataUrl) return
-    const data_url = context_menu.imageDataUrl
-    set_context_menu(null)
-    await navigator.clipboard.writeText(data_url)
-  }
-
-  return { handle_copy_image, handle_copy_image_link, handle_print, handle_save, handle_save_as, handle_save_image_as }
+  return { handle_copy_image, handle_save_page_pdf, handle_print, handle_save, handle_save_as, handle_save_image_as }
 }

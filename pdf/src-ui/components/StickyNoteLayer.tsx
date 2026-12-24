@@ -18,7 +18,7 @@ interface StickyNoteLayerProps {
   onAddBookmark: () => void
   onSaveImageAs: () => void
   onCopyImage: () => void
-  onCopyImageLink: () => void
+  onSavePagePdf: () => void
   onCloseMenu: () => void
   noteEditor: NoteEditorState | null
   onTextChange: (text: string) => void
@@ -27,12 +27,12 @@ interface StickyNoteLayerProps {
 }
 
 // Page right-click menu. WebView2's default menu for an <img> ("Save Image
-// As/Copy Image/Copy Image Link") used to get hidden by our own menu's
+// As/Copy Image") used to get hidden by our own menu's
 // preventDefault — we rebuilt those items and merged them with "Add Sticky
 // Note". The input form appears right where it was opened from (either the
 // right-click, or a double-clicked mark/note icon).
 export function StickyNoteLayer({
-  contextMenu, onAddNote, onAddBookmark, onSaveImageAs, onCopyImage, onCopyImageLink, onCloseMenu,
+  contextMenu, onAddNote, onAddBookmark, onSaveImageAs, onCopyImage, onSavePagePdf, onCloseMenu,
   noteEditor, onTextChange, onSave, onCancel,
 }: StickyNoteLayerProps) {
   const menu_ref = useRef<HTMLDivElement>(null)
@@ -96,12 +96,13 @@ export function StickyNoteLayer({
         <div ref={menu_ref} className="pdf-context-menu" style={{ left: contextMenu.clientX, top: contextMenu.clientY }}>
           <button onClick={onAddNote}>Add Sticky Note</button>
           <button onClick={onAddBookmark}>Add Bookmark</button>
+          <div className="pdf-context-menu-sep" />
+          <button data-testid="save-page-pdf" onClick={onSavePagePdf}>Save PDF As...</button>
           {contextMenu.imageDataUrl && (
             <>
               <div className="pdf-context-menu-sep" />
               <button onClick={onSaveImageAs}>Save Image As...</button>
               <button onClick={onCopyImage}>Copy Image</button>
-              <button onClick={onCopyImageLink}>Copy Image Link</button>
             </>
           )}
         </div>

@@ -212,7 +212,7 @@ export function App() {
   const { handle_activity_move, handle_activity_reorder, handle_activity_toggle_visible } = activity_actions
   const save_actions = make_save(ctx)
   Object.assign(ctx, save_actions)
-  const { handle_copy_image, handle_copy_image_link, handle_print, handle_save, handle_save_as, handle_save_image_as } = save_actions
+  const { handle_copy_image, handle_save_page_pdf, handle_print, handle_save, handle_save_as, handle_save_image_as } = save_actions
   const annotations_actions = use_annotations(ctx)
   Object.assign(ctx, annotations_actions)
   const { handle_add_bookmark, handle_delete_annotation, handle_delete_highlight, handle_draw_selection, handle_erase_click_at, handle_highlight_selection, handle_mark_double_click, open_note_editor, save_note } = annotations_actions
@@ -455,8 +455,8 @@ export function App() {
         onAddNote={open_note_editor}
         onAddBookmark={handle_add_bookmark}
         onSaveImageAs={() => void handle_save_image_as()}
+        onSavePagePdf={() => void handle_save_page_pdf()}
         onCopyImage={() => void handle_copy_image()}
-        onCopyImageLink={() => void handle_copy_image_link()}
         onCloseMenu={() => set_context_menu(null)}
         noteEditor={note_editor}
         onTextChange={(text) => set_note_editor((prev) => (prev ? { ...prev, text } : prev))}
