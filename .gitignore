@@ -14,8 +14,8 @@ MyMusic/
 build/ffmpeg.exe
 familyhub/settings.json
 bulletin-settings.json
-Data/pdf/api_key.txt
-Data/pdf/claude_token.txt
+pdf/Data/api_key.txt
+pdf/Data/claude_token.txt
 **/src-tauri/icons/Square*Logo.png
 **/src-tauri/icons/StoreLogo.png
 **/src-tauri/icons/64x64.png

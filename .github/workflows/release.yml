@@ -114,9 +114,9 @@ jobs:
           Copy-Item release\family_foldersize.exe _foldersize\family_foldersize.exe
           Copy-Item release\family_pdf.exe        _pdf\family_pdf.exe
           Copy-Item _pdfium\bin\pdfium.dll         _pdf\Data\pdf\pdfium.dll
-          Copy-Item Data\pdf\claude_connector.py _pdf\Data\pdf\claude_connector.py
+          Copy-Item pdf\Data\claude_connector.py _pdf\Data\pdf\claude_connector.py
           Copy-Item release\family_terminal.exe   _terminal\family_terminal.exe
-          Copy-Item Data\terminal\uart.ps1         _terminal\Data\terminal\uart.ps1
+          Copy-Item terminal\Data\uart.ps1         _terminal\Data\terminal\uart.ps1
           Compress-Archive -Path _bulletin\*   -DestinationPath family_bulletin.zip   -Force
           Compress-Archive -Path _media\*      -DestinationPath family_media.zip      -Force
           Compress-Archive -Path _foldersize\* -DestinationPath family_foldersize.zip -Force

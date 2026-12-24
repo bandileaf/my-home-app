@@ -22,16 +22,16 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 | `bulletin` | `family_bulletin.exe` | `bulletin-settings.json` | 가족 게시판. 보라색 `#a78bfa` |
 | `media` | `family_media.exe` | `media-settings.json` | 음악 검색·변환. 파란색. 인덱스는 `Cache\media\`, 도구는 `Data\media\` |
 | `foldersize` | `family_foldersize.exe` | | 폴더 용량 |
-| `pdf` | `family_pdf.exe` | | PDF 뷰어. `Data\pdf\` 에 `pdfium.dll`, `session.toml`, `claude_connector.py` (zip 에 포함, 소스는 루트 `Data/pdf/`) |
-| `terminal` | `family_terminal.exe` | `terminal-settings.json` | 독립 터미널. `Data\terminal\uart.ps1` (zip 에 포함, 소스는 루트 `Data/terminal/`) |
+| `pdf` | `family_pdf.exe` | | PDF 뷰어. `Data\pdf\` 에 `pdfium.dll`, `session.toml`, `claude_connector.py` (zip 에 포함, 소스는 `pdf/Data/`) |
+| `terminal` | `family_terminal.exe` | `terminal-settings.json` | 독립 터미널. `Data\terminal\uart.ps1` (zip 에 포함, 소스는 `terminal/Data/`) |
 | `installer` | `family_installer.exe` | `installer-settings.json` | 위 앱들을 GitHub 릴리즈에서 설치·업데이트 |
 
 앱끼리 설정 파일·코드·데이터를 공유하지 않는다 (WebView 캐시 폴더만 예외). 독립성은 `.claude/agents/app-independence-checker.md` 에이전트로 검사한다.
 
-## 루트 폴더
+## Data 와 아이콘
 
-- `Data/<앱>/`: 릴리즈 zip 의 `Data\<앱>\` 로 그대로 풀리는 파일 (`Data/pdf/claude_connector.py`, `Data/terminal/uart.ps1`). 새 파일을 zip 에 넣으려면 여기 두고 두 워크플로(`release.yml`, `release-app.yml`)에 복사 줄을 추가한다. 키·토큰 파일(`api_key.txt`, `claude_token.txt`)은 `.gitignore` 로 막혀 있다.
-- `icons/<앱>/app-icon.svg`: 아이콘 원본. 앱 폴더에서 `npx tauri icon ..\icons\<앱>\app-icon.svg -o src-tauri\icons` 로 PNG·ico·icns 를 만든다. 이때 함께 생기는 `Square*Logo.png`, `StoreLogo.png`, `64x64.png`, `android/`, `ios/` 는 `.gitignore` 로 막혀 있어 올라가지 않는다. `icons/bulletin`, `icons/pdf` 의 `android/`, `ios/` 는 예전에 올라가 있던 모바일 아이콘 보관본이다.
+- `<앱>/Data/`: 그 앱의 릴리즈 zip 에 `Data\<앱>\` 로 풀리는 파일 (`pdf/Data/claude_connector.py`, `terminal/Data/uart.ps1`). 새 파일을 zip 에 넣으려면 여기 두고 두 워크플로(`release.yml`, `release-app.yml`)에 복사 줄을 추가한다. 키·토큰 파일(`api_key.txt`, `claude_token.txt`)은 `.gitignore` 로 막혀 있다.
+- 루트 `icons/<앱>/app-icon.svg`: 아이콘 원본(참고·재생성용, 빌드는 읽지 않는다. 빌드가 쓰는 것은 각 `src-tauri/icons/` 의 5개 파일). 앱 폴더에서 `npx tauri icon ..\icons\<앱>\app-icon.svg -o src-tauri\icons` 로 PNG·ico·icns 를 만든다. 이때 함께 생기는 `Square*Logo.png`, `StoreLogo.png`, `64x64.png`, `android/`, `ios/` 는 `.gitignore` 로 막혀 있어 올라가지 않는다. `icons/bulletin`, `icons/pdf` 의 `android/`, `ios/` 는 예전에 올라가 있던 모바일 아이콘 보관본이다.
 
 ## 릴리즈
 
