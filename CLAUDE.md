@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6개를 `release/` 로 빌드한다. 동작 설명은 `README.md`, bulletin 세부는 `bulletin/README.md` 와 `bulletin/bulletin.md` 를 본다.
+FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6개를 `release/` 로 빌드한다. 동작 설명은 `README.md`, bulletin 세부는 `bulletin/bulletin.md` 를 본다.
 
 ## Rules
 
