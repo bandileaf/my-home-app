@@ -32,7 +32,7 @@ pub fn run() {
     let default_ai_source = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .map(|dir| dir.join("ai_connector").join("claude_connector.py").display().to_string())
+        .map(|dir| dir.join("Data").join("pdf").join("claude_connector.py").display().to_string())
         .unwrap_or_default();
 
     system::log(&log_path, "*************** family_pdf starting ***************");

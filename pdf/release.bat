@@ -10,6 +10,6 @@ if errorlevel 1 (
   exit /b 1
 )
 
-xcopy /y /i /e "%~dp0ai_connector" "%~dp0..\release\ai_connector" >nul
+xcopy /y /i "%~dp0ai_connector\claude_connector.py" "%~dp0..\release\Data\pdf\" >nul
 
 start "" "%~dp0..\release\family_pdf.exe"

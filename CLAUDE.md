@@ -22,7 +22,7 @@ FamilyHub: 가족이 쓰는 소프트웨어 모음. Tauri v2 앱(Rust + React) 6
 | `bulletin` | `family_bulletin.exe` | `bulletin-settings.json` | 가족 게시판. 보라색 `#a78bfa` |
 | `media` | `family_media.exe` | `media-settings.json` | 음악 검색·변환. 파란색. 인덱스는 `Cache\media\`, 도구는 `Data\media\` |
 | `foldersize` | `family_foldersize.exe` | | 폴더 용량 |
-| `pdf` | `family_pdf.exe` | | PDF 뷰어. `Data\pdf\` 에 `pdfium.dll`, `session.toml`. zip 에 `ai_connector/` 포함 |
+| `pdf` | `family_pdf.exe` | | PDF 뷰어. `Data\pdf\` 에 `pdfium.dll`, `session.toml`, `claude_connector.py` (zip 에 포함, 소스는 `pdf/ai_connector/`) |
 | `terminal` | `family_terminal.exe` | `terminal-settings.json` | 독립 터미널 |
 | `installer` | `family_installer.exe` | `installer-settings.json` | 위 앱들을 GitHub 릴리즈에서 설치·업데이트 |
 

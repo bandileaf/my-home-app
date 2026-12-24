@@ -95,9 +95,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path "_pkg"
           Copy-Item "release\family_$app.exe" "_pkg\family_$app.exe"
           if ($app -eq 'pdf') {
-            New-Item -ItemType Directory -Force -Path "_pkg\ai_connector", "_pkg\Data\pdf"
+            New-Item -ItemType Directory -Force -Path "_pkg\Data\pdf"
             Copy-Item _pdfium\bin\pdfium.dll _pkg\Data\pdf\pdfium.dll
-            Copy-Item pdf\ai_connector\claude_connector.py _pkg\ai_connector\claude_connector.py
+            Copy-Item pdf\ai_connector\claude_connector.py _pkg\Data\pdf\claude_connector.py
           }
           Compress-Archive -Path _pkg\* -DestinationPath "family_$app.zip" -Force
           Get-ChildItem "family_$app.zip"
