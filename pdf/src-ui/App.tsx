@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
@@ -22,8 +19,8 @@ import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { PasswordDialog, type PasswordRequest } from './components/PasswordDialog'
-import { load_recent, push_recent, remove_recent } from './recent'
-import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DocumentSearchResult, type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, PEN_WIDTHS, type PageSize, type RecentFile, type SearchOptions, type SearchScope } from './types'
+import { load_recent, remove_recent } from './recent'
+import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DocumentSearchResult, type HighlightColor, type MarkDisplay, PEN_WIDTHS, type RecentFile, type SearchOptions, type SearchScope } from './types'
 import { type AppContext, DEFAULT_ACTIVITY_ITEMS, DEFAULT_AI_PANEL_WIDTH, DEFAULT_DPI, DEFAULT_SIDEPANEL_WIDTH, type OpenDoc } from './App.types'
 import { dirname, doc_title, parse_custom_outline, removes_password } from './App.utils'
 import { make_activity } from './App.activity'
@@ -31,6 +28,9 @@ import { use_annotations } from './App.annotations'
 import { make_save } from './App.save'
 import { use_presentation } from './App.presentation'
 import { use_view } from './App.view'
+import { use_documents } from './App.documents'
+import { use_session } from './App.session'
+import { use_tabs } from './App.tabs'
 import './pdf.css'
 
 export function App() {
@@ -93,46 +93,6 @@ export function App() {
   const active = docs.find((d) => d.path === active_path) ?? null
 
   useEffect(() => { set_recent(load_recent()) }, [])
-
-  // Pulls the tabs that were open in the last session (session.toml) once on
-  // startup, opens them all in order, and restores whichever one was active
-  // (open_path makes each file active as it opens, so we need to override
-  // that once more at the end).
-  useEffect(() => {
-    invoke<{
-      openFiles: string[]; launchFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
-      notesSort: AnnotationSort; bookmarksSort: AnnotationSort
-      lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
-      sidebarVisible: boolean; aiPanelOpen: boolean; metaStore: MetaStore
-    }>('take_startup_state').then(async ({
-      openFiles, launchFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
-      sidebarVisible, aiPanelOpen, metaStore,
-    }) => {
-      set_mark_display(markDisplay)
-      set_notes_sort(notesSort)
-      set_bookmarks_sort(bookmarksSort)
-      set_last_open_dir(lastOpenDir)
-      if (activityBar.length > 0) set_activity_items(activityBar)
-      set_ai_executor(aiExecutor)
-      set_ai_source(aiSource)
-      set_sidebar_visible(sidebarVisible)
-      set_ai_panel_open(aiPanelOpen)
-      set_meta_store(metaStore)
-      for (const path of openFiles) await open_path(path)
-      if (launchFiles.length > 0) {
-        for (const path of launchFiles) await open_path(path)
-      } else if (activeFile) {
-        set_active_path(activeFile)
-      }
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Tells the backend whenever tab state (open file order + active tab)
-  // changes, so that copy gets written into session.toml on close.
-  useEffect(() => {
-    void invoke('set_session_tabs', { openFiles: docs.map((d) => d.path), activeFile: active_path })
-  }, [docs, active_path])
 
   function patch_doc(path: string, patch: Partial<OpenDoc>) {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
@@ -237,197 +197,14 @@ export function App() {
   const presentation_actions = use_presentation(ctx)
   Object.assign(ctx, presentation_actions)
   const { handle_toggle_presentation, update_ai_panel_open, update_sidebar_visible } = presentation_actions
-
-  function ask_password(path: string, wrong: boolean): Promise<string | null> {
-    const run = () => new Promise<string | null>((resolve) => {
-      set_password_request({
-        path,
-        wrong,
-        resolve: (password) => { set_password_request(null); resolve(password) },
-      })
-    })
-    const next = password_chain.current.then(run, run)
-    password_chain.current = next
-    return next
-  }
-
-  async function open_with_password(path: string): Promise<{ meta: Metadata; locked: boolean } | null> {
-    let password: string | null = null
-    for (;;) {
-      try {
-        const meta = await invoke<Metadata>('open_pdf', { path, password })
-        return { meta, locked: password !== null }
-      } catch (e) {
-        const message = String(e)
-        const required = message.includes('PASSWORD_REQUIRED')
-        const incorrect = message.includes('PASSWORD_INCORRECT')
-        if (!required && !incorrect) throw e
-        password = await ask_password(path, incorrect)
-        if (password === null) return null
-      }
-    }
-  }
-
-  // If the file is already open, just activate that tab; otherwise open a new
-  // one — dropping another file in also keeps existing tabs and adds to them.
-  const open_path = useCallback(async (target_path: string) => {
-    if (docs.some((d) => d.path === target_path)) {
-      set_active_path(target_path)
-      set_panel('pages')
-      return
-    }
-    try {
-      const opened = await open_with_password(target_path)
-      if (!opened) return
-      const m = opened.meta
-      const new_doc: OpenDoc = {
-        path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
-        dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
-        error: null, outline: null, outlineIsCustom: false, modified: false,
-        locked: opened.locked, keepLock: true, unlockSaved: false,
-      }
-      set_docs((prev) => [...prev, new_doc])
-      set_active_path(target_path)
-      set_panel('pages')
-      set_recent(push_recent(target_path))
-      // A document with no bookmarks (outline) at all leaves the Index panel
-      // looking empty, so default to the immediately-useful page thumbnails
-      // instead — unless a custom outline (AI panel's OUTLINE button) was
-      // saved for this document in an earlier session, in which case that
-      // stands in for the missing real one.
-      invoke<OutlineNode[]>('get_outline', { path: target_path })
-        .then(async (outline) => {
-          if (outline.length === 0) {
-            const custom = await invoke<string | null>('get_custom_outline', { path: target_path }).catch(() => null)
-            if (custom) {
-              patch_doc(target_path, { outline: parse_custom_outline(custom), outlineIsCustom: true })
-              return
-            }
-          }
-          patch_doc(target_path, { outline, outlineIsCustom: false })
-          if (outline.length === 0) set_panel('thumbnails')
-        })
-        .catch(() => {
-          patch_doc(target_path, { outline: [], outlineIsCustom: false })
-          set_panel('thumbnails')
-        })
-      // We don't compute the default zoom (Fit Page) here — for a document
-      // that's just now opening, the Viewer hasn't measured the viewport yet,
-      // so viewport_size may still be 0, and applying it as-is would freeze
-      // us at a fixed dpi. Instead we only store pageSize, and let the effect
-      // below react once viewport_size actually arrives (safe against timing).
-      invoke<PageSize>('get_page_size', { path: target_path, pageIndex: 0 })
-        .then((pageSize) => patch_doc(target_path, { pageSize }))
-        .catch((e) => patch_doc(target_path, { error: String(e) }))
-    } catch (e) {
-      // If the document fails to open, don't create a tab at all — report it
-      // via a toast instead of stuffing the error into some unrelated tab.
-      set_toast(String(e))
-    }
-  }, [docs, active_path])
-
-  // Dropping any number of PDF files on the window opens them all as new tabs.
-  useEffect(() => {
-    const unsub = getCurrentWebview().onDragDropEvent((event) => {
-      if (event.payload.type !== 'drop') return
-      for (const p of event.payload.paths) {
-        if (p.toLowerCase().endsWith('.pdf')) void open_path(p)
-      }
-    })
-    return () => { unsub.then((f) => f()) }
-  }, [open_path])
-
-  // Sent when another process hands this one a PDF path to open (e.g. a
-  // second instance launched by double-clicking a file, or "Open with").
-  useEffect(() => {
-    const unsub_open_path = listen<string>('menu-open-path', (e) => { void open_path(e.payload) })
-    return () => { unsub_open_path.then((f) => f()) }
-  }, [open_path])
-
-  // The window's close button (and Alt+F4) is held off on the Rust side
-  // (prevent_close) until this fires back a decision — if nothing's unsaved,
-  // confirm immediately; otherwise ask, and only confirm once that's resolved.
-  useEffect(() => {
-    const unsub = listen('close-requested', () => {
-      const dirty = docs_ref.current.filter((d) => d.modified)
-      if (dirty.length === 0) {
-        void invoke('confirm_close')
-        return
-      }
-      set_unsaved_prompt({
-        message: `${dirty.length} document${dirty.length === 1 ? ' has' : 's have'} unsaved changes. Save before closing?`,
-        saveLabel: 'Save All & Close',
-        discardLabel: 'Discard & Close',
-        onSave: () => {
-          Promise.all(dirty.map((d) => invoke('save_pdf', { path: d.path, dest: null, removePassword: removes_password(d) })))
-            .then(() => { for (const d of dirty) patch_doc(d.path, { modified: false, unlockSaved: removes_password(d) }) })
-            .catch((e) => set_toast(String(e)))
-            .finally(() => void invoke('confirm_close'))
-        },
-        onDiscard: () => void invoke('confirm_close'),
-      })
-    })
-    return () => { unsub.then((f) => f()) }
-  }, [])
-
-  async function handle_open() {
-    const picked = await open({
-      filters: [{ name: 'PDF', extensions: ['pdf'] }],
-      defaultPath: last_open_dir ?? undefined,
-    }).catch(() => null)
-    if (typeof picked !== 'string') return
-    const dir = dirname(picked)
-    set_last_open_dir(dir)
-    void invoke('set_last_open_dir', { dir })
-    await open_path(picked)
-  }
-
-  function handle_close_doc(path: string) {
-    void invoke('close_pdf', { path })
-    set_docs((prev) => {
-      const next = prev.filter((d) => d.path !== path)
-      if (active_path === path) set_active_path(next.length > 0 ? next[next.length - 1].path : null)
-      return next
-    })
-    set_search_results(null)
-  }
-
-  function handle_move_doc(path: string, target_path: string) {
-    set_docs((prev) => {
-      const from = prev.findIndex((d) => d.path === path)
-      const to = prev.findIndex((d) => d.path === target_path)
-      if (from < 0 || to < 0 || from === to) return prev
-      const next = [...prev]
-      const [moved] = next.splice(from, 1)
-      next.splice(to, 0, moved)
-      return next
-    })
-  }
-
-  async function handle_detach_doc(path: string) {
-    const doc = docs.find((d) => d.path === path)
-    if (!doc) return
-    if (doc.modified) {
-      set_toast(`${doc_title(doc)} has unsaved changes, so it was not moved to a new window. Save it first.`)
-      return
-    }
-    try {
-      await invoke('detach_tab', { path })
-    } catch (e) {
-      set_toast(`Could not open ${doc_title(doc)} in a new window: ${e}`)
-      return
-    }
-    handle_close_doc(path)
-  }
-
-  function handle_close_all_tabs() {
-    set_docs((prev) => {
-      for (const d of prev) void invoke('close_pdf', { path: d.path })
-      return []
-    })
-    set_active_path(null)
-    set_search_results(null)
-  }
+  const documents_actions = use_documents(ctx)
+  Object.assign(ctx, documents_actions)
+  const { open_path } = documents_actions
+  const tabs_actions = use_tabs(ctx)
+  Object.assign(ctx, tabs_actions)
+  const { handle_close_all_tabs, handle_close_doc, handle_detach_doc, handle_move_doc, handle_open } = tabs_actions
+  const session_actions = use_session(ctx)
+  Object.assign(ctx, session_actions)
 
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
     if (!query.trim()) { set_search_results(null); return }
