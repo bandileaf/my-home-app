@@ -343,7 +343,7 @@ export function App() {
               onClose={handle_close_doc}
               onContextMenu={(path, clientX, clientY) => set_tab_menu({ path, clientX, clientY })}
               onMove={handle_move_doc}
-              onDetach={(path) => void handle_detach_doc(path)}
+              onDetach={handle_detach_doc}
             />
           )}
           {active ? (

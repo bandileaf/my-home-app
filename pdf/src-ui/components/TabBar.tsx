@@ -16,7 +16,7 @@ interface TabBarProps {
   onClose: (path: string) => void
   onContextMenu: (path: string, clientX: number, clientY: number) => void
   onMove: (path: string, targetPath: string) => void
-  onDetach: (path: string) => void
+  onDetach: (path: string) => void | Promise<void>
 }
 
 interface DragState {
@@ -37,8 +37,17 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu, onM
   const stopDrag = useRef<(() => void) | null>(null)
   const suppressClick = useRef(false)
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [detaching, setDetaching] = useState<string | null>(null)
+  const outside = drag?.out ?? false
 
   useEffect(() => () => stopDrag.current?.(), [])
+
+  useEffect(() => {
+    if (!outside) return
+    const previous = document.body.style.cursor
+    document.body.style.cursor = 'alias'
+    return () => { document.body.style.cursor = previous }
+  }, [outside])
 
   const start_drag = (e: ReactPointerEvent, path: string) => {
     suppressClick.current = false
@@ -75,7 +84,8 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu, onM
       if (!state) { finish(); return }
       if (state.out) {
         finish()
-        onDetach(path)
+        setDetaching(path)
+        void Promise.resolve(onDetach(path)).finally(() => setDetaching(null))
         return
       }
       const { to } = state
@@ -95,11 +105,11 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu, onM
     if (!drag) return undefined
     if (tab.path === drag.path) {
       return {
-        transform: `translate(${drag.dx}px, ${drag.dy}px)`,
         zIndex: 2,
         position: 'relative',
-        opacity: drag.out ? 0.6 : 1,
-        transition: drag.settling ? 'transform 180ms ease' : 'none',
+        transform: `translate(${drag.dx}px, ${drag.dy}px) scale(${drag.out ? 0.92 : 1})`,
+        opacity: drag.out ? 0.5 : 1,
+        transition: drag.settling ? 'transform 180ms ease' : 'opacity 120ms ease',
       }
     }
     let shift = 0
@@ -114,7 +124,7 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu, onM
         <div
           key={tab.path}
           data-testid={`tab-item-${index}`}
-          className={`pdf-tab ${tab.path === activePath ? 'pdf-tab-active' : ''}`}
+          className={`pdf-tab ${tab.path === activePath ? 'pdf-tab-active' : ''} ${tab.path === detaching ? 'pdf-tab-detaching' : ''}`}
           title={tab.path}
           style={tab_style(tab, index)}
           onPointerDown={(e) => start_drag(e, tab.path)}
@@ -128,6 +138,11 @@ export function TabBar({ tabs, activePath, onSelect, onClose, onContextMenu, onM
           </button>
         </div>
       ))}
+      {outside && (
+        <div className="pdf-detach-overlay" data-testid="detach-overlay">
+          <span className="pdf-detach-label">Release to open in a new window</span>
+        </div>
+      )}
     </div>
   )
 }
