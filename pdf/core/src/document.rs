@@ -396,6 +396,14 @@ impl Document {
     // reopens the just-saved file and passes it here to log whether that
     // happened, so there's evidence next time instead of guessing. Returns
     // the first page index that no longer loads, if any.
+    pub fn attachment_summary(&self) -> Vec<(String, usize)> {
+        self.inner
+            .attachments()
+            .iter()
+            .map(|a| (a.name(), a.save_to_bytes().map(|b| b.len()).unwrap_or(0)))
+            .collect()
+    }
+
     pub fn find_unloadable_page(&self) -> Option<usize> {
         (0..self.page_count()).find(|&i| self.page_at(i).is_err())
     }

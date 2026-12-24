@@ -192,6 +192,7 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
             || remove_password
             || password.is_some()
             || state.pdf_dirty.lock().unwrap().contains(&path_for_task);
+        let attachments_before = if needs_rewrite { doc.attachment_summary() } else { Vec::new() };
         if needs_rewrite {
             if let Some(json) = meta_store::json_for(&state, &path_for_task) {
                 doc.set_meta(&json).map_err(|e| e.to_string())?;
@@ -231,20 +232,39 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
         // (see the commit this line was added in) — reopen what was just
         // written so a repeat of that leaves evidence in the log.
         let reopen_password = if remove_password { None } else { password };
-        let unloadable = Document::open(std::path::Path::new(&dest_for_task), reopen_password.as_deref())
-            .ok()
-            .and_then(|d| d.find_unloadable_page());
-        Ok(unloadable)
+        let reopened = Document::open(std::path::Path::new(&dest_for_task), reopen_password.as_deref()).ok();
+        let unloadable = reopened.as_ref().and_then(|d| d.find_unloadable_page());
+        let attachments_after = reopened.as_ref().map(|d| d.attachment_summary()).unwrap_or_default();
+        let lost: Vec<String> = attachments_before
+            .iter()
+            .filter(|(name, _)| name != META_ATTACHMENT_NAME)
+            .filter(|(name, size)| *size == 0 || !attachments_after.iter().any(|(n, s)| n == name && s == size))
+            .map(|(name, size)| {
+                let after = attachments_after.iter().find(|(n, _)| n == name).map(|(_, s)| s.to_string()).unwrap_or_else(|| "missing".to_string());
+                format!("{name}(before {size} bytes, after {after})")
+            })
+            .collect();
+        let describe = |list: &[(String, usize)]| list.iter().map(|(n, s)| format!("{n}={s}")).collect::<Vec<_>>().join(",");
+        let summary = format!("before=[{}] after=[{}]", describe(&attachments_before), describe(&attachments_after));
+        Ok((unloadable, lost, summary))
     })
     .await
     .map_err(|e| e.to_string())?;
 
     match &result {
-        Ok(None) => log_state.log(&format!("save_pdf: 성공 path={} dest={} remove_password={}", path, dest_path, remove_password)),
-        Ok(Some(bad_page)) => log_state.log(&format!(
-            "save_pdf: 경고 path={} dest={} 저장은 성공했지만 page_index={} 부터 로드 실패 (파일 손상 의심)",
-            path, dest_path, bad_page
-        )),
+        Ok((unloadable, lost, summary)) => {
+            log_state.log(&format!("save_pdf: 첨부 확인 {}", summary));
+            match unloadable {
+                None => log_state.log(&format!("save_pdf: 성공 path={} dest={} remove_password={}", path, dest_path, remove_password)),
+                Some(bad_page) => log_state.log(&format!(
+                    "save_pdf: 경고 path={} dest={} 저장은 성공했지만 page_index={} 부터 로드 실패 (파일 손상 의심)",
+                    path, dest_path, bad_page
+                )),
+            }
+            if !lost.is_empty() {
+                log_state.log(&format!("save_pdf: 경고 path={} dest={} 첨부파일 내용 소실 의심: {}", path, dest_path, lost.join(", ")));
+            }
+        }
         Err(e) => log_state.log(&format!("save_pdf: 실패 path={} dest={} err={}", path, dest_path, e)),
     }
     result.map(|_| ())
