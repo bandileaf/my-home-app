@@ -1368,5 +1368,9 @@ button { cursor: pointer; }
   color: var(--pdf-text);
 }
 
+.pdf-modal-settings { box-sizing: border-box; width: 480px; max-width: calc(100vw - 32px); }
+.pdf-settings-hint { font-weight: normal; text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--pdf-text-dim); margin-left: 4px; }
+.pdf-settings-radio-desc { display: block; font-size: 11px; color: var(--pdf-text-dim); }
+.pdf-settings-note { font-size: 11px; color: var(--pdf-text-dim); margin-left: 24px; }
 .pdf-settings-radio { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.4; cursor: pointer; }
 .pdf-settings-radio input { margin-top: 2px; flex: none; }

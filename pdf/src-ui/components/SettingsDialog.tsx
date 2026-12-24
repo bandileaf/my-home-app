@@ -42,10 +42,10 @@ export function SettingsDialog({ open, metaStore, onChangeMetaStore, aiExecutor,
 
   return (
     <div className="pdf-modal-overlay" onClick={onClose}>
-      <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="pdf-modal pdf-modal-settings" onClick={(e) => e.stopPropagation()}>
         <div className="pdf-modal-title">Settings</div>
 
-        <div className="pdf-settings-section-title">Where notes, highlights and pencil strokes are saved</div>
+        <div className="pdf-settings-section-title">Save notes and marks in <span className="pdf-settings-hint">(applied when you press Save)</span></div>
         <div className="pdf-settings-ai-group">
           <label className="pdf-settings-radio">
             <input
@@ -56,7 +56,8 @@ export function SettingsDialog({ open, metaStore, onChangeMetaStore, aiExecutor,
               onChange={() => onChangeMetaStore('embedded')}
             />
             <span>
-              Embedded (recommended): one attachment inside the PDF, added without rewriting its pages. Applied when you press Save.
+              <b>Embedded</b> (recommended)
+              <span className="pdf-settings-radio-desc">One attachment inside the PDF; pages are not rewritten.</span>
             </span>
           </label>
           <label className="pdf-settings-radio">
@@ -68,9 +69,13 @@ export function SettingsDialog({ open, metaStore, onChangeMetaStore, aiExecutor,
               onChange={() => onChangeMetaStore('standard')}
             />
             <span>
-              Standard: real PDF annotations and page content, readable by other viewers (bookmarks show a [!mark] prefix there). Save rewrites the whole file.
+              <b>Standard</b>
+              <span className="pdf-settings-radio-desc">Real PDF annotations; other viewers can read them.</span>
             </span>
           </label>
+          {metaStore === 'standard' && (
+            <div className="pdf-settings-note">Bookmarks show a [!mark] prefix in other viewers. Save rewrites the whole file.</div>
+          )}
         </div>
 
         <div className="pdf-settings-section-title">AI connector (Ask AI panel)</div>
