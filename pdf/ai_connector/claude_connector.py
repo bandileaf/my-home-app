@@ -18,7 +18,7 @@ To configure it, do ONE of:
   1. Set ANTHROPIC_API_KEY as a normal OS environment variable (e.g.
      `setx ANTHROPIC_API_KEY sk-ant-...` in a terminal, then restart the
      app so it inherits the new value), or
-  2. Create a file named "api_key.txt" next to this script (same folder)
+  2. Create a file named "claude_token.txt" next to this script (same folder)
      containing just the key. (Not committed to source control — see the
      project's .gitignore.)
   3. Put it in D:\\workspace\\key.txt — a fixed path outside this repo
@@ -57,7 +57,7 @@ CONSOLE_KEYS_URL = "https://console.anthropic.com/settings/keys"
 
 
 KEY_FILE_CANDIDATES = [
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "claude_token.txt"),
     r"D:\workspace\key.txt",
 ]
 
@@ -101,7 +101,7 @@ def main():
         print(
             f"No Claude API key configured — opened {CONSOLE_KEYS_URL} so you can "
             "create one. Set it as the ANTHROPIC_API_KEY environment variable, or "
-            "save it to api_key.txt next to this script, then ask again.",
+            "save it to claude_token.txt next to this script, then ask again.",
             file=sys.stderr,
         )
         sys.exit(1)

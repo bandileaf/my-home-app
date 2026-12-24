@@ -15,6 +15,7 @@ build/ffmpeg.exe
 familyhub/settings.json
 bulletin-settings.json
 pdf/ai_connector/api_key.txt
+pdf/ai_connector/claude_token.txt
 bin/yt-dlp.exe
 bin/ffmpeg.exe
 bin/ffprobe.exe
