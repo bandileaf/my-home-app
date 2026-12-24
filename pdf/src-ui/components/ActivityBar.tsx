@@ -11,6 +11,8 @@ export const PANEL_TITLES: Record<SidePanelKind, string> = {
   pages: 'Outline', thumbnails: 'Thumbnails', search: 'Search', notes: 'Sticky Notes', bookmarks: 'Bookmarks', timeline: 'Timeline',
 }
 
+const DRAG_THRESHOLD_PX = 5
+
 interface ActivityBarProps {
   items: ActivityBarItem[]
   active: SidePanelKind
@@ -33,12 +35,13 @@ export function ActivityBar({ items, active, onChange, onOpen, onContextMenu, on
   const dragging_ref = useRef<SidePanelKind | null>(null)
   const moved_ref = useRef(false)
 
-  function start_drag(kind: SidePanelKind) {
+  function start_drag(kind: SidePanelKind, start_x: number, start_y: number) {
     dragging_ref.current = kind
     moved_ref.current = false
     set_dragging(kind)
 
     function on_move(e: MouseEvent) {
+      if (!moved_ref.current && Math.hypot(e.clientX - start_x, e.clientY - start_y) < DRAG_THRESHOLD_PX) return
       moved_ref.current = true
       const target = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-kind]')
       set_drag_over((target?.dataset.kind as SidePanelKind) ?? null)
@@ -79,7 +82,7 @@ export function ActivityBar({ items, active, onChange, onOpen, onContextMenu, on
             key={kind}
             data-kind={kind}
             data-testid={`activity-${kind}`}
-            onMouseDown={(e) => { if (e.button === 0) start_drag(kind) }}
+            onMouseDown={(e) => { if (e.button === 0) start_drag(kind, e.clientX, e.clientY) }}
             className={[
               'pdf-activity-btn',
               active === kind ? 'pdf-activity-active' : '',

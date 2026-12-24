@@ -101,6 +101,7 @@ interface OpenDoc {
   modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
   locked: boolean
   keepLock: boolean
+  unlockSaved: boolean
 }
 
 function removes_password(doc: OpenDoc | null | undefined): boolean {
@@ -334,7 +335,7 @@ export function App() {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
         dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
         error: null, outline: null, outlineIsCustom: false, modified: false,
-        locked: opened.locked, keepLock: true,
+        locked: opened.locked, keepLock: true, unlockSaved: false,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -410,7 +411,7 @@ export function App() {
         discardLabel: 'Discard & Close',
         onSave: () => {
           Promise.all(dirty.map((d) => invoke('save_pdf', { path: d.path, dest: null, removePassword: removes_password(d) })))
-            .then(() => { for (const d of dirty) patch_doc(d.path, { modified: false }) })
+            .then(() => { for (const d of dirty) patch_doc(d.path, { modified: false, unlockSaved: removes_password(d) }) })
             .catch((e) => set_toast(String(e)))
             .finally(() => void invoke('confirm_close'))
         },
@@ -677,7 +678,7 @@ export function App() {
       discardLabel: 'Save As without saving',
       onSave: () => {
         invoke('save_pdf', { path, dest: null, removePassword: remove_password })
-          .then(() => { patch_doc(path, { modified: false }); return save_as_path(path, remove_password) })
+          .then(() => { patch_doc(path, { modified: false, unlockSaved: remove_password }); return save_as_path(path, remove_password) })
           .catch((e) => set_toast(String(e)))
       },
       onDiscard: () => void save_as_path(path, remove_password),
@@ -691,7 +692,7 @@ export function App() {
   function handle_save() {
     if (!active) return
     invoke('save_pdf', { path: active.path, dest: null, removePassword: removes_password(active) })
-      .then(() => patch_doc(active.path, { modified: false }))
+      .then(() => patch_doc(active.path, { modified: false, unlockSaved: removes_password(active) }))
       .catch((e) => set_toast(String(e)))
   }
 
@@ -915,11 +916,11 @@ export function App() {
         onTogglePageView={handle_toggle_page_view}
         onPrint={handle_print}
         onSave={handle_save}
-        saveDisabled={!((active?.modified ?? false) || removes_password(active))}
+        saveDisabled={!((active?.modified ?? false) || (removes_password(active) && !active?.unlockSaved))}
         onSaveAs={() => void handle_save_as()}
         lockedDoc={active?.locked ?? false}
         keepLock={active?.keepLock ?? true}
-        onToggleKeepLock={() => { if (active) patch_doc(active.path, { keepLock: !active.keepLock }) }}
+        onToggleKeepLock={() => { if (active) patch_doc(active.path, { keepLock: !active.keepLock, unlockSaved: false }) }}
         presentation={presentation}
         onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}
@@ -1130,7 +1131,7 @@ export function App() {
         onSave={() => {
           if (tab_menu) {
             const path = tab_menu.path
-            invoke('save_pdf', { path, dest: null, removePassword: removes_password(docs.find((d) => d.path === path)) }).then(() => patch_doc(path, { modified: false })).catch((e) => set_toast(String(e)))
+            invoke('save_pdf', { path, dest: null, removePassword: removes_password(docs.find((d) => d.path === path)) }).then(() => patch_doc(path, { modified: false, unlockSaved: removes_password(docs.find((d) => d.path === path)) })).catch((e) => set_toast(String(e)))
           }
           set_tab_menu(null)
         }}
