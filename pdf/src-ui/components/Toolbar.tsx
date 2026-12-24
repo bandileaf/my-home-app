@@ -356,9 +356,6 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
         <button className="pdf-btn" onClick={onPrint} title="Print">
           <Printer size={16} />
         </button>
-        <button className="pdf-btn" onClick={onSave} disabled={saveDisabled} title="Save">
-          <Save size={16} />
-        </button>
         {lockedDoc && (
           <button
             data-testid="toggle-keep-password"
@@ -370,6 +367,9 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
             <KeyRound size={16} />
           </button>
         )}
+        <button className="pdf-btn" onClick={onSave} disabled={saveDisabled} title="Save">
+          <Save size={16} />
+        </button>
         <button className="pdf-btn" onClick={onSaveAs} title="Save As">
           <SaveAll size={16} />
         </button>
