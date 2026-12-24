@@ -387,6 +387,7 @@ export function App() {
               pageCount={active.meta.pageCount}
               pageSize={active.pageSize}
               dpi={active.dpi}
+              onZoom={handle_zoom}
               rotation={active.rotation}
               pageView={active.pageView}
               pageIndex={active.pageIndex}

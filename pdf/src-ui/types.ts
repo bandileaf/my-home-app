@@ -212,3 +212,6 @@ export function rotate_fraction(u0: number, v0: number, rotation: number): { u: 
     default: return { u: u0, v: v0 }
   }
 }
+export const MIN_DPI = 40
+export const MAX_DPI = 400
+export const WHEEL_ZOOM_FACTOR = 1.1

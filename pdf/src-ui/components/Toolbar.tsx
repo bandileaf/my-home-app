@@ -4,7 +4,7 @@ import {
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Combine, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
 } from 'lucide-react'
-import { PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
+import { MAX_DPI, MIN_DPI, PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
 import { useTestAction } from '../test_action'
 
 const HIGHLIGHT_COLORS: { value: HighlightColor; hex: string }[] = [
@@ -75,8 +75,6 @@ interface ToolbarProps {
   onOpenSettings: () => void
 }
 
-const MIN_DPI = 40
-const MAX_DPI = 400
 
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit

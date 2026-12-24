@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
-  HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
+  HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
   type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageSize, type TextBoxInfo, type TextEdit,
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
@@ -57,6 +57,7 @@ interface ViewerProps {
   pageCount: number
   pageSize: PageSize | null
   dpi: number
+  onZoom: (dpi: number) => void
   rotation: number
   pageView: 'single' | 'two'
   presentation: boolean
@@ -110,7 +111,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -197,6 +198,20 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pre
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    const el = container_ref.current
+    if (!el || presentation) return
+    function on_wheel(e: WheelEvent) {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      const factor = e.deltaY < 0 ? WHEEL_ZOOM_FACTOR : 1 / WHEEL_ZOOM_FACTOR
+      const next = Math.round(Math.min(MAX_DPI, Math.max(MIN_DPI, dpi * factor)))
+      if (next !== dpi) onZoom(next)
+    }
+    el.addEventListener('wheel', on_wheel, { passive: false })
+    return () => el.removeEventListener('wheel', on_wheel)
+  }, [dpi, onZoom, presentation])
 
   // Re-checks overflow whenever zoom/rotation/page view changes a row's size.
   useEffect(() => { check_overflow() }, [page_w, page_h, pages_per_row])
