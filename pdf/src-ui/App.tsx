@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
@@ -24,12 +23,14 @@ import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { PasswordDialog, type PasswordRequest } from './components/PasswordDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
-import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult, type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, PEN_WIDTHS, type PageSize, type RecentFile, type SearchOptions, type SearchScope } from './types'
-import { type AppContext, DEFAULT_ACTIVITY_ITEMS, DEFAULT_AI_PANEL_WIDTH, DEFAULT_DPI, DEFAULT_SIDEPANEL_WIDTH, MAX_AI_PANEL_WIDTH, MAX_SIDEPANEL_WIDTH, MIN_AI_PANEL_WIDTH, MIN_SIDEPANEL_WIDTH, ORIGINAL_DPI, type OpenDoc } from './App.types'
-import { compute_fit_page_dpi, compute_fit_width_dpi, dirname, doc_title, parse_custom_outline, removes_password } from './App.utils'
+import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DocumentSearchResult, type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, PEN_WIDTHS, type PageSize, type RecentFile, type SearchOptions, type SearchScope } from './types'
+import { type AppContext, DEFAULT_ACTIVITY_ITEMS, DEFAULT_AI_PANEL_WIDTH, DEFAULT_DPI, DEFAULT_SIDEPANEL_WIDTH, type OpenDoc } from './App.types'
+import { dirname, doc_title, parse_custom_outline, removes_password } from './App.utils'
 import { make_activity } from './App.activity'
 import { use_annotations } from './App.annotations'
 import { make_save } from './App.save'
+import { use_presentation } from './App.presentation'
+import { use_view } from './App.view'
 import './pdf.css'
 
 export function App() {
@@ -133,39 +134,6 @@ export function App() {
     void invoke('set_session_tabs', { openFiles: docs.map((d) => d.path), activeFile: active_path })
   }, [docs, active_path])
 
-  useEffect(() => {
-    if (!resizing) return
-    function on_move(e: MouseEvent) {
-      const next = e.clientX - 48 // compensate for the 48px activity bar
-      set_sidepanel_width(Math.min(MAX_SIDEPANEL_WIDTH, Math.max(MIN_SIDEPANEL_WIDTH, next)))
-    }
-    function on_up() { set_resizing(false) }
-    document.addEventListener('mousemove', on_move)
-    document.addEventListener('mouseup', on_up)
-    return () => {
-      document.removeEventListener('mousemove', on_move)
-      document.removeEventListener('mouseup', on_up)
-    }
-  }, [resizing])
-
-  // Mirrors the sidepanel resize effect above, but the AI panel sits on the
-  // right edge of the window, so width grows as the mouse moves left instead
-  // of right.
-  useEffect(() => {
-    if (!ai_resizing) return
-    function on_move(e: MouseEvent) {
-      const next = window.innerWidth - e.clientX
-      set_ai_panel_width(Math.min(MAX_AI_PANEL_WIDTH, Math.max(MIN_AI_PANEL_WIDTH, next)))
-    }
-    function on_up() { set_ai_resizing(false) }
-    document.addEventListener('mousemove', on_move)
-    document.addEventListener('mouseup', on_up)
-    return () => {
-      document.removeEventListener('mousemove', on_move)
-      document.removeEventListener('mouseup', on_up)
-    }
-  }, [ai_resizing])
-
   function patch_doc(path: string, patch: Partial<OpenDoc>) {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
   }
@@ -263,6 +231,12 @@ export function App() {
   const annotations_actions = use_annotations(ctx)
   Object.assign(ctx, annotations_actions)
   const { handle_add_bookmark, handle_delete_annotation, handle_delete_highlight, handle_draw_selection, handle_erase_click_at, handle_highlight_selection, handle_mark_double_click, open_note_editor, save_note } = annotations_actions
+  const view_actions = use_view(ctx)
+  Object.assign(ctx, view_actions)
+  const { handle_cycle_mark_display, handle_go_to_page, handle_page_change, handle_rotate, handle_toggle_fit_page, handle_toggle_fit_width, handle_toggle_page_view, handle_zoom } = view_actions
+  const presentation_actions = use_presentation(ctx)
+  Object.assign(ctx, presentation_actions)
+  const { handle_toggle_presentation, update_ai_panel_open, update_sidebar_visible } = presentation_actions
 
   function ask_password(path: string, wrong: boolean): Promise<string | null> {
     const run = () => new Promise<string | null>((resolve) => {
@@ -453,165 +427,6 @@ export function App() {
     })
     set_active_path(null)
     set_search_results(null)
-  }
-
-  // Explicit navigation (outline/search result click, page number entry) —
-  // bumps scrollEpoch so the Viewer actually jumps/scrolls to that page.
-  function handle_go_to_page(path: string, index: number) {
-    const doc = docs.find((d) => d.path === path)
-    if (!doc) return
-    patch_doc(path, { pageIndex: index, scrollEpoch: doc.scrollEpoch + 1 })
-    if (path !== active_path) set_active_path(path)
-  }
-
-  // When the user scrolls by hand and the current page changes, that's not a
-  // jump, so scrollEpoch is left alone (so we don't disturb the Viewer's scroll position).
-  function handle_page_change(path: string, index: number) {
-    patch_doc(path, { pageIndex: index })
-  }
-
-  // scrollEpoch is deliberately not bumped here — zooming needs to keep the
-  // current view position as a ratio (the Viewer handles that), while
-  // scrollEpoch means "jump to the top of the page"; bumping it on every zoom
-  // used to lose your place and snap back to the top of the page.
-  // Manual zoom always drops to Original Size (starting from the dpi it
-  // lands on) — otherwise Fit Width/Fit Page would silently snap it back on
-  // the next viewport/rotation change.
-  function handle_zoom(next_dpi: number) {
-    if (!active) return
-    patch_doc(active.path, { dpi: next_dpi, zoomMode: 'original' })
-  }
-
-  function handle_rotate() {
-    if (!active) return
-    patch_doc(active.path, { rotation: (active.rotation + 90) % 360 })
-  }
-
-  function handle_toggle_page_view() {
-    if (!active) return
-    patch_doc(active.path, { pageView: active.pageView === 'two' ? 'single' : 'two' })
-  }
-
-  const MARK_DISPLAY_ORDER: MarkDisplay[] = ['expanded', 'icon', 'hidden']
-  function handle_cycle_mark_display() {
-    set_mark_display((m) => {
-      const next = MARK_DISPLAY_ORDER[(MARK_DISPLAY_ORDER.indexOf(m) + 1) % MARK_DISPLAY_ORDER.length]
-      void invoke('set_mark_display', { display: next })
-      return next
-    })
-  }
-
-  // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS
-  // fullscreen and strips out the toolbar/sidebar/tab bar/status bar, showing
-  // one page at a time filling the screen. Saves dpi/pageView before entering
-  // and restores them on exit.
-  async function enter_presentation() {
-    if (!active) return
-    presentation_restore_ref.current = { dpi: active.dpi, pageView: active.pageView }
-    await getCurrentWindow().setFullscreen(true)
-    patch_doc(active.path, { pageView: 'single' })
-    set_presentation(true)
-  }
-
-  async function exit_presentation() {
-    await getCurrentWindow().setFullscreen(false)
-    set_presentation(false)
-    if (active && presentation_restore_ref.current) patch_doc(active.path, presentation_restore_ref.current)
-    presentation_restore_ref.current = null
-  }
-
-  function handle_toggle_presentation() {
-    if (presentation) void exit_presentation()
-    else void enter_presentation()
-  }
-
-  // Sidebar/AI panel open-closed state is restored on the next launch (see
-  // take_startup_state above) — every place that changes either one goes
-  // through these so the persisted copy never falls out of sync with what's
-  // actually on screen.
-  function update_sidebar_visible(next: boolean) {
-    set_sidebar_visible(next)
-    void invoke('set_sidebar_visible', { visible: next })
-  }
-
-  function update_ai_panel_open(next: boolean) {
-    set_ai_panel_open(next)
-    void invoke('set_ai_panel_open', { open: next })
-  }
-
-  // Default zoom when a document is opened — applied exactly once, the
-  // moment both pageSize and viewport_size become known (whichever arrives
-  // first). See the comment in open_path for why we don't compute it right
-  // away. No longer user-configurable (used to be a Settings radio group);
-  // Fit Width/Fit Page's own toolbar toggles are the per-tab, persistent way
-  // to change zoom now, so new tabs just start at a fixed sensible default.
-  useEffect(() => {
-    if (!active || active.initialFitDone || !active.pageSize) return
-    if (viewport_size.width === 0 || viewport_size.height === 0) return
-    const dpi = compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
-    patch_doc(active.path, { zoomMode: 'fitPage', dpi, initialFitDone: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.path, active?.initialFitDone, active?.pageSize, viewport_size, active?.rotation])
-
-  // While in presentation mode (always forces Fit Page), or while the
-  // document's own zoom mode is Fit Width/Fit Page, keep re-fitting dpi
-  // whenever the viewport/document size changes (sidebar toggle, window
-  // resize, rotation, etc.) — Original Size leaves dpi alone (manual zoom only).
-  useEffect(() => {
-    if (!active?.pageSize) return
-    const mode = presentation ? 'fitPage' : active.zoomMode
-    if (mode === 'original') return
-    if (viewport_size.width === 0 || viewport_size.height === 0) return
-    const dpi = mode === 'fitWidth'
-      ? compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width)
-      : compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size)
-    if (dpi !== active.dpi) patch_doc(active.path, { dpi })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, active?.zoomMode, viewport_size, active?.pageSize, active?.rotation])
-
-  // In presentation mode: keyboard navigation to the next/previous page, Esc to exit.
-  useEffect(() => {
-    if (!presentation || !active) return
-    const path = active.path
-    const last = active.meta.pageCount - 1
-    const current = active.pageIndex
-    function on_key(e: KeyboardEvent) {
-      if (e.key === 'Escape') { void exit_presentation(); return }
-      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
-        e.preventDefault()
-        handle_go_to_page(path, Math.min(current + 1, last))
-      } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
-        e.preventDefault()
-        handle_go_to_page(path, Math.max(current - 1, 0))
-      }
-    }
-    window.addEventListener('keydown', on_key)
-    return () => window.removeEventListener('keydown', on_key)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, active?.path, active?.pageIndex, active?.meta.pageCount])
-
-  // Fit Width/Fit Page are mutually-exclusive toggles — turning one on fits
-  // immediately once (if the size is already known) and switches the other
-  // off, turning either off falls back to Original Size, and from then on
-  // the effect above keeps following viewport/document size changes.
-  function handle_toggle_fit_width() {
-    if (!active) return
-    const next_mode: DefaultZoomMode = active.zoomMode === 'fitWidth' ? 'original' : 'fitWidth'
-    if (next_mode === 'fitWidth' && active.pageSize && viewport_size.width > 0) {
-      patch_doc(active.path, { zoomMode: next_mode, dpi: compute_fit_width_dpi(active.pageSize, active.rotation, viewport_size.width) })
-    } else {
-      patch_doc(active.path, { zoomMode: next_mode, ...(next_mode === 'original' ? { dpi: ORIGINAL_DPI } : {}) })
-    }
-  }
-
-  function handle_toggle_fit_page() {
-    if (!active) return
-    const next_mode: DefaultZoomMode = active.zoomMode === 'fitPage' ? 'original' : 'fitPage'
-    if (next_mode === 'fitPage' && active.pageSize && viewport_size.width > 0 && viewport_size.height > 0) {
-      patch_doc(active.path, { zoomMode: next_mode, dpi: compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size) })
-    } else {
-      patch_doc(active.path, { zoomMode: next_mode, ...(next_mode === 'original' ? { dpi: ORIGINAL_DPI } : {}) })
-    }
   }
 
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
