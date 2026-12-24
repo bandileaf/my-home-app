@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  PanelLeft, Highlighter, PenTool, Eraser, Type, Languages, ChevronDown,
+  PanelLeft, Highlighter, PenTool, Eraser, Type, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
   Search, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
 } from 'lucide-react'
@@ -78,7 +78,7 @@ const MAX_DPI = 400
 // Layout modeled on Acrobat's toolbar. Since this is a read-only viewer, the
 // only things that actually work are: Index toggle/zoom/page navigation/fit
 // width/fit page/rotate/page view/multi-tab search/print/save/presentation
-// mode/Highlight/Erase/Draw/Ask AI. Add Text/Translate are icon-only and do
+// mode/Highlight/Erase/Draw/Ask AI. Add Text is icon-only and does
 // nothing when clicked. Settings' own second entry point (a button in the
 // ActivityBar) was removed earlier as a duplicate of this one; this button
 // itself was briefly action-less too, until the AI connector's settings
@@ -297,9 +297,6 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
       <span className="pdf-toolbar-sep" />
 
       <div className="pdf-toolbar-group">
-        <button className="pdf-btn" title="Translate">
-          <Languages size={16} />
-        </button>
         <button
           className={`pdf-btn ${markDisplay !== 'hidden' ? 'active' : ''}`}
           onClick={onCycleMarkDisplay}
