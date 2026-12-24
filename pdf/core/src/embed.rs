@@ -61,6 +61,48 @@ pub fn embed_attachment(source: &[u8], password: Option<&str>, name: &str, conte
     result
 }
 
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn rfind_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).rposition(|w| w == needle)
+}
+
+fn repair_xref_stream(bytes: &mut Vec<u8>, source_len: usize) {
+    let Some(startxref) = rfind_bytes(bytes, b"startxref") else { return };
+    let digits: String = bytes[startxref + 9..]
+        .iter()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .take_while(|b| b.is_ascii_digit())
+        .map(|&b| b as char)
+        .collect();
+    let Ok(offset) = digits.parse::<usize>() else { return };
+    if offset < source_len || offset >= startxref || !bytes[offset].is_ascii_digit() {
+        return;
+    }
+    let section = &bytes[offset..startxref];
+    let (Some(dict_start), Some(stream_at), Some(end_stream)) =
+        (find_bytes(section, b"<<"), find_bytes(section, b"stream"), rfind_bytes(section, b"endstream"))
+    else {
+        return;
+    };
+    let dict = &section[dict_start..stream_at.max(dict_start)];
+    if find_bytes(dict, b"/W[").is_none() && find_bytes(dict, b"/W [").is_none() {
+        return;
+    }
+    let needs_endobj = find_bytes(&section[end_stream + 9..], b"endobj").is_none();
+    let needs_type = find_bytes(dict, b"/Type").is_none();
+    if needs_endobj {
+        let at = offset + end_stream + 9;
+        bytes.splice(at..at, b"\r\nendobj".iter().copied());
+    }
+    if needs_type {
+        let at = offset + dict_start + 2;
+        bytes.splice(at..at, b"/Type/XRef".iter().copied());
+    }
+}
+
 fn embed_into_handle(
     bindings: &dyn PdfiumLibraryBindings,
     handle: FPDF_DOCUMENT,
@@ -91,7 +133,9 @@ fn embed_into_handle(
     if !sink.bytes.starts_with(source) {
         return Err(CoreError::Save("the incremental save rewrote the original bytes".to_string()));
     }
-    Ok(sink.bytes)
+    let mut bytes = sink.bytes;
+    repair_xref_stream(&mut bytes, source.len());
+    Ok(bytes)
 }
 
 impl Document {

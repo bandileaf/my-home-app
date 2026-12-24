@@ -127,13 +127,9 @@ pub fn set_meta_store(store: String, state: AS<'_>) -> Result<(), String> {
     let embedded = store != "standard";
     *state.embedded_meta.lock().unwrap() = embedded;
     if embedded {
-        let docs = state.docs.lock().unwrap();
-        let dirty = state.meta_dirty.lock().unwrap().clone();
-        for (path, doc) in docs.iter() {
-            state.pdf_dirty.lock().unwrap().insert(path.clone());
-            if !dirty.contains(path) {
-                meta_store::load_into_cache(&state, path, doc);
-            }
+        let paths: Vec<String> = state.docs.lock().unwrap().keys().cloned().collect();
+        for path in paths {
+            meta_store::mark_pdf_dirty(&state, &path);
         }
     }
     state.log(&format!("set_meta_store: {}", if embedded { "embedded" } else { "standard" }));

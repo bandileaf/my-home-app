@@ -43,6 +43,7 @@ pub struct AppState {
     pub embedded_meta: Mutex<bool>,
     pub meta_cache: Mutex<HashMap<String, SidecarData>>,
     pub meta_dirty: Mutex<HashSet<String>>,
+    pub meta_touched: Mutex<HashSet<String>>,
     pub pdf_dirty: Mutex<HashSet<String>>,
 }
 

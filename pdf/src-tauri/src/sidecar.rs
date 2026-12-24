@@ -120,8 +120,3 @@ pub fn read(pdf_path: &Path) -> SidecarData {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
-
-pub fn write(pdf_path: &Path, data: &SidecarData) -> std::io::Result<()> {
-    let json = serde_json::to_string_pretty(data).map_err(std::io::Error::other)?;
-    std::fs::write(path_for(pdf_path), json)
-}

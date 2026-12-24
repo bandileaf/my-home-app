@@ -84,6 +84,7 @@ pub fn run() {
             embedded_meta: Mutex::new(loaded_session.meta_store.as_deref() != Some("standard")),
             meta_cache: Mutex::new(HashMap::new()),
             meta_dirty: Mutex::new(std::collections::HashSet::new()),
+            meta_touched: Mutex::new(std::collections::HashSet::new()),
             pdf_dirty: Mutex::new(std::collections::HashSet::new()),
         }))
         .invoke_handler(tauri::generate_handler![

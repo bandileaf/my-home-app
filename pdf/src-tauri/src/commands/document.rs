@@ -193,10 +193,8 @@ pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Optio
             || password.is_some()
             || state.pdf_dirty.lock().unwrap().contains(&path_for_task);
         if needs_rewrite {
-            if embedded {
-                if let Some(json) = meta_store::json_for(&state, &path_for_task) {
-                    doc.set_meta(&json).map_err(|e| e.to_string())?;
-                }
+            if let Some(json) = meta_store::json_for(&state, &path_for_task) {
+                doc.set_meta(&json).map_err(|e| e.to_string())?;
             }
             if remove_password {
                 let password = password.as_deref().ok_or("This document was not opened with a password")?;
