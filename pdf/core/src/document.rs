@@ -8,6 +8,45 @@ use thiserror::Error;
 
 static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
 
+const SAVE_REMOVE_SECURITY: FPDF_DWORD = 3;
+
+#[repr(C)]
+struct ByteSink {
+    base: FPDF_FILEWRITE,
+    bytes: Vec<u8>,
+}
+
+unsafe extern "C" fn write_sink_block(
+    this: *mut FPDF_FILEWRITE,
+    data: *const std::ffi::c_void,
+    size: std::ffi::c_ulong,
+) -> std::ffi::c_int {
+    let sink = unsafe { &mut *(this as *mut ByteSink) };
+    let block = unsafe { std::slice::from_raw_parts(data as *const u8, size as usize) };
+    sink.bytes.extend_from_slice(block);
+    1
+}
+
+fn write_unprotected_copy(source: &[u8], password: &str, dest: &Path) -> Result<(), CoreError> {
+    let bindings = engine().bindings();
+    let handle = unsafe { bindings.FPDF_LoadMemDocument64(source, Some(password)) };
+    if handle.is_null() {
+        return Err(CoreError::Save("could not reload the document to remove its password".to_string()));
+    }
+    let mut sink = ByteSink {
+        base: FPDF_FILEWRITE { version: 1, WriteBlock: Some(write_sink_block) },
+        bytes: Vec::new(),
+    };
+    let saved = unsafe {
+        bindings.FPDF_SaveAsCopy(handle, &mut sink.base as *mut FPDF_FILEWRITE, SAVE_REMOVE_SECURITY)
+    };
+    unsafe { bindings.FPDF_CloseDocument(handle) };
+    if !bindings.is_true(saved) {
+        return Err(CoreError::Save("pdfium could not write the document without its password".to_string()));
+    }
+    std::fs::write(dest, &sink.bytes).map_err(|e| CoreError::Save(e.to_string()))
+}
+
 // Look next to the executable first (at deploy time, pdfium.dll/libpdfium.so sits beside the exe).
 fn exe_dir() -> std::path::PathBuf {
     std::env::current_exe()
@@ -379,6 +418,11 @@ impl Document {
 
     pub fn save(&self, path: &Path) -> Result<(), CoreError> {
         self.inner.save_to_file(path).map_err(|e| CoreError::Save(e.to_string()))
+    }
+
+    pub fn save_without_password(&self, path: &Path, password: &str) -> Result<(), CoreError> {
+        let bytes = self.inner.save_to_bytes().map_err(|e| CoreError::Save(e.to_string()))?;
+        write_unprotected_copy(&bytes, password, path)
     }
 
     // Diagnostic only — doesn't block or change the save itself. pdfium's

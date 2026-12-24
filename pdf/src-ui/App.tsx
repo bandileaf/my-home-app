@@ -99,6 +99,12 @@ interface OpenDoc {
   // Sidebar's isCustom prop, which uses this to change its header text.
   outlineIsCustom: boolean
   modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
+  locked: boolean
+  keepLock: boolean
+}
+
+function removes_password(doc: OpenDoc | null | undefined): boolean {
+  return !!doc && doc.locked && !doc.keepLock
 }
 
 // The tab label is always the actual file name — a PDF's embedded
@@ -291,11 +297,12 @@ export function App() {
     return next
   }
 
-  async function open_with_password(path: string): Promise<Metadata | null> {
+  async function open_with_password(path: string): Promise<{ meta: Metadata; locked: boolean } | null> {
     let password: string | null = null
     for (;;) {
       try {
-        return await invoke<Metadata>('open_pdf', { path, password })
+        const meta = await invoke<Metadata>('open_pdf', { path, password })
+        return { meta, locked: password !== null }
       } catch (e) {
         const message = String(e)
         const required = message.includes('PASSWORD_REQUIRED')
@@ -316,12 +323,14 @@ export function App() {
       return
     }
     try {
-      const m = await open_with_password(target_path)
-      if (!m) return
+      const opened = await open_with_password(target_path)
+      if (!opened) return
+      const m = opened.meta
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
         dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
         error: null, outline: null, outlineIsCustom: false, modified: false,
+        locked: opened.locked, keepLock: true,
       }
       set_docs((prev) => [...prev, new_doc])
       set_active_path(target_path)
@@ -396,7 +405,7 @@ export function App() {
         saveLabel: 'Save All & Close',
         discardLabel: 'Discard & Close',
         onSave: () => {
-          Promise.all(dirty.map((d) => invoke('save_pdf', { path: d.path, dest: null })))
+          Promise.all(dirty.map((d) => invoke('save_pdf', { path: d.path, dest: null, removePassword: removes_password(d) })))
             .then(() => { for (const d of dirty) patch_doc(d.path, { modified: false }) })
             .catch((e) => set_toast(String(e)))
             .finally(() => void invoke('confirm_close'))
@@ -638,11 +647,11 @@ export function App() {
     invoke('print_pdf', { path }).catch((e) => set_toast(String(e)))
   }
 
-  async function save_as_path(path: string) {
+  async function save_as_path(path: string, remove_password: boolean) {
     const dest = await save({ defaultPath: path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
     if (!dest) return
     try {
-      await invoke('save_pdf', { path, dest })
+      await invoke('save_pdf', { path, dest, removePassword: remove_password })
     } catch (e) {
       set_toast(String(e))
     }
@@ -653,8 +662,9 @@ export function App() {
   // original untouched while the new copy gets everything.
   function save_as_with_prompt(path: string) {
     const doc = docs.find((d) => d.path === path)
+    const remove_password = !!doc && doc.locked && !doc.keepLock
     if (!doc?.modified) {
-      void save_as_path(path)
+      void save_as_path(path, remove_password)
       return
     }
     set_unsaved_prompt({
@@ -662,11 +672,11 @@ export function App() {
       saveLabel: 'Save, then Save As',
       discardLabel: 'Save As without saving',
       onSave: () => {
-        invoke('save_pdf', { path, dest: null })
-          .then(() => { patch_doc(path, { modified: false }); return save_as_path(path) })
+        invoke('save_pdf', { path, dest: null, removePassword: remove_password })
+          .then(() => { patch_doc(path, { modified: false }); return save_as_path(path, remove_password) })
           .catch((e) => set_toast(String(e)))
       },
-      onDiscard: () => void save_as_path(path),
+      onDiscard: () => void save_as_path(path, remove_password),
     })
   }
 
@@ -676,7 +686,7 @@ export function App() {
 
   function handle_save() {
     if (!active) return
-    invoke('save_pdf', { path: active.path, dest: null })
+    invoke('save_pdf', { path: active.path, dest: null, removePassword: removes_password(active) })
       .then(() => patch_doc(active.path, { modified: false }))
       .catch((e) => set_toast(String(e)))
   }
@@ -901,8 +911,11 @@ export function App() {
         onTogglePageView={handle_toggle_page_view}
         onPrint={handle_print}
         onSave={handle_save}
-        saveDisabled={!(active?.modified ?? false)}
+        saveDisabled={!((active?.modified ?? false) || removes_password(active))}
         onSaveAs={() => void handle_save_as()}
+        lockedDoc={active?.locked ?? false}
+        keepLock={active?.keepLock ?? true}
+        onToggleKeepLock={() => { if (active) patch_doc(active.path, { keepLock: !active.keepLock }) }}
         presentation={presentation}
         onTogglePresentation={handle_toggle_presentation}
         sidebarVisible={sidebar_visible}
@@ -1113,7 +1126,7 @@ export function App() {
         onSave={() => {
           if (tab_menu) {
             const path = tab_menu.path
-            invoke('save_pdf', { path, dest: null }).then(() => patch_doc(path, { modified: false })).catch((e) => set_toast(String(e)))
+            invoke('save_pdf', { path, dest: null, removePassword: removes_password(docs.find((d) => d.path === path)) }).then(() => patch_doc(path, { modified: false })).catch((e) => set_toast(String(e)))
           }
           set_tab_menu(null)
         }}

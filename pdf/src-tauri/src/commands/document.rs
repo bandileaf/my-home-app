@@ -169,23 +169,30 @@ pub fn print_pdf(_path: String) -> Result<(), String> {
 // (Save As), writes to that path instead — either way it exports the
 // in-memory document as-is (including annotation changes).
 #[tauri::command]
-pub async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Result<(), String> {
+pub async fn save_pdf(path: String, dest: Option<String>, remove_password: Option<bool>, state: AS<'_>) -> Result<(), String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
     let dest_path = dest.unwrap_or_else(|| path.clone());
+    let remove_password = remove_password.unwrap_or(false);
 
     let path_for_task = path.clone();
     let dest_for_task = dest_path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())?;
+        let password = state.passwords.lock().unwrap().get(&path_for_task).cloned();
+        if remove_password {
+            let password = password.as_deref().ok_or("This document was not opened with a password")?;
+            doc.save_without_password(std::path::Path::new(&dest_for_task), password).map_err(|e| e.to_string())?;
+        } else {
+            doc.save(std::path::Path::new(&dest_for_task)).map_err(|e| e.to_string())?;
+        }
         // Diagnostic only, doesn't fail the save: pdfium's full-rewrite save
         // can silently corrupt a page while leaving the page count correct
         // (see the commit this line was added in) — reopen what was just
         // written so a repeat of that leaves evidence in the log.
-        let password = state.passwords.lock().unwrap().get(&path_for_task).cloned();
-        let unloadable = Document::open(std::path::Path::new(&dest_for_task), password.as_deref())
+        let reopen_password = if remove_password { None } else { password };
+        let unloadable = Document::open(std::path::Path::new(&dest_for_task), reopen_password.as_deref())
             .ok()
             .and_then(|d| d.find_unloadable_page());
         Ok(unloadable)
@@ -194,7 +201,7 @@ pub async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Resu
     .map_err(|e| e.to_string())?;
 
     match &result {
-        Ok(None) => log_state.log(&format!("save_pdf: 성공 path={} dest={}", path, dest_path)),
+        Ok(None) => log_state.log(&format!("save_pdf: 성공 path={} dest={} remove_password={}", path, dest_path, remove_password)),
         Ok(Some(bad_page)) => log_state.log(&format!(
             "save_pdf: 경고 path={} dest={} 저장은 성공했지만 page_index={} 부터 로드 실패 (파일 손상 의심)",
             path, dest_path, bad_page
