@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { open, save } from '@tauri-apps/plugin-dialog'
+import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
-import { SettingsDialog, type MetaStore } from './components/SettingsDialog'
+import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
 import { AiPanel } from './components/AiPanel'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
@@ -16,129 +16,21 @@ import { TimelinePanel } from './components/TimelinePanel'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
-import { Viewer, type DrawingSelection, type HighlightSelection, type PageContextInfo } from './components/Viewer'
-import { StickyNoteLayer, type NoteEditorState } from './components/StickyNoteLayer'
+import { type PageContextInfo, Viewer } from './components/Viewer'
+import { type NoteEditorState, StickyNoteLayer } from './components/StickyNoteLayer'
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
 import { PasswordDialog, type PasswordRequest } from './components/PasswordDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
-import {
-  HIGHLIGHT_COLOR_RGB, PEN_WIDTHS, drag_to_page_bounds, fraction_to_page_point, hex_to_rgb, unrotate_fraction,
-  type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult,
-  type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, type PageSize,
-  type RecentFile, type SearchOptions, type SearchScope,
-} from './types'
+import { type ActivityBarItem, type AnnotationInfo, type AnnotationSort, type DefaultZoomMode, type DocumentSearchResult, type HighlightColor, type MarkDisplay, type Metadata, type OutlineNode, PEN_WIDTHS, type PageSize, type RecentFile, type SearchOptions, type SearchScope } from './types'
+import { type AppContext, DEFAULT_ACTIVITY_ITEMS, DEFAULT_AI_PANEL_WIDTH, DEFAULT_DPI, DEFAULT_SIDEPANEL_WIDTH, MAX_AI_PANEL_WIDTH, MAX_SIDEPANEL_WIDTH, MIN_AI_PANEL_WIDTH, MIN_SIDEPANEL_WIDTH, ORIGINAL_DPI, type OpenDoc } from './App.types'
+import { compute_fit_page_dpi, compute_fit_width_dpi, dirname, doc_title, parse_custom_outline, removes_password } from './App.utils'
+import { make_activity } from './App.activity'
+import { use_annotations } from './App.annotations'
+import { make_save } from './App.save'
 import './pdf.css'
-
-const DEFAULT_DPI = 150
-const ORIGINAL_DPI = 72 // "Original Size" — 1 PDF point = 1 pixel
-const DEFAULT_SIDEPANEL_WIDTH = 240
-const MIN_SIDEPANEL_WIDTH = 170
-const MAX_SIDEPANEL_WIDTH = 480
-const DEFAULT_AI_PANEL_WIDTH = 320
-const MIN_AI_PANEL_WIDTH = 260
-const MAX_AI_PANEL_WIDTH = 560
-
-// Turns the AI panel's Outline editor's raw text ("<level>\t<page>\t<title>"
-// per line, 1-based level and page — see OUTLINE_PROMPT in lib.rs, the same
-// format the AI is asked to produce and the user hand-edits) into the tree
-// shape Sidebar.tsx already knows how to render, so documents with no real
-// PDF outline can still get one without Sidebar needing to know this is a
-// stand-in. Malformed/blank lines are skipped rather than thrown on, since
-// this can come from free-form AI output or hand-editing.
-function parse_custom_outline(raw: string): OutlineNode[] {
-  const root: OutlineNode[] = []
-  const stack: { level: number; node: OutlineNode }[] = []
-  for (const line of raw.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    const parts = trimmed.split('\t')
-    if (parts.length < 3) continue
-    const level = Math.max(1, parseInt(parts[0], 10) || 1)
-    const page = parseInt(parts[1], 10)
-    const pageIndex = Number.isFinite(page) && page > 0 ? page - 1 : null
-    const title = parts.slice(2).join('\t').trim()
-    if (!title) continue
-    const node: OutlineNode = { title, pageIndex, children: [] }
-    while (stack.length > 0 && stack[stack.length - 1].level >= level) stack.pop()
-    if (stack.length === 0) root.push(node)
-    else stack[stack.length - 1].node.children.push(node)
-    stack.push({ level, node })
-  }
-  return root
-}
-
-const DEFAULT_ACTIVITY_ITEMS: ActivityBarItem[] = [
-  { kind: 'pages', visible: true },
-  { kind: 'thumbnails', visible: true },
-  { kind: 'search', visible: true },
-  { kind: 'notes', visible: true },
-  { kind: 'bookmarks', visible: true },
-  { kind: 'timeline', visible: true },
-]
-
-interface OpenDoc {
-  path: string
-  meta: Metadata
-  pageSize: PageSize | null
-  pageIndex: number
-  scrollEpoch: number // bump this to force the Viewer to jump to pageIndex
-  dpi: number
-  rotation: number // 0 | 90 | 180 | 270
-  pageView: 'single' | 'two'
-  // 'fitWidth'/'fitPage' keep re-fitting dpi whenever viewport/document size
-  // changes; 'original' leaves dpi alone (manual zoom only).
-  zoomMode: DefaultZoomMode
-  initialFitDone: boolean // whether the default zoom has been applied once for this document
-  error: string | null
-  outline: OutlineNode[] | null
-  // Whether `outline` is the AI panel's custom outline (a PDF attachment
-  // this app wrote) rather than the document's own real PDF Outline — see
-  // Sidebar's isCustom prop, which uses this to change its header text.
-  outlineIsCustom: boolean
-  modified: boolean // true once a mark/note/delete has changed the in-memory doc since the last Save
-  locked: boolean
-  keepLock: boolean
-  unlockSaved: boolean
-}
-
-function removes_password(doc: OpenDoc | null | undefined): boolean {
-  return !!doc && doc.locked && !doc.keepLock
-}
-
-// The tab label is always the actual file name — a PDF's embedded
-// metadata Title can be stale or simply wrong (e.g. copied from an
-// unrelated template) and has nothing to do with which file is actually
-// open, which is what the tab needs to communicate unambiguously.
-function doc_title(doc: OpenDoc): string {
-  return doc.path.split(/[\\/]/).pop() ?? 'Family PDF'
-}
-
-function dirname(path: string): string {
-  const idx = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
-  return idx >= 0 ? path.slice(0, idx) : path
-}
-
-// Inverts the dpi so the page fits the usable area left after subtracting
-// .pdf-viewer's padding (24 top, 24 left/right, 0 bottom). Fit Width/Fit Page/
-// the default zoom on first opening a document all share these two functions.
-function compute_fit_width_dpi(pageSize: PageSize, rotation: number, viewport_width: number): number {
-  const swapped = rotation === 90 || rotation === 270
-  const width_pt = swapped ? pageSize.height : pageSize.width
-  const usable_w = viewport_width - 48
-  return Math.max(40, Math.min(400, Math.floor((usable_w / width_pt) * 72)))
-}
-
-function compute_fit_page_dpi(pageSize: PageSize, rotation: number, viewport: { width: number; height: number }): number {
-  const swapped = rotation === 90 || rotation === 270
-  const width_pt = swapped ? pageSize.height : pageSize.width
-  const height_pt = swapped ? pageSize.width : pageSize.height
-  const dpi_w = ((viewport.width - 48) / width_pt) * 72
-  const dpi_h = ((viewport.height - 24) / height_pt) * 72
-  return Math.max(40, Math.min(400, Math.floor(Math.min(dpi_w, dpi_h))))
-}
 
 export function App() {
   const [recent, set_recent] = useState<RecentFile[]>([])
@@ -201,15 +93,6 @@ export function App() {
 
   useEffect(() => { set_recent(load_recent()) }, [])
 
-  // Sticky note/bookmark list — refetched whenever the tab changes (active_path)
-  // or refresh_token bumps because something was added/removed.
-  useEffect(() => {
-    if (!active_path) { set_annotations([]); return }
-    invoke<AnnotationInfo[]>('list_annotations', { path: active_path })
-      .then(set_annotations)
-      .catch(() => set_annotations([]))
-  }, [active_path, refresh_token])
-
   // Pulls the tabs that were open in the last session (session.toml) once on
   // startup, opens them all in order, and restores whichever one was active
   // (open_path makes each file active as it opens, so we need to override
@@ -250,10 +133,6 @@ export function App() {
     void invoke('set_session_tabs', { openFiles: docs.map((d) => d.path), activeFile: active_path })
   }, [docs, active_path])
 
-  // Switching tabs makes any context menu/sticky-note input form that was
-  // open for the previous tab meaningless.
-  useEffect(() => { set_context_menu(null); set_note_editor(null) }, [active_path])
-
   useEffect(() => {
     if (!resizing) return
     function on_move(e: MouseEvent) {
@@ -290,6 +169,100 @@ export function App() {
   function patch_doc(path: string, patch: Partial<OpenDoc>) {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
   }
+
+  const ctx = {
+    recent,
+    set_recent,
+    docs,
+    set_docs,
+    active_path,
+    set_active_path,
+    panel,
+    set_panel,
+    search_results,
+    set_search_results,
+    sidepanel_width,
+    set_sidepanel_width,
+    resizing,
+    set_resizing,
+    ai_panel_width,
+    set_ai_panel_width,
+    ai_resizing,
+    set_ai_resizing,
+    viewport_size,
+    set_viewport_size,
+    sidebar_visible,
+    set_sidebar_visible,
+    presentation,
+    set_presentation,
+    presentation_restore_ref,
+    refresh_token,
+    set_refresh_token,
+    context_menu,
+    set_context_menu,
+    note_editor,
+    set_note_editor,
+    tab_menu,
+    set_tab_menu,
+    activity_menu,
+    set_activity_menu,
+    toast,
+    set_toast,
+    annotations,
+    set_annotations,
+    mark_display,
+    set_mark_display,
+    unsaved_prompt,
+    set_unsaved_prompt,
+    notes_sort,
+    set_notes_sort,
+    bookmarks_sort,
+    set_bookmarks_sort,
+    last_open_dir,
+    set_last_open_dir,
+    activity_items,
+    set_activity_items,
+    settings_open,
+    set_settings_open,
+    password_request,
+    set_password_request,
+    password_chain,
+    highlight_mode,
+    set_highlight_mode,
+    highlight_color,
+    set_highlight_color,
+    edit_mode,
+    set_edit_mode,
+    erase_mode,
+    set_erase_mode,
+    draw_mode,
+    set_draw_mode,
+    pen_color,
+    set_pen_color,
+    pen_width,
+    set_pen_width,
+    ai_panel_open,
+    set_ai_panel_open,
+    ai_executor,
+    set_ai_executor,
+    meta_store,
+    set_meta_store,
+    ai_source,
+    set_ai_source,
+    docs_ref,
+    active,
+    patch_doc,
+  } as AppContext
+
+  const activity_actions = make_activity(ctx)
+  Object.assign(ctx, activity_actions)
+  const { handle_activity_move, handle_activity_reorder, handle_activity_toggle_visible } = activity_actions
+  const save_actions = make_save(ctx)
+  Object.assign(ctx, save_actions)
+  const { handle_copy_image, handle_copy_image_link, handle_print, handle_save, handle_save_as, handle_save_image_as } = save_actions
+  const annotations_actions = use_annotations(ctx)
+  Object.assign(ctx, annotations_actions)
+  const { handle_add_bookmark, handle_delete_annotation, handle_delete_highlight, handle_draw_selection, handle_erase_click_at, handle_highlight_selection, handle_mark_double_click, open_note_editor, save_note } = annotations_actions
 
   function ask_password(path: string, wrong: boolean): Promise<string | null> {
     const run = () => new Promise<string | null>((resolve) => {
@@ -528,41 +501,6 @@ export function App() {
     })
   }
 
-  function persist_activity_items(items: ActivityBarItem[]) {
-    set_activity_items(items)
-    void invoke('set_activity_bar', { items })
-    // If that just hid the currently open panel, fall back to the first one
-    // still visible rather than leaving the sidebar on a panel with no icon.
-    const still_visible = items.some((it) => it.visible && it.kind === panel)
-    if (!still_visible) {
-      const fallback = items.find((it) => it.visible)
-      if (fallback) set_panel(fallback.kind as SidePanelKind)
-    }
-  }
-
-  function handle_activity_move(kind: SidePanelKind, dir: -1 | 1) {
-    const index = activity_items.findIndex((it) => it.kind === kind)
-    const swap_with = index + dir
-    if (index < 0 || swap_with < 0 || swap_with >= activity_items.length) return
-    const next = [...activity_items]
-    ;[next[index], next[swap_with]] = [next[swap_with], next[index]]
-    persist_activity_items(next)
-  }
-
-  function handle_activity_reorder(dragged_kind: SidePanelKind, target_kind: SidePanelKind) {
-    const dragged_index = activity_items.findIndex((it) => it.kind === dragged_kind)
-    const target_index = activity_items.findIndex((it) => it.kind === target_kind)
-    if (dragged_index < 0 || target_index < 0) return
-    const next = [...activity_items]
-    const [moved] = next.splice(dragged_index, 1)
-    next.splice(next.findIndex((it) => it.kind === target_kind), 0, moved)
-    persist_activity_items(next)
-  }
-
-  function handle_activity_toggle_visible(kind: SidePanelKind) {
-    persist_activity_items(activity_items.map((it) => (it.kind === kind ? { ...it, visible: !it.visible } : it)))
-  }
-
   // Acrobat's "Full Screen Mode" (presentation mode) — puts the window into OS
   // fullscreen and strips out the toolbar/sidebar/tab bar/status bar, showing
   // one page at a time filling the screen. Saves dpi/pageView before entering
@@ -673,243 +611,6 @@ export function App() {
       patch_doc(active.path, { zoomMode: next_mode, dpi: compute_fit_page_dpi(active.pageSize, active.rotation, viewport_size) })
     } else {
       patch_doc(active.path, { zoomMode: next_mode, ...(next_mode === 'original' ? { dpi: ORIGINAL_DPI } : {}) })
-    }
-  }
-
-  // Path-taking versions — used by both the toolbar (always the current tab)
-  // and the tab context menu (not necessarily the current tab).
-  function print_path(path: string) {
-    invoke('print_pdf', { path }).catch((e) => set_toast(String(e)))
-  }
-
-  async function save_as_path(path: string, remove_password: boolean) {
-    const dest = await save({ defaultPath: path, filters: [{ name: 'PDF', extensions: ['pdf'] }] }).catch(() => null)
-    if (!dest) return
-    try {
-      await invoke('save_pdf', { path, dest, removePassword: remove_password })
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  // If the tab has unsaved changes, asks whether to save them to the
-  // original file first — otherwise Save As would silently leave the
-  // original untouched while the new copy gets everything.
-  function save_as_with_prompt(path: string) {
-    const doc = docs.find((d) => d.path === path)
-    const remove_password = !!doc && doc.locked && !doc.keepLock
-    if (!doc?.modified) {
-      void save_as_path(path, remove_password)
-      return
-    }
-    set_unsaved_prompt({
-      message: 'This document has unsaved changes. Save them to the original file before Save As?',
-      saveLabel: 'Save, then Save As',
-      discardLabel: 'Save As without saving',
-      onSave: () => {
-        invoke('save_pdf', { path, dest: null, removePassword: remove_password })
-          .then(() => { patch_doc(path, { modified: false, unlockSaved: remove_password }); return save_as_path(path, remove_password) })
-          .catch((e) => set_toast(String(e)))
-      },
-      onDiscard: () => void save_as_path(path, remove_password),
-    })
-  }
-
-  function handle_print() {
-    if (active) print_path(active.path)
-  }
-
-  function handle_save() {
-    if (!active) return
-    invoke('save_pdf', { path: active.path, dest: null, removePassword: removes_password(active) })
-      .then(() => patch_doc(active.path, { modified: false, unlockSaved: removes_password(active) }))
-      .catch((e) => set_toast(String(e)))
-  }
-
-  function handle_save_as() {
-    if (active) save_as_with_prompt(active.path)
-  }
-
-  // Converts a fraction (u,v, under the currently applied rotation) within the
-  // rendered page image back to that page's "own" (rotation-independent) PDF
-  // coordinates — saving always happens in the original coordinate system, so
-  // it has to point at the same spot regardless of the rotation you're viewing at.
-  function open_note_editor() {
-    if (!context_menu) return
-    const { pageIndex, u, v, clientX, clientY } = context_menu
-    set_note_editor({ clientX, clientY, text: '', create: { pageIndex, u, v }, existing: null })
-    set_context_menu(null)
-  }
-
-  // Double-clicking a mark/note icon on the page opens the same editor, just
-  // pre-filled and aimed at updating that annotation instead of creating one.
-  function handle_mark_double_click(annotation: AnnotationInfo, clientX: number, clientY: number) {
-    set_note_editor({
-      clientX, clientY, text: annotation.text,
-      create: null,
-      existing: { pageIndex: annotation.pageIndex, annotationIndex: annotation.annotationIndex, kind: annotation.kind },
-    })
-    set_context_menu(null)
-  }
-
-  // Unlike a sticky note, there's no input form — core pulls the text of the
-  // right-clicked line on the spot to use as the label, and saves immediately.
-  function handle_add_bookmark() {
-    if (!context_menu || !active || !active.pageSize) return
-    const { pageIndex, u, v } = context_menu
-    set_context_menu(null)
-    const { v0 } = unrotate_fraction(u, v, active.rotation)
-    const y = active.pageSize.height * (1 - v0)
-    invoke<string>('add_bookmark', { path: active.path, pageIndex, y })
-      .then((label) => {
-        set_refresh_token((t) => t + 1)
-        patch_doc(active.path, { modified: true })
-        set_toast(`Bookmarked: ${label || '(empty line)'}`)
-      })
-      .catch((e) => set_toast(String(e)))
-  }
-
-  // A completed highlight drag from the Viewer — converts its two corners
-  // from screen fractions back to that page's own PDF coordinates (same
-  // unrotate_fraction used everywhere else) and asks core to place the
-  // highlight there.
-  async function handle_highlight_selection(selection: HighlightSelection) {
-    if (!active || !active.pageSize) return
-    const { pageIndex, u1, v1, u2, v2 } = selection
-    const { left, right, top, bottom } = drag_to_page_bounds(u1, v1, u2, v2, active.rotation, active.pageSize)
-    try {
-      await invoke('add_highlight', {
-        path: active.path, pageIndex, left, bottom, right, top,
-        color: HIGHLIGHT_COLOR_RGB[highlight_color],
-      })
-      set_refresh_token((t) => t + 1)
-      patch_doc(active.path, { modified: true })
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  // A completed Pencil-tool drag from the Viewer — every sampled point along
-  // the stroke gets the same screen-fraction-to-PDF-point conversion a
-  // highlight's two corners get (fraction_to_page_point instead of
-  // drag_to_page_bounds, since this is an open polyline, not a rectangle).
-  async function handle_draw_selection(selection: DrawingSelection) {
-    if (!active || !active.pageSize) return
-    const { pageIndex, points: uv_points } = selection
-    if (uv_points.length < 2) return
-    const page_size = active.pageSize
-    const points = uv_points.map((p) => {
-      const { x, y } = fraction_to_page_point(p.u, p.v, active.rotation, page_size)
-      return [x, y] as [number, number]
-    })
-    try {
-      await invoke('add_drawing', {
-        path: active.path, pageIndex, points,
-        color: hex_to_rgb(pen_color), widthPt: pen_width,
-      })
-      set_refresh_token((t) => t + 1)
-      patch_doc(active.path, { modified: true })
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  // Edit mode's Delete key, fired from the Viewer with whatever highlight is
-  // currently selected on that page. Only changes the in-memory document —
-  // same buffer-until-Save pattern as every other annotation command.
-  async function handle_delete_highlight(pageIndex: number, highlightIndex: number) {
-    if (!active) return
-    try {
-      await invoke('delete_highlight', { path: active.path, pageIndex, highlightIndex })
-      set_refresh_token((t) => t + 1)
-      patch_doc(active.path, { modified: true })
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  // Erase mode's fallback for a click that missed every tracked outline —
-  // x/y are already that page's own PDF coordinates (Viewer's
-  // handle_erase_click did the fraction-to-point conversion). Only bumps
-  // anything if the backend's hit-test actually found something there;
-  // delete_object_at returning false just means the click landed on empty
-  // space, which isn't an error worth surfacing.
-  async function handle_erase_click_at(pageIndex: number, x: number, y: number) {
-    if (!active) return
-    try {
-      const hit = await invoke<boolean>('delete_object_at', { path: active.path, pageIndex, x, y })
-      if (hit) {
-        set_refresh_token((t) => t + 1)
-        patch_doc(active.path, { modified: true })
-      }
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  function handle_delete_annotation(item: AnnotationInfo) {
-    if (!active) return
-    invoke('delete_annotation', { path: active.path, pageIndex: item.pageIndex, annotationIndex: item.annotationIndex })
-      .then(() => {
-        set_refresh_token((t) => t + 1)
-        patch_doc(active.path, { modified: true })
-      })
-      .catch((e) => set_toast(String(e)))
-  }
-
-  // Restores "Save Image As.../Copy Image/Copy Image Link", which WebView2
-  // used to show on an <img> right-click, as our own menu items — shown
-  // together with the sticky-note menu.
-  async function handle_save_image_as() {
-    if (!context_menu?.imageDataUrl) return
-    const data_url = context_menu.imageDataUrl
-    set_context_menu(null)
-    const dest = await save({ defaultPath: 'page.png', filters: [{ name: 'PNG', extensions: ['png'] }] }).catch(() => null)
-    if (!dest) return
-    const base64Png = data_url.split(',')[1] ?? ''
-    try {
-      await invoke('save_page_image', { base64Png, dest })
-    } catch (e) {
-      set_toast(String(e))
-    }
-  }
-
-  async function handle_copy_image() {
-    if (!context_menu?.imageDataUrl) return
-    const data_url = context_menu.imageDataUrl
-    set_context_menu(null)
-    const blob = await (await fetch(data_url)).blob()
-    await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
-  }
-
-  async function handle_copy_image_link() {
-    if (!context_menu?.imageDataUrl) return
-    const data_url = context_menu.imageDataUrl
-    set_context_menu(null)
-    await navigator.clipboard.writeText(data_url)
-  }
-
-  async function save_note() {
-    if (!note_editor || !active || !note_editor.text.trim()) return
-    const { text } = note_editor
-    try {
-      if (note_editor.existing) {
-        const { pageIndex, annotationIndex, kind } = note_editor.existing
-        await invoke('update_annotation', { path: active.path, pageIndex, annotationIndex, kind, text })
-      } else if (note_editor.create && active.pageSize) {
-        const { pageIndex, u, v } = note_editor.create
-        const { u0, v0 } = unrotate_fraction(u, v, active.rotation)
-        const x = u0 * active.pageSize.width
-        const y = active.pageSize.height * (1 - v0)
-        await invoke('add_sticky_note', { path: active.path, pageIndex, x, y, text })
-      } else {
-        return
-      }
-      set_refresh_token((t) => t + 1)
-      patch_doc(active.path, { modified: true })
-      set_note_editor(null)
-    } catch (e) {
-      set_toast(String(e))
     }
   }
 
