@@ -15,6 +15,7 @@ pub struct AppState {
     // refreshed on every set_session_tabs call, and written to session.toml on
     // close so it can be restored on the next launch.
     pub open_files: Mutex<Vec<String>>,
+    pub launch_files: Mutex<Vec<String>>,
     pub active_file: Mutex<Option<String>>,
     // Copy of the frontend's sticky-note display mode ("expanded" | "icon" |
     // "hidden") — refreshed on every set_mark_display call, written to

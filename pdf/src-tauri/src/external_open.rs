@@ -41,3 +41,15 @@ pub unsafe extern "system" fn external_open_subclass_proc(
     }
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
+
+pub fn pick_pdf_args(args: &[String], cwd: &str) -> Vec<String> {
+    args.iter()
+        .filter(|a| a.to_lowercase().ends_with(".pdf"))
+        .map(|a| {
+            let p = std::path::Path::new(a);
+            if p.is_absolute() { p.to_path_buf() } else { std::path::Path::new(cwd).join(p) }
+        })
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string())
+        .collect()
+}

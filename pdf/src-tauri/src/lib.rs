@@ -16,6 +16,7 @@ use state::AppState;
 use test_control::run_test_control;
 #[cfg(windows)]
 use external_open::{external_open_subclass_proc, EXTERNAL_OPEN_SUBCLASS_ID};
+use external_open::pick_pdf_args;
 #[cfg(windows)]
 use windows::Win32::UI::Shell::SetWindowSubclass;
 
@@ -35,7 +36,12 @@ pub fn run() {
         .map(|dir| dir.join("Data").join("pdf").join("claude_connector.py").display().to_string())
         .unwrap_or_default();
 
+    let launch_args: Vec<String> = std::env::args().skip(1).collect();
+    let launch_cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default();
+    let launch_files = pick_pdf_args(&launch_args, &launch_cwd);
+
     system::log(&log_path, "*************** family_pdf starting ***************");
+    system::log(&log_path, &format!("launch files: {}", launch_files.len()));
     system::log(&log_path, &format!("build: {}", env!("GIT_DESCRIBE")));
 
     {
@@ -47,8 +53,12 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            for path in pick_pdf_args(&argv[1..], &cwd) {
+                let _ = app.emit("menu-open-path", path);
+            }
             if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
                 let _ = win.set_focus();
             }
         }))
@@ -58,6 +68,7 @@ pub fn run() {
             log_path: log_path.clone(),
             session_path: session_path.clone(),
             open_files: Mutex::new(loaded_session.open_files.clone()),
+            launch_files: Mutex::new(launch_files),
             active_file: Mutex::new(loaded_session.active_file.clone()),
             mark_display: Mutex::new(loaded_session.mark_display.clone().unwrap_or_else(|| "icon".to_string())),
             closing_confirmed: Mutex::new(false),

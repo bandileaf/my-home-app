@@ -7,6 +7,8 @@ use crate::session;
 pub struct StartupState {
     #[serde(rename = "openFiles")]
     pub open_files: Vec<String>,
+    #[serde(rename = "launchFiles")]
+    pub launch_files: Vec<String>,
     #[serde(rename = "activeFile")]
     pub active_file: Option<String>,
     #[serde(rename = "markDisplay")]
@@ -37,6 +39,7 @@ pub struct StartupState {
 pub fn take_startup_state(state: AS<'_>) -> StartupState {
     StartupState {
         open_files: state.open_files.lock().unwrap().clone(),
+        launch_files: state.launch_files.lock().unwrap().clone(),
         active_file: state.active_file.lock().unwrap().clone(),
         mark_display: state.mark_display.lock().unwrap().clone(),
         notes_sort: state.notes_sort.lock().unwrap().clone(),

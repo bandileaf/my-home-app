@@ -214,12 +214,12 @@ export function App() {
   // that once more at the end).
   useEffect(() => {
     invoke<{
-      openFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
+      openFiles: string[]; launchFiles: string[]; activeFile: string | null; markDisplay: MarkDisplay
       notesSort: AnnotationSort; bookmarksSort: AnnotationSort
       lastOpenDir: string | null; activityBar: ActivityBarItem[]; aiExecutor: string; aiSource: string
       sidebarVisible: boolean; aiPanelOpen: boolean
     }>('take_startup_state').then(async ({
-      openFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
+      openFiles, launchFiles, activeFile, markDisplay, notesSort, bookmarksSort, lastOpenDir, activityBar, aiExecutor, aiSource,
       sidebarVisible, aiPanelOpen,
     }) => {
       set_mark_display(markDisplay)
@@ -232,7 +232,11 @@ export function App() {
       set_sidebar_visible(sidebarVisible)
       set_ai_panel_open(aiPanelOpen)
       for (const path of openFiles) await open_path(path)
-      if (activeFile) set_active_path(activeFile)
+      if (launchFiles.length > 0) {
+        for (const path of launchFiles) await open_path(path)
+      } else if (activeFile) {
+        set_active_path(activeFile)
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
