@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
+import { MergeDialog } from './components/MergeDialog'
+import { make_merge } from './App.merge'
 import { AiPanel } from './components/AiPanel'
 import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './components/Sidebar'
@@ -65,6 +67,8 @@ export function App() {
   const [last_open_dir, set_last_open_dir] = useState<string | null>(null)
   const [activity_items, set_activity_items] = useState<ActivityBarItem[]>(DEFAULT_ACTIVITY_ITEMS)
   const [settings_open, set_settings_open] = useState(false)
+  const [merge_open, set_merge_open] = useState(false)
+  const [merge_busy, set_merge_busy] = useState(false)
   const [password_request, set_password_request] = useState<PasswordRequest | null>(null)
   const password_chain = useRef<Promise<unknown>>(Promise.resolve())
   const [highlight_mode, set_highlight_mode] = useState(false)
@@ -153,6 +157,10 @@ export function App() {
     set_activity_items,
     settings_open,
     set_settings_open,
+    merge_open,
+    set_merge_open,
+    merge_busy,
+    set_merge_busy,
     password_request,
     set_password_request,
     password_chain,
@@ -201,6 +209,8 @@ export function App() {
   const documents_actions = use_documents(ctx)
   Object.assign(ctx, documents_actions)
   const { open_path } = documents_actions
+  const merge_actions = make_merge(ctx)
+  const { browse_merge_output, run_merge } = merge_actions
   const tabs_actions = use_tabs(ctx)
   Object.assign(ctx, tabs_actions)
   const { handle_close_all_tabs, handle_close_doc, handle_detach_doc, handle_move_doc, handle_open } = tabs_actions
@@ -269,6 +279,8 @@ export function App() {
         aiPanelOpen={ai_panel_open}
         onToggleAiPanel={() => update_ai_panel_open(!ai_panel_open)}
         onOpenSettings={() => set_settings_open(true)}
+        mergeDisabled={docs.length < 2}
+        onOpenMerge={() => set_merge_open(true)}
       />
       )}
       <div className="pdf-main-row">
@@ -438,6 +450,15 @@ export function App() {
       />
 
       <PasswordDialog request={password_request} />
+
+      <MergeDialog
+        open={merge_open}
+        sources={docs.map((d) => ({ path: d.path, pageCount: d.meta.pageCount, modified: d.modified, locked: d.locked }))}
+        busy={merge_busy}
+        onBrowse={browse_merge_output}
+        onMerge={run_merge}
+        onClose={() => set_merge_open(false)}
+      />
 
       <SettingsDialog
         open={settings_open}

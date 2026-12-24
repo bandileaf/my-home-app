@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
-  Search, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
+  Combine, Search, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
 } from 'lucide-react'
 import { PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
 import { useTestAction } from '../test_action'
@@ -50,6 +50,8 @@ interface ToolbarProps {
   onToggleSearch: () => void
   markDisplay: MarkDisplay
   onCycleMarkDisplay: () => void
+  mergeDisabled: boolean
+  onOpenMerge: () => void
   highlightModeOn: boolean
   onToggleHighlightMode: () => void
   highlightColor: HighlightColor
@@ -83,7 +85,7 @@ const MAX_DPI = 400
 // ActivityBar) was removed earlier as a duplicate of this one; this button
 // itself was briefly action-less too, until the AI connector's settings
 // needed a home and this was revived to open that dialog.
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, onToggleSearch, markDisplay, onCycleMarkDisplay, mergeDisabled, onOpenMerge, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -303,6 +305,13 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
           title={MARK_DISPLAY_TITLES[markDisplay]}
         >
           {markDisplay === 'hidden' ? <EyeOff size={16} /> : <StickyNote size={16} fill={markDisplay === 'expanded' ? 'currentColor' : 'none'} />}
+        </button>
+      </div>
+      <span className="pdf-toolbar-sep" />
+
+      <div className="pdf-toolbar-group">
+        <button className="pdf-btn" data-testid="open-merge" disabled={mergeDisabled} onClick={onOpenMerge} title="Merge PDFs">
+          <Combine size={16} />
         </button>
       </div>
 

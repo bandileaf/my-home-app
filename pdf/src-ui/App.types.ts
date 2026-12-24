@@ -106,6 +106,10 @@ export interface AppContext {
   set_activity_items: Dispatch<SetStateAction<ActivityBarItem[]>>
   settings_open: boolean
   set_settings_open: Dispatch<SetStateAction<boolean>>
+  merge_open: boolean
+  set_merge_open: Dispatch<SetStateAction<boolean>>
+  merge_busy: boolean
+  set_merge_busy: Dispatch<SetStateAction<boolean>>
   password_request: PasswordRequest | null
   set_password_request: Dispatch<SetStateAction<PasswordRequest | null>>
   password_chain: { current: Promise<unknown> }

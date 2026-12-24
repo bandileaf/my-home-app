@@ -138,6 +138,7 @@ pub fn run() {
             commands::embedded::set_custom_outline,
             commands::embedded::delete_custom_outline,
             commands::detach::detach_tab,
+            commands::merge::merge_pdfs,
         ])
         .setup(move |app| {
             let main_window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
