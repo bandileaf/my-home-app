@@ -12,6 +12,7 @@ import { TimelinePanel } from './components/TimelinePanel'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { TabBar } from './components/TabBar'
 import { StatusBar } from './components/StatusBar'
+import { PresentationHud } from './components/PresentationHud'
 import { type PageContextInfo, Viewer } from './components/Viewer'
 import { type NoteEditorState, StickyNoteLayer } from './components/StickyNoteLayer'
 import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
@@ -350,6 +351,7 @@ export function App() {
             <Viewer
               key={active.path}
               path={active.path}
+              presentation={presentation}
               pageCount={active.meta.pageCount}
               pageSize={active.pageSize}
               dpi={active.dpi}
@@ -405,6 +407,7 @@ export function App() {
         )}
       </div>
 
+      {presentation && active && <PresentationHud pageIndex={active.pageIndex} pageCount={active.meta.pageCount} />}
       {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}
 
       <StickyNoteLayer

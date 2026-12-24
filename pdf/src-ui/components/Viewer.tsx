@@ -58,6 +58,7 @@ interface ViewerProps {
   dpi: number
   rotation: number
   pageView: 'single' | 'two'
+  presentation: boolean
   pageIndex: number
   scrollEpoch: number
   refreshToken: number
@@ -101,7 +102,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -164,6 +165,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   const center_row = Math.floor(center / pages_per_row)
   const row_start = Math.max(0, center_row - WINDOW)
   const row_end = Math.min(row_count - 1, center_row + WINDOW)
+  const render_start = presentation ? center_row : row_start
+  const render_end = presentation ? center_row : row_end
 
   function check_overflow() {
     const el = container_ref.current
@@ -262,7 +265,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   useEffect(() => {
     const el = container_ref.current
     if (!el || row_h === 0) return
-    el.scrollTop = Math.floor(pageIndex / pages_per_row) * row_h
+    if (!presentation) el.scrollTop = Math.floor(pageIndex / pages_per_row) * row_h
     set_center(pageIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollEpoch])
@@ -283,7 +286,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   // preserving the ratio, re-align scroll to the row containing the current page.
   useEffect(() => {
     const el = container_ref.current
-    if (!el || row_h === 0) return
+    if (!el || row_h === 0 || presentation) return
     el.scrollTop = Math.floor(center / pages_per_row) * row_h
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageView])
@@ -687,7 +690,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
 
   function handle_scroll() {
     const el = container_ref.current
-    if (!el || row_h === 0) return
+    if (!el || row_h === 0 || presentation) return
     const row = Math.max(0, Math.min(row_count - 1, Math.round(el.scrollTop / row_h)))
     const next = Math.min(pageCount - 1, row * pages_per_row)
     if (next !== center) { set_center(next); onPageChange(next) }
@@ -696,12 +699,12 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
   if (error) return <div className="pdf-viewer"><div className="pdf-error">{error}</div></div>
   if (row_h === 0) return <div className="pdf-viewer"><div className="pdf-loading">Loading document...</div></div>
 
-  const before_h = row_start * row_h
-  const after_h = (row_count - 1 - row_end) * row_h
+  const before_h = presentation ? 0 : row_start * row_h
+  const after_h = presentation ? 0 : (row_count - 1 - row_end) * row_h
 
   return (
     <div
-      className={`pdf-viewer pdf-viewer-scroll ${pannable ? (dragging ? 'pdf-viewer-grabbing' : 'pdf-viewer-grab') : ''}`}
+      className={`pdf-viewer pdf-viewer-scroll ${presentation ? 'pdf-viewer-presentation' : ''} ${pannable ? (dragging ? 'pdf-viewer-grabbing' : 'pdf-viewer-grab') : ''}`}
       ref={container_ref}
       onScroll={handle_scroll}
       onMouseDown={handle_mouse_down}
@@ -709,11 +712,11 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
       onMouseLeave={(e) => e.currentTarget.classList.remove('scroll-hover')}
     >
       <div style={{ height: before_h, flexShrink: 0 }} />
-      {Array.from({ length: row_end - row_start + 1 }, (_, i) => row_start + i).map((row) => {
+      {Array.from({ length: render_end - render_start + 1 }, (_, i) => render_start + i).map((row) => {
         const first = row * pages_per_row
         const indices = Array.from({ length: pages_per_row }, (_, k) => first + k).filter((idx) => idx < pageCount)
         return (
-          <div key={row} className="pdf-page-row" style={{ marginBottom: PAGE_GAP }}>
+          <div key={row} className="pdf-page-row" style={{ marginBottom: presentation ? 0 : PAGE_GAP }}>
             {indices.map((idx) => {
               const is_stale = fresh_key_ref.current[idx] !== `${dpi}:${rotation}`
               return (
@@ -744,7 +747,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
                     </div>
                   )}
                   {render_meta_marks(idx)}
-                  {render_marks(idx)}
+                  {!presentation && render_marks(idx)}
                   {drag_select && drag_select.pageIndex === idx && highlight_preview_boxes(idx, drag_select).map((box, i) => {
                     const [r, g, b] = HIGHLIGHT_COLOR_RGB[highlightColor]
                     return (
@@ -803,7 +806,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, rotation, pageView, pag
         )
       })}
       <div style={{ height: after_h, flexShrink: 0 }} />
-      <div className="pdf-scroll-beyond" />
+      {!presentation && <div className="pdf-scroll-beyond" />}
     </div>
   )
 }
