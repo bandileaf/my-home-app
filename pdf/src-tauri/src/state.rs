@@ -8,6 +8,7 @@ use crate::{session, system};
 // Keyed by path so each tab can keep its own independent Document open.
 pub struct AppState {
     pub docs: Mutex<HashMap<String, Document>>,
+    pub passwords: Mutex<HashMap<String, String>>,
     pub log_path: std::path::PathBuf,
     pub session_path: std::path::PathBuf,
     // Copy of the frontend's tab state (open files + which one is active) —

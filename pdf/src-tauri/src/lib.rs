@@ -54,6 +54,7 @@ pub fn run() {
         }))
         .manage(Arc::new(AppState {
             docs: Mutex::new(HashMap::new()),
+            passwords: Mutex::new(HashMap::new()),
             log_path: log_path.clone(),
             session_path: session_path.clone(),
             open_files: Mutex::new(loaded_session.open_files.clone()),

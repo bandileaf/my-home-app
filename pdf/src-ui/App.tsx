@@ -22,6 +22,7 @@ import { TabContextMenu, type TabMenuState } from './components/TabContextMenu'
 import { HomeScreen } from './components/HomeScreen'
 import { Toast } from './components/Toast'
 import { ConfirmUnsavedDialog, type UnsavedPrompt } from './components/ConfirmUnsavedDialog'
+import { PasswordDialog, type PasswordRequest } from './components/PasswordDialog'
 import { load_recent, push_recent, remove_recent } from './recent'
 import {
   HIGHLIGHT_COLOR_RGB, PEN_WIDTHS, drag_to_page_bounds, fraction_to_page_point, hex_to_rgb, unrotate_fraction,
@@ -163,6 +164,8 @@ export function App() {
   const [last_open_dir, set_last_open_dir] = useState<string | null>(null)
   const [activity_items, set_activity_items] = useState<ActivityBarItem[]>(DEFAULT_ACTIVITY_ITEMS)
   const [settings_open, set_settings_open] = useState(false)
+  const [password_request, set_password_request] = useState<PasswordRequest | null>(null)
+  const password_chain = useRef<Promise<unknown>>(Promise.resolve())
   const [highlight_mode, set_highlight_mode] = useState(false)
   const [highlight_color, set_highlight_color] = useState<HighlightColor>('yellow')
   // Edit mode (was "텍스트만 강조 표시" — that toggle was repurposed): off by
@@ -275,6 +278,35 @@ export function App() {
     set_docs((prev) => prev.map((d) => (d.path === path ? { ...d, ...patch } : d)))
   }
 
+  function ask_password(path: string, wrong: boolean): Promise<string | null> {
+    const run = () => new Promise<string | null>((resolve) => {
+      set_password_request({
+        path,
+        wrong,
+        resolve: (password) => { set_password_request(null); resolve(password) },
+      })
+    })
+    const next = password_chain.current.then(run, run)
+    password_chain.current = next
+    return next
+  }
+
+  async function open_with_password(path: string): Promise<Metadata | null> {
+    let password: string | null = null
+    for (;;) {
+      try {
+        return await invoke<Metadata>('open_pdf', { path, password })
+      } catch (e) {
+        const message = String(e)
+        const required = message.includes('PASSWORD_REQUIRED')
+        const incorrect = message.includes('PASSWORD_INCORRECT')
+        if (!required && !incorrect) throw e
+        password = await ask_password(path, incorrect)
+        if (password === null) return null
+      }
+    }
+  }
+
   // If the file is already open, just activate that tab; otherwise open a new
   // one — dropping another file in also keeps existing tabs and adds to them.
   const open_path = useCallback(async (target_path: string) => {
@@ -284,7 +316,8 @@ export function App() {
       return
     }
     try {
-      const m = await invoke<Metadata>('open_pdf', { path: target_path })
+      const m = await open_with_password(target_path)
+      if (!m) return
       const new_doc: OpenDoc = {
         path: target_path, meta: m, pageSize: null, pageIndex: 0, scrollEpoch: 0,
         dpi: DEFAULT_DPI, rotation: 0, pageView: 'single', zoomMode: 'original', initialFitDone: false,
@@ -1057,6 +1090,8 @@ export function App() {
         onToggleVisible={handle_activity_toggle_visible}
         onClose={() => set_activity_menu(null)}
       />
+
+      <PasswordDialog request={password_request} />
 
       <SettingsDialog
         open={settings_open}

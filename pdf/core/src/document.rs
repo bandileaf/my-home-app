@@ -38,6 +38,10 @@ fn engine() -> &'static Pdfium {
 pub enum CoreError {
     #[error("Could not open PDF file: {0}")]
     Open(String),
+    #[error("PASSWORD_REQUIRED")]
+    PasswordRequired,
+    #[error("PASSWORD_INCORRECT")]
+    PasswordIncorrect,
     #[error("Page number out of range: {0}")]
     PageOutOfRange(usize),
     #[error("Failed to render page: {0}")]
@@ -238,10 +242,15 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn open(path: &Path) -> Result<Self, CoreError> {
+    pub fn open(path: &Path, password: Option<&str>) -> Result<Self, CoreError> {
         let inner = engine()
-            .load_pdf_from_file(path, None)
-            .map_err(|e| CoreError::Open(e.to_string()))?;
+            .load_pdf_from_file(path, password)
+            .map_err(|e| match e {
+                PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError) => {
+                    if password.is_some() { CoreError::PasswordIncorrect } else { CoreError::PasswordRequired }
+                }
+                other => CoreError::Open(other.to_string()),
+            })?;
         Ok(Self { inner, highlights: Mutex::new(HashMap::new()) })
     }
 

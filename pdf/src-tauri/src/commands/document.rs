@@ -13,7 +13,7 @@ use crate::printing;
 // window ("not responding") on large PDFs. spawn_blocking hands it off to a
 // separate thread so the UI event loop stays responsive.
 #[tauri::command]
-pub async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
+pub async fn open_pdf(path: String, password: Option<String>, state: AS<'_>) -> Result<Metadata, String> {
     let state = Arc::clone(state.inner());
     let log_state = Arc::clone(&state);
     log_state.log(&format!("open_pdf: 요청 path={}", path));
@@ -21,8 +21,11 @@ pub async fn open_pdf(path: String, state: AS<'_>) -> Result<Metadata, String> {
 
     let path_for_task = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let doc = Document::open(std::path::Path::new(&path_for_task)).map_err(|e| e.to_string())?;
+        let doc = Document::open(std::path::Path::new(&path_for_task), password.as_deref()).map_err(|e| e.to_string())?;
         let meta = doc.metadata();
+        if let Some(password) = password {
+            state.passwords.lock().unwrap().insert(path_for_task.clone(), password);
+        }
         state.docs.lock().unwrap().insert(path_for_task, doc);
         Ok(meta)
     })
@@ -108,6 +111,7 @@ pub async fn get_outline(path: String, state: AS<'_>) -> Result<Vec<OutlineNode>
 #[tauri::command]
 pub fn close_pdf(path: String, state: AS<'_>) {
     state.docs.lock().unwrap().remove(&path);
+    state.passwords.lock().unwrap().remove(&path);
     state.log(&format!("close_pdf: path={}", path));
 }
 
@@ -180,7 +184,8 @@ pub async fn save_pdf(path: String, dest: Option<String>, state: AS<'_>) -> Resu
         // can silently corrupt a page while leaving the page count correct
         // (see the commit this line was added in) — reopen what was just
         // written so a repeat of that leaves evidence in the log.
-        let unloadable = Document::open(std::path::Path::new(&dest_for_task))
+        let password = state.passwords.lock().unwrap().get(&path_for_task).cloned();
+        let unloadable = Document::open(std::path::Path::new(&dest_for_task), password.as_deref())
             .ok()
             .and_then(|d| d.find_unloadable_page());
         Ok(unloadable)
