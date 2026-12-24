@@ -1449,7 +1449,20 @@ button { cursor: pointer; }
 .pdf-textbox-input { min-width: 24px; min-height: 1em; outline: 1.5px dashed #0078d4; outline-offset: 1px; cursor: text; }
 .pdf-textbox-handle { position: absolute; left: -14px; top: 0; bottom: 0; width: 13px; background: #0078d4; color: #fff; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; border-radius: 2px 0 0 2px; }
 .pdf-textbox-toolbar { position: absolute; z-index: 7; transform: translateY(calc(-100% - 10px)); display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: #fff; border: 1px solid var(--pdf-border); border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); white-space: nowrap; }
-.pdf-textbox-color { width: 16px; height: 16px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 0 1px #bdbdbd; padding: 0; }
-.pdf-textbox-color.selected { box-shadow: 0 0 0 2px #0078d4; }
 .pdf-textbox-sep { width: 1px; height: 18px; background: var(--pdf-border); margin: 0 4px; }
 .pdf-textbox-size { min-width: 22px; text-align: center; font-size: 12px; color: var(--pdf-text-dim); }
+
+.pdf-textbox-color-group { position: relative; display: inline-flex; align-items: center; }
+.pdf-textbox-color-a { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 24px; height: 26px; border: none; background: transparent; border-radius: 5px 0 0 5px; padding: 0; gap: 1px; }
+.pdf-textbox-color-a:hover, .pdf-textbox-color-chevron:hover { background: var(--pdf-bg); }
+.pdf-textbox-color-letter { font-size: 14px; font-weight: 600; line-height: 14px; color: var(--pdf-text); }
+.pdf-textbox-color-bar { width: 14px; height: 3px; border-radius: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.pdf-textbox-color-chevron { display: flex; align-items: center; justify-content: center; width: 16px; height: 26px; border: none; background: transparent; border-radius: 0 5px 5px 0; padding: 0; color: var(--pdf-text-dim); }
+.pdf-textbox-palette { position: absolute; left: 0; top: calc(100% + 8px); z-index: 8; width: 168px; padding: 10px; background: #fff; border: 1px solid var(--pdf-border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
+.pdf-textbox-palette-grid { display: grid; grid-template-columns: repeat(6, 22px); gap: 6px; }
+.pdf-textbox-swatch { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.18); padding: 0; display: flex; align-items: center; justify-content: center; }
+.pdf-textbox-swatch:hover { box-shadow: 0 0 0 2px #0078d4; }
+.pdf-textbox-swatch.selected { box-shadow: 0 0 0 2px #0078d4; }
+.pdf-textbox-custom { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 10px; padding: 6px 4px 0; border: none; border-top: 1px solid var(--pdf-border); background: transparent; font-size: 12px; color: var(--pdf-text); }
+.pdf-textbox-custom:hover { color: #0078d4; }
+.pdf-textbox-custom-input { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; border: 0; padding: 0; }
