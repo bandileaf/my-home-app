@@ -97,7 +97,11 @@ jobs:
           if ($app -eq 'pdf') {
             New-Item -ItemType Directory -Force -Path "_pkg\Data\pdf"
             Copy-Item _pdfium\bin\pdfium.dll _pkg\Data\pdf\pdfium.dll
-            Copy-Item pdf\ai_connector\claude_connector.py _pkg\Data\pdf\claude_connector.py
+            Copy-Item Data\pdf\claude_connector.py _pkg\Data\pdf\claude_connector.py
+          }
+          if ($app -eq 'terminal') {
+            New-Item -ItemType Directory -Force -Path "_pkg\Data\terminal"
+            Copy-Item Data\terminal\uart.ps1 _pkg\Data\terminal\uart.ps1
           }
           Compress-Archive -Path _pkg\* -DestinationPath "family_$app.zip" -Force
           Get-ChildItem "family_$app.zip"
