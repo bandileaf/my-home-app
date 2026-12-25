@@ -319,7 +319,8 @@ export function App() {
         <div className="pdf-sidepanel" style={{ width: sidepanel_width }} onContextMenu={(e) => e.preventDefault()}>
           {panel === 'pages' && (
             <Sidebar outline={active?.outline ?? null} isCustom={active?.outlineIsCustom ?? false} activePage={active?.pageIndex ?? 0}
-              onJump={(index) => active && handle_go_to_page(active.path, index)} />
+              onJump={(index) => active && handle_go_to_page(active.path, index)}
+              onClose={() => update_sidebar_visible(false)} />
           )}
           {panel === 'thumbnails' && (
             <ThumbnailPanel path={active?.path ?? null} pageCount={active?.meta.pageCount ?? 0}
