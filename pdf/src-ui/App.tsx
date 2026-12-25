@@ -4,6 +4,8 @@ import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
 import { DEFAULT_COPY_KEY, DEFAULT_LINK_KEY } from './keys'
+import { use_range_marks } from './App.range'
+import { RangeChips } from './components/RangeChips'
 import { MergeDialog } from './components/MergeDialog'
 import { use_textbox } from './App.textbox'
 import { make_merge } from './App.merge'
@@ -231,6 +233,7 @@ export function App() {
   const documents_actions = use_documents(ctx)
   Object.assign(ctx, documents_actions)
   const { open_path } = documents_actions
+  const range = use_range_marks({ active_path, go_to_page: handle_go_to_page, copy_text: handle_copy_text, show_toast: set_toast })
   const merge_actions = make_merge(ctx)
   const { browse_merge_output, run_merge } = merge_actions
   const textbox_actions = use_textbox(ctx)
@@ -317,6 +320,8 @@ export function App() {
         onOpenSettings={() => set_settings_open(true)}
         mergeDisabled={docs.length < 2}
         onOpenMerge={() => set_merge_open(true)}
+        rangeState={range.range_state}
+        onToggleRange={range.handle_range_button}
       />
       )}
       <div className="pdf-main-row">
@@ -407,6 +412,9 @@ export function App() {
               onLinkClick={(link) => void handle_link_click(link)}
               onCopyText={(text) => void handle_copy_text(text)}
               onCopyMode={set_copy_mode}
+              rangeMarks={range.range_marks}
+              rangeMode={range.range_mode}
+              onRangeClick={(page_index, x, y) => void range.handle_range_click(page_index, x, y)}
               rotation={active.rotation}
               pageView={active.pageView}
               pageIndex={active.pageIndex}
@@ -438,7 +446,9 @@ export function App() {
               onEraseClick={(pageIndex, x, y) => void handle_erase_click_at(pageIndex, x, y)}
               error={active.error}
             />
-          ) : (
+          ) : null}
+          {active && !presentation && <RangeChips marks={range.range_marks} currentPage={active.pageIndex} onJump={range.handle_range_jump} />}
+          {!active && (
             <HomeScreen recent={recent} onOpen={handle_open} onOpenRecent={open_path} />
           )}
         </div>
@@ -467,7 +477,7 @@ export function App() {
       </div>
 
       {presentation && active && <PresentationHud pageIndex={active.pageIndex} pageCount={active.meta.pageCount} />}
-      {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} mode={copy_mode ? 'Text copy mode' : null} />}
+      {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} mode={copy_mode ? 'Text copy mode' : range.range_status} />}
 
       <StickyNoteLayer
         contextMenu={context_menu}

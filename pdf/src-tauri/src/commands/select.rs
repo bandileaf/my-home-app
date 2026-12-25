@@ -1,4 +1,5 @@
 use family_pdf_core::SelectedText;
+use serde::Serialize;
 use std::sync::Arc;
 use crate::state::AS;
 use crate::sidecar;
@@ -16,6 +17,77 @@ pub async fn select_page_text(path: String, page_index: usize, x1: f32, y1: f32,
             *r = (r.0 - ox, r.1 - oy, r.2 - ox, r.3 - oy);
         }
         Ok(selected)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextMarkInfo {
+    page_index: usize,
+    char_index: usize,
+    rect: (f32, f32, f32, f32),
+}
+
+#[tauri::command]
+pub async fn locate_text_mark(path: String, page_index: usize, x: f32, y: f32, state: AS<'_>) -> Result<Option<TextMarkInfo>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+        let mark = doc.locate_text_mark(page_index, (x + ox, y + oy)).map_err(|e| e.to_string())?;
+        Ok(mark.map(|m| TextMarkInfo {
+            page_index: m.page_index,
+            char_index: m.char_index,
+            rect: (m.rect.0 - ox, m.rect.1 - oy, m.rect.2 - ox, m.rect.3 - oy),
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn select_range_page(
+    path: String, page_index: usize, from_page: usize, from_char: usize, to_page: usize, to_char: usize, state: AS<'_>,
+) -> Result<Vec<(f32, f32, f32, f32)>, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        if page_index < from_page || page_index > to_page {
+            return Ok(Vec::new());
+        }
+        let guard = state.docs.lock().unwrap();
+        let doc = guard.get(&path).ok_or("No document is open")?;
+        let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+        let first = if page_index == from_page { Some(from_char) } else { None };
+        let last = if page_index == to_page { Some(to_char) } else { None };
+        let selected = doc.select_char_range(page_index, first, last).map_err(|e| e.to_string())?;
+        Ok(selected.rects.into_iter().map(|r| (r.0 - ox, r.1 - oy, r.2 - ox, r.3 - oy)).collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn copy_range_text(
+    path: String, from_page: usize, from_char: usize, to_page: usize, to_char: usize, state: AS<'_>,
+) -> Result<String, String> {
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut out = String::new();
+        for page_index in from_page..=to_page {
+            let guard = state.docs.lock().unwrap();
+            let doc = guard.get(&path).ok_or("No document is open")?;
+            let first = if page_index == from_page { Some(from_char) } else { None };
+            let last = if page_index == to_page { Some(to_char) } else { None };
+            let selected = doc.select_char_range(page_index, first, last).map_err(|e| e.to_string())?;
+            if !out.is_empty() && !selected.text.is_empty() {
+                out.push_str("\r\n");
+            }
+            out.push_str(&selected.text);
+        }
+        Ok(out)
     })
     .await
     .map_err(|e| e.to_string())?

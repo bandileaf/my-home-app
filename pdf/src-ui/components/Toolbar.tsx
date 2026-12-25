@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   PanelLeft, Highlighter, PenTool, Eraser, Type, ChevronDown,
   Minus, Plus, UnfoldHorizontal, Maximize2, ChevronLeft, ChevronRight, RotateCw, Copy,
-  Combine, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
+  Combine, Brackets, Printer, Save, SaveAll, KeyRound, Maximize, Settings, StickyNote, EyeOff, Sparkles,
 } from 'lucide-react'
+import type { RangeState } from '../App.range'
 import { MAX_DPI, MIN_DPI, PEN_PRESET_COLORS, PEN_WIDTHS, type HighlightColor, type MarkDisplay } from '../types'
 import { useTestAction } from '../test_action'
 
@@ -52,6 +53,8 @@ interface ToolbarProps {
   textModeOn: boolean
   onToggleTextMode: () => void
   mergeDisabled: boolean
+  rangeState: RangeState
+  onToggleRange: () => void
   onOpenMerge: () => void
   highlightModeOn: boolean
   onToggleHighlightMode: () => void
@@ -83,7 +86,14 @@ interface ToolbarProps {
 // ActivityBar) was removed earlier as a duplicate of this one; this button
 // itself was briefly action-less too, until the AI connector's settings
 // needed a home and this was revived to open that dialog.
-export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, markDisplay, onCycleMarkDisplay, textModeOn, onToggleTextMode, mergeDisabled, onOpenMerge, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
+const RANGE_BADGES: Partial<Record<RangeState, { text: string; color: string }>> = {
+  'pick-a': { text: 'A', color: '#0b5cad' },
+  'a-set': { text: 'B', color: '#b3470c' },
+  'pick-b': { text: 'B', color: '#b3470c' },
+  done: { text: '✓', color: '#1a7f37' },
+}
+
+export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidthOn, onToggleFitWidth, fitPageOn, onToggleFitPage, onRotate, pageView, onTogglePageView, onPrint, onSave, saveDisabled, onSaveAs, lockedDoc, keepLock, onToggleKeepLock, presentation, onTogglePresentation, sidebarVisible, onToggleSidebar, markDisplay, onCycleMarkDisplay, textModeOn, onToggleTextMode, mergeDisabled, onOpenMerge, rangeState, onToggleRange, highlightModeOn, onToggleHighlightMode, highlightColor, onChangeHighlightColor, editMode, onToggleEditMode, eraseModeOn, onToggleEraseMode, drawModeOn, onToggleDrawMode, penColor, onChangePenColor, penWidth, onChangePenWidth, aiPanelOpen, onToggleAiPanel, onOpenSettings }: ToolbarProps) {
   const [page_input, set_page_input] = useState(String(pageIndex + 1))
   // Only the dropdown's open/closed state is local — color/edit mode/highlight
   // mode are controlled from App (it needs them when a drag-selection comes back from the Viewer).
@@ -310,6 +320,10 @@ export function Toolbar({ pageIndex, pageCount, dpi, onGoToPage, onZoom, fitWidt
       <div className="pdf-toolbar-group">
         <button className="pdf-btn" data-testid="open-merge" disabled={mergeDisabled} onClick={onOpenMerge} title="Merge PDFs">
           <Combine size={16} />
+        </button>
+        <button className={`pdf-btn pdf-range-btn ${rangeState === 'pick-a' || rangeState === 'pick-b' ? 'active' : ''}`} data-testid="toggle-range-mark" onClick={onToggleRange} title="Range marks (A → B): select text across pages, then Ctrl+C">
+          <Brackets size={16} />
+          {RANGE_BADGES[rangeState] && <span className="pdf-range-badge" style={{ background: RANGE_BADGES[rangeState]?.color }}>{RANGE_BADGES[rangeState]?.text}</span>}
         </button>
       </div>
 

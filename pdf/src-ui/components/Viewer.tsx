@@ -7,6 +7,8 @@ import {
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
 import { is_editable_target } from '../keys'
+import { RangeMarkLayer } from './RangeMarkLayer'
+import type { RangeMarks, RangeMode } from '../App.range'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -99,6 +101,9 @@ interface ViewerProps {
   onLinkClick: (link: PageLink) => void
   onCopyText: (text: string) => void
   onCopyMode: (on: boolean) => void
+  rangeMarks: RangeMarks
+  rangeMode: RangeMode
+  onRangeClick: (pageIndex: number, x: number, y: number) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   onHighlight: (selection: HighlightSelection) => void
   onDraw: (selection: DrawingSelection) => void
@@ -117,7 +122,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKey, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onCopyText, onCopyMode, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKey, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onCopyText, onCopyMode, rangeMarks, rangeMode, onRangeClick, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -502,6 +507,14 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
     onEraseClick(idx, x, y)
   }
 
+  function handle_range_click(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (e.button !== 0 || !pageSize) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const { x, y } = fraction_to_page_point((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, rotation, pageSize)
+    onRangeClick(idx, x, y)
+  }
+
   // Drag-to-draw — same plain-mouse-events approach as
   // handle_highlight_mouse_down (and the same reason), but collects every
   // point sampled along the drag instead of just two corners, since a
@@ -577,7 +590,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
       .finally(() => { links_pending_ref.current.delete(idx) })
   }
 
-  const links_enabled = !highlightMode && !drawMode && !eraseMode && !textMode && !editMode
+  const links_enabled = !highlightMode && !drawMode && !eraseMode && !textMode && !editMode && !rangeMode
   const copy_active = (alt_down && links_enabled) || !!copy_drag
 
   useEffect(() => { onCopyMode(copy_active) }, [copy_active])
@@ -902,10 +915,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && ctrl_down && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''} ${copy_active ? (hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-copy-text' : 'pdf-page-image-copy-mode') : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${rangeMode ? 'pdf-page-image-range-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && ctrl_down && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''} ${copy_active ? (hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-copy-text' : 'pdf-page-image-copy-mode') : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                      onMouseDown={(e) => { if (alt_down && links_enabled) handle_copy_mouse_down(e, idx); else if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
+                      onMouseDown={(e) => { if (rangeMode) handle_range_click(e, idx); else if (alt_down && links_enabled) handle_copy_mouse_down(e, idx); else if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
                       onMouseDownCapture={(e) => { link_down_ref.current = { x: e.clientX, y: e.clientY } }}
                       onClick={(e) => handle_link_click(e, idx)}
                       onMouseMove={(e) => { handle_highlight_mouse_move(e, idx); handle_link_mouse_move(e, idx) }}
@@ -949,6 +962,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
                   {copy_selection_boxes(idx).map((box, i) => (
                     <div key={`copy-${i}`} className="pdf-copy-selection" style={box} />
                   ))}
+                  <RangeMarkLayer path={path} pageIndex={idx} marks={rangeMarks} toBoxes={rects_to_boxes} />
                   {draw_path && draw_path.pageIndex === idx && draw_path.points.length >= 2 && (
                     <svg className="pdf-draw-preview" width={page_w} height={page_h}>
                       <polyline
