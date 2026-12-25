@@ -279,7 +279,7 @@ impl Document {
         }
     }
 
-    fn page_at(&self, page_index: usize) -> Result<PdfPage<'_>, CoreError> {
+    pub(crate) fn page_at(&self, page_index: usize) -> Result<PdfPage<'_>, CoreError> {
         // Deliberately not `.pages().iter().nth(page_index)`: PdfPagesIterator's
         // `next()` turns any single failed FPDF_LoadPage into `None`, and the
         // standard Iterator contract treats that `None` as permanent exhaustion

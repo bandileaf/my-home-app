@@ -215,3 +215,8 @@ export function rotate_fraction(u0: number, v0: number, rotation: number): { u: 
 export const MIN_DPI = 40
 export const MAX_DPI = 400
 export const WHEEL_ZOOM_FACTOR = 1.1
+export interface PageLink {
+  rect: [number, number, number, number]
+  pageIndex: number | null
+  uri: string | null
+}

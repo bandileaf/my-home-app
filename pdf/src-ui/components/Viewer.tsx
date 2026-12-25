@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
   HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
-  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageSize, type TextBoxInfo, type TextEdit,
+  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageLink, type PageSize, type TextBoxInfo, type TextEdit,
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
 
@@ -93,6 +93,7 @@ interface ViewerProps {
   onPageChange: (index: number) => void
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
+  onLinkClick: (link: PageLink) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   onHighlight: (selection: HighlightSelection) => void
   onDraw: (selection: DrawingSelection) => void
@@ -111,7 +112,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -129,6 +130,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   const [text_rects, set_text_rects] = useState<Record<number, [number, number, number, number][]>>({})
   const text_rects_pending_ref = useRef<Set<number>>(new Set())
   const [hover_state, set_hover_state] = useState<{ pageIndex: number; overText: boolean } | null>(null)
+  const [page_links, set_page_links] = useState<Record<number, PageLink[]>>({})
+  const links_pending_ref = useRef<Set<number>>(new Set())
+  const link_down_ref = useRef<{ x: number; y: number } | null>(null)
+  const [link_hover, set_link_hover] = useState<{ pageIndex: number } | null>(null)
   // Edit mode's dashed-outline overlay — each page's existing highlights,
   // fetched lazily the first time it's visible while editMode is on.
   // Indices are only valid against the fetch they came from, so any add/
@@ -512,6 +517,43 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
 
   function handle_highlight_mouse_leave() {
     set_hover_state(null)
+    set_link_hover(null)
+  }
+
+  function ensure_links(idx: number) {
+    if (page_links[idx] || links_pending_ref.current.has(idx)) return
+    links_pending_ref.current.add(idx)
+    invoke<PageLink[]>('list_page_links', { path, pageIndex: idx })
+      .then((list) => set_page_links((prev) => ({ ...prev, [idx]: list })))
+      .catch(() => set_page_links((prev) => ({ ...prev, [idx]: [] })))
+      .finally(() => { links_pending_ref.current.delete(idx) })
+  }
+
+  const links_enabled = !highlightMode && !drawMode && !eraseMode && !textMode && !editMode
+
+  function find_link_at(e: React.MouseEvent<HTMLElement>, idx: number): PageLink | null {
+    const list = page_links[idx]
+    if (!list || !pageSize) return null
+    const rect = e.currentTarget.getBoundingClientRect()
+    const { u0, v0 } = unrotate_fraction((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, rotation)
+    const x_pt = u0 * pageSize.width
+    const y_pt = pageSize.height * (1 - v0)
+    return list.find(({ rect: [l, b, r, t] }) => x_pt >= l && x_pt <= r && y_pt >= b && y_pt <= t) ?? null
+  }
+
+  function handle_link_mouse_move(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!links_enabled) { if (link_hover) set_link_hover(null); return }
+    ensure_links(idx)
+    const over = !!find_link_at(e, idx)
+    if (over !== (link_hover?.pageIndex === idx)) set_link_hover(over ? { pageIndex: idx } : null)
+  }
+
+  function handle_link_click(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!links_enabled || e.button !== 0) return
+    const down = link_down_ref.current
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
+    const link = find_link_at(e, idx)
+    if (link) onLinkClick(link)
   }
 
   // Deletes whichever highlight is selected in edit mode — bound to the
@@ -761,11 +803,13 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
                       onMouseDown={(e) => { if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
-                      onMouseMove={(e) => handle_highlight_mouse_move(e, idx)}
+                      onMouseDownCapture={(e) => { link_down_ref.current = { x: e.clientX, y: e.clientY } }}
+                      onClick={(e) => handle_link_click(e, idx)}
+                      onMouseMove={(e) => { handle_highlight_mouse_move(e, idx); handle_link_mouse_move(e, idx) }}
                       onMouseLeave={handle_highlight_mouse_leave}
                     />
                   ) : failed.has(idx) ? (

@@ -565,6 +565,7 @@ button { cursor: pointer; }
 .pdf-outline {
   flex: 1;
   overflow-y: auto;
+  user-select: none;
 }
 .pdf-outline-row {
   display: flex;
@@ -1470,3 +1471,4 @@ button { cursor: pointer; }
 .pdf-outline-level:hover { background: var(--pdf-bg); color: var(--pdf-text); }
 .pdf-outline-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pdf-outline-level.active { background: #fde2e2; color: var(--pdf-accent); }
+.pdf-page-image-link-hover { cursor: pointer; }

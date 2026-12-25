@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import type { DefaultZoomMode, MarkDisplay } from './types'
+import { ask } from '@tauri-apps/plugin-dialog'
+import type { DefaultZoomMode, MarkDisplay, PageLink } from './types'
 import { type AppContext, MAX_AI_PANEL_WIDTH, MAX_SIDEPANEL_WIDTH, MIN_AI_PANEL_WIDTH, MIN_SIDEPANEL_WIDTH, ORIGINAL_DPI } from './App.types'
 import { compute_fit_page_dpi, compute_fit_width_dpi } from './App.utils'
 
@@ -42,6 +43,17 @@ export function use_view(ctx: AppContext) {
 
   // Explicit navigation (outline/search result click, page number entry) —
   // bumps scrollEpoch so the Viewer actually jumps/scrolls to that page.
+  async function handle_link_click(link: PageLink) {
+    if (!active) return
+    if (link.pageIndex !== null) {
+      handle_go_to_page(active.path, link.pageIndex)
+      return
+    }
+    if (!link.uri) return
+    const confirmed = await ask(`Open this link in your browser?\n\n${link.uri}`, { title: 'Open Link', kind: 'warning' }).catch(() => false)
+    if (confirmed) invoke('open_link', { uri: link.uri }).catch((e) => ctx.set_toast(String(e)))
+  }
+
   function handle_go_to_page(path: string, index: number) {
     const doc = docs.find((d) => d.path === path)
     if (!doc) return
@@ -141,5 +153,5 @@ export function use_view(ctx: AppContext) {
     }
   }
 
-  return { handle_cycle_mark_display, handle_go_to_page, handle_page_change, handle_rotate, handle_toggle_fit_page, handle_toggle_fit_width, handle_toggle_page_view, handle_zoom }
+  return { handle_cycle_mark_display, handle_go_to_page, handle_link_click, handle_page_change, handle_rotate, handle_toggle_fit_page, handle_toggle_fit_width, handle_toggle_page_view, handle_zoom }
 }

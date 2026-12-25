@@ -140,6 +140,8 @@ pub fn run() {
             commands::detach::detach_tab,
             commands::merge::merge_pdfs,
             commands::extract::save_page_pdf,
+            commands::links::list_page_links,
+            commands::links::open_link,
             commands::textbox::list_text_boxes,
             commands::textbox::add_text_box,
             commands::textbox::update_text_box,

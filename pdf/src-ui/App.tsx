@@ -218,7 +218,7 @@ export function App() {
   const { handle_add_bookmark, handle_delete_annotation, handle_delete_highlight, handle_draw_selection, handle_erase_click_at, handle_highlight_selection, handle_mark_double_click, open_note_editor, save_note } = annotations_actions
   const view_actions = use_view(ctx)
   Object.assign(ctx, view_actions)
-  const { handle_cycle_mark_display, handle_go_to_page, handle_page_change, handle_rotate, handle_toggle_fit_page, handle_toggle_fit_width, handle_toggle_page_view, handle_zoom } = view_actions
+  const { handle_cycle_mark_display, handle_go_to_page, handle_link_click, handle_page_change, handle_rotate, handle_toggle_fit_page, handle_toggle_fit_width, handle_toggle_page_view, handle_zoom } = view_actions
   const presentation_actions = use_presentation(ctx)
   Object.assign(ctx, presentation_actions)
   const { handle_toggle_presentation, update_ai_panel_open, update_sidebar_visible } = presentation_actions
@@ -386,6 +386,7 @@ export function App() {
               pageSize={active.pageSize}
               dpi={active.dpi}
               onZoom={handle_zoom}
+              onLinkClick={(link) => void handle_link_click(link)}
               rotation={active.rotation}
               pageView={active.pageView}
               pageIndex={active.pageIndex}
