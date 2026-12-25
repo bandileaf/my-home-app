@@ -12,6 +12,7 @@ pub struct PageLink {
 
 impl Document {
     pub fn list_page_links(&self, page_index: usize) -> Result<Vec<PageLink>, CoreError> {
+        let (origin_x, origin_y) = self.page_origin(page_index)?;
         let page = self.page_at(page_index)?;
         let mut found = Vec::new();
         for link in page.links().iter() {
@@ -40,7 +41,7 @@ impl Document {
                 continue;
             }
             found.push(PageLink {
-                rect: (rect.left().value, rect.bottom().value, rect.right().value, rect.top().value),
+                rect: (rect.left().value - origin_x, rect.bottom().value - origin_y, rect.right().value - origin_x, rect.top().value - origin_y),
                 page_index: target_page,
                 uri,
             });

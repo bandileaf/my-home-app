@@ -10,7 +10,12 @@ pub async fn select_page_text(path: String, page_index: usize, x1: f32, y1: f32,
     tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
-        doc.select_text(page_index, (x1, y1), (x2, y2)).map_err(|e| e.to_string())
+        let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+        let mut selected = doc.select_text(page_index, (x1 + ox, y1 + oy), (x2 + ox, y2 + oy)).map_err(|e| e.to_string())?;
+        for r in selected.rects.iter_mut() {
+            *r = (r.0 - ox, r.1 - oy, r.2 - ox, r.3 - oy);
+        }
+        Ok(selected)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -28,13 +33,16 @@ pub async fn add_text_highlight(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-        let selected = doc.select_text(page_index, (x1, y1), (x2, y2)).map_err(|e| e.to_string())?;
+        let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+        let (ax1, ay1, ax2, ay2) = (x1 + ox, y1 + oy, x2 + ox, y2 + oy);
+        let selected = doc.select_text(page_index, (ax1, ay1), (ax2, ay2)).map_err(|e| e.to_string())?;
         let rects = if selected.rects.is_empty() {
-            vec![(x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2))]
+            vec![(ax1.min(ax2), ay1.min(ay2), ax1.max(ax2), ay1.max(ay2))]
         } else {
             selected.rects
         };
         if embedded_meta {
+            let rects: Vec<(f32, f32, f32, f32)> = rects.iter().map(|r| (r.0 - ox, r.1 - oy, r.2 - ox, r.3 - oy)).collect();
             let pdf_path = std::path::Path::new(&path_for_task);
             let mut data = meta_store::read(&state, pdf_path);
             data.marks.push(sidecar::SidecarMark {

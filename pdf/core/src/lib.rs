@@ -2,6 +2,7 @@ mod document;
 mod embed;
 mod extract;
 mod links;
+mod page_box;
 mod select;
 mod merge;
 mod textbox;

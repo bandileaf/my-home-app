@@ -361,7 +361,10 @@ pub async fn get_text_rects(path: String, page_index: usize, state: AS<'_>) -> R
     tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
-        doc.text_line_rects_on_page(page_index).map_err(|e| e.to_string())
+        let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+        let size = doc.page_size(page_index).map_err(|e| e.to_string())?;
+        let rects = doc.text_line_rects_in_rect(page_index, (0.0, 0.0, size.width + ox, size.height + oy)).map_err(|e| e.to_string())?;
+        Ok(rects.into_iter().map(|r| (r.0 - ox, r.1 - oy, r.2 - ox, r.3 - oy)).collect())
     })
     .await
     .map_err(|e| e.to_string())?
