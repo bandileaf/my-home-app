@@ -8,6 +8,8 @@ mod system;
 mod commands;
 mod state;
 mod external_open;
+#[cfg(windows)]
+mod clipboard_permission;
 mod test_control;
 
 use std::collections::HashMap;
@@ -90,6 +92,8 @@ pub fn run() {
             sidebar_visible: Mutex::new(loaded_session.sidebar_visible.unwrap_or(true)),
             ai_panel_open: Mutex::new(loaded_session.ai_panel_open.unwrap_or(false)),
             embedded_meta: Mutex::new(loaded_session.meta_store.as_deref() != Some("standard")),
+            link_key: Mutex::new(loaded_session.link_key.clone().unwrap_or_else(|| "ControlLeft".to_string())),
+            copy_key: Mutex::new(loaded_session.copy_key.clone().unwrap_or_else(|| "AltLeft".to_string())),
             meta_cache: Mutex::new(HashMap::new()),
             meta_dirty: Mutex::new(std::collections::HashSet::new()),
             meta_touched: Mutex::new(std::collections::HashSet::new()),
@@ -127,6 +131,7 @@ pub fn run() {
             commands::ui_state::set_ai_executor,
             commands::ui_state::set_ai_source,
             commands::ui_state::set_meta_store,
+            commands::ui_state::set_action_keys,
             commands::assistant::ask_ai,
             commands::embedded::set_chat_history,
             commands::embedded::get_chat_history,
@@ -163,6 +168,7 @@ pub fn run() {
 
             #[cfg(windows)]
             {
+                clipboard_permission::allow_clipboard(&main_window);
                 if let Ok(hwnd) = main_window.hwnd() {
                     let handle_ptr = Box::into_raw(Box::new(app.handle().clone())) as usize;
                     unsafe {
@@ -202,11 +208,13 @@ pub fn run() {
                     let sidebar_visible = app_state.as_ref().map(|s| *s.sidebar_visible.lock().unwrap());
                     let ai_panel_open = app_state.as_ref().map(|s| *s.ai_panel_open.lock().unwrap());
                     let meta_store = app_state.as_ref().map(|s| if *s.embedded_meta.lock().unwrap() { "embedded" } else { "standard" }.to_string());
+                    let link_key = app_state.as_ref().map(|s| s.link_key.lock().unwrap().clone());
+                    let copy_key = app_state.as_ref().map(|s| s.copy_key.lock().unwrap().clone());
                     if !detached {
                         session::save(&session_path_for_close, &session::Session {
                             open_files, active_file, mark_display,
                             notes_sort, bookmarks_sort, last_open_dir, activity_bar,
-                            ai_executor, ai_source, sidebar_visible, ai_panel_open, meta_store,
+                            ai_executor, ai_source, sidebar_visible, ai_panel_open, meta_store, link_key, copy_key,
                         });
                     }
                 }

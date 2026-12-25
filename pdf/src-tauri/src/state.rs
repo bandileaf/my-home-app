@@ -41,6 +41,8 @@ pub struct AppState {
     pub sidebar_visible: Mutex<bool>,
     pub ai_panel_open: Mutex<bool>,
     pub embedded_meta: Mutex<bool>,
+    pub link_key: Mutex<String>,
+    pub copy_key: Mutex<String>,
     pub meta_cache: Mutex<HashMap<String, SidecarData>>,
     pub meta_dirty: Mutex<HashSet<String>>,
     pub meta_touched: Mutex<HashSet<String>>,

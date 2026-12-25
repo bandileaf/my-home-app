@@ -6,6 +6,7 @@ import {
   type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageLink, type PageSize, type TextBoxInfo, type TextEdit,
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
+import { is_editable_target } from '../keys'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -58,6 +59,8 @@ interface ViewerProps {
   pageSize: PageSize | null
   dpi: number
   onZoom: (dpi: number) => void
+  linkKey: string
+  copyKey: string
   rotation: number
   pageView: 'single' | 'two'
   presentation: boolean
@@ -114,7 +117,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onCopyText, onCopyMode, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKey, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onCopyText, onCopyMode, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -144,9 +147,16 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
 
   useEffect(() => {
     function on_key(e: KeyboardEvent) {
-      if (e.key === 'Alt') e.preventDefault()
-      set_ctrl_down(e.ctrlKey)
-      set_alt_down(e.altKey)
+      if (is_editable_target(e.target)) return
+      const pressed = e.type === 'keydown'
+      if (e.code === copyKey) {
+        if (e.key === 'Alt') e.preventDefault()
+        set_alt_down(pressed)
+      }
+      if (e.code === linkKey) {
+        if (e.key === 'Alt') e.preventDefault()
+        set_ctrl_down(pressed)
+      }
     }
     function on_blur() { set_ctrl_down(false); set_alt_down(false) }
     window.addEventListener('keydown', on_key)
@@ -157,7 +167,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
       window.removeEventListener('keyup', on_key)
       window.removeEventListener('blur', on_blur)
     }
-  }, [])
+  }, [linkKey, copyKey])
   // Edit mode's dashed-outline overlay — each page's existing highlights,
   // fetched lazily the first time it's visible while editMode is on.
   // Indices are only valid against the fetch they came from, so any add/
@@ -645,7 +655,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   }
 
   function handle_link_click(e: React.MouseEvent<HTMLElement>, idx: number) {
-    if (!links_enabled || e.button !== 0 || !e.ctrlKey) return
+    if (!links_enabled || e.button !== 0 || !ctrl_down) return
     const down = link_down_ref.current
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
     const link = find_link_at(e, idx)

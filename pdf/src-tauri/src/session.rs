@@ -52,6 +52,10 @@ pub struct Session {
     // page objects (the AI data still goes to attachments).
     #[serde(default)]
     pub meta_store: Option<String>,
+    #[serde(default)]
+    pub link_key: Option<String>,
+    #[serde(default)]
+    pub copy_key: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

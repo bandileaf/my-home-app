@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { ActivityBar, type SidePanelKind } from './components/ActivityBar'
 import { ActivityBarMenu, type ActivityBarMenuState } from './components/ActivityBarMenu'
 import { type MetaStore, SettingsDialog } from './components/SettingsDialog'
+import { DEFAULT_COPY_KEY, DEFAULT_LINK_KEY } from './keys'
 import { MergeDialog } from './components/MergeDialog'
 import { use_textbox } from './App.textbox'
 import { make_merge } from './App.merge'
@@ -96,6 +97,8 @@ export function App() {
   const [ai_executor, set_ai_executor] = useState('')
   const [meta_store, set_meta_store] = useState<MetaStore>('embedded')
   const [ai_source, set_ai_source] = useState('')
+  const [link_key, set_link_key] = useState(DEFAULT_LINK_KEY)
+  const [copy_key, set_copy_key] = useState(DEFAULT_COPY_KEY)
   // The window's close-requested listener fires outside React's render cycle,
   // so it needs a way to read the latest tab state rather than whatever was
   // captured when the listener was first attached.
@@ -203,6 +206,8 @@ export function App() {
     set_meta_store,
     ai_source,
     set_ai_source,
+    set_link_key,
+    set_copy_key,
     docs_ref,
     active,
     patch_doc,
@@ -397,6 +402,8 @@ export function App() {
               pageSize={active.pageSize}
               dpi={active.dpi}
               onZoom={handle_zoom}
+              linkKey={link_key}
+              copyKey={copy_key}
               onLinkClick={(link) => void handle_link_click(link)}
               onCopyText={(text) => void handle_copy_text(text)}
               onCopyMode={set_copy_mode}
@@ -509,6 +516,13 @@ export function App() {
           set_ai_source(source)
           void invoke('set_ai_executor', { executor })
           void invoke('set_ai_source', { source })
+        }}
+        linkKey={link_key}
+        copyKey={copy_key}
+        onChangeKeys={(next_link, next_copy) => {
+          set_link_key(next_link)
+          set_copy_key(next_copy)
+          void invoke('set_action_keys', { linkKey: next_link, copyKey: next_copy })
         }}
         metaStore={meta_store}
         onChangeMetaStore={(store) => {

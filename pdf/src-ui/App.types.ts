@@ -145,6 +145,8 @@ export interface AppContext {
   set_meta_store: Dispatch<SetStateAction<MetaStore>>
   ai_source: string
   set_ai_source: Dispatch<SetStateAction<string>>
+  set_link_key: Dispatch<SetStateAction<string>>
+  set_copy_key: Dispatch<SetStateAction<string>>
   docs_ref: { current: OpenDoc[] }
   active: OpenDoc | null
   patch_doc: (path: string, patch: Partial<OpenDoc>) => void

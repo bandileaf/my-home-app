@@ -32,6 +32,10 @@ pub struct StartupState {
     pub ai_panel_open: bool,
     #[serde(rename = "metaStore")]
     pub meta_store: String,
+    #[serde(rename = "linkKey")]
+    pub link_key: String,
+    #[serde(rename = "copyKey")]
+    pub copy_key: String,
 }
 
 // Tabs that were open in the last session (session.toml) — the frontend pulls
@@ -54,6 +58,8 @@ pub fn take_startup_state(state: AS<'_>) -> StartupState {
         sidebar_visible: *state.sidebar_visible.lock().unwrap(),
         ai_panel_open: *state.ai_panel_open.lock().unwrap(),
         meta_store: if meta_store::is_embedded(&state) { "embedded" } else { "standard" }.to_string(),
+        link_key: state.link_key.lock().unwrap().clone(),
+        copy_key: state.copy_key.lock().unwrap().clone(),
     }
 }
 
@@ -119,6 +125,14 @@ pub fn set_ai_executor(executor: String, state: AS<'_>) -> Result<(), String> {
 #[tauri::command]
 pub fn set_ai_source(source: String, state: AS<'_>) -> Result<(), String> {
     *state.ai_source.lock().unwrap() = source;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_action_keys(link_key: String, copy_key: String, state: AS<'_>) -> Result<(), String> {
+    *state.link_key.lock().unwrap() = link_key;
+    *state.copy_key.lock().unwrap() = copy_key;
+    state.log("set_action_keys");
     Ok(())
 }
 
