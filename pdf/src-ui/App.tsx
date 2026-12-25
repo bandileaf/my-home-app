@@ -315,50 +315,48 @@ export function App() {
           />
         )}
 
-        {!presentation && sidebar_visible && (
-        <div className="pdf-sidepanel" style={{ width: sidepanel_width }} onContextMenu={(e) => e.preventDefault()}>
-          {panel === 'pages' && (
+        <div className="pdf-sidepanel" style={{ width: sidepanel_width, display: !presentation && sidebar_visible ? undefined : 'none' }} onContextMenu={(e) => e.preventDefault()}>
+          <div style={{ display: panel === 'pages' ? 'contents' : 'none' }}>
             <Sidebar outline={active?.outline ?? null} isCustom={active?.outlineIsCustom ?? false} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
-          )}
-          {panel === 'thumbnails' && (
+          </div>
+          <div style={{ display: panel === 'thumbnails' ? 'contents' : 'none' }}>
             <ThumbnailPanel path={active?.path ?? null} pageCount={active?.meta.pageCount ?? 0}
               pageSize={active?.pageSize ?? null} rotation={active?.rotation ?? 0} activePage={active?.pageIndex ?? 0}
               onJump={(index) => active && handle_go_to_page(active.path, index)} />
-          )}
-          {panel === 'search' && (
+          </div>
+          <div style={{ display: panel === 'search' ? 'contents' : 'none' }}>
             <SearchPanel hasDoc={docs.length > 0} onSearch={handle_search} results={search_results}
               onJump={handle_go_to_page} getTitle={(path) => {
                 const d = docs.find((x) => x.path === path)
                 return d ? doc_title(d) : path
               }} />
-          )}
-          {panel === 'notes' && (
+          </div>
+          <div style={{ display: panel === 'notes' ? 'contents' : 'none' }}>
             <AnnotationPanel title="Sticky Notes" kind="note" hasDoc={!!active} annotations={annotations}
               sort={notes_sort}
               onChangeSort={(s) => { set_notes_sort(s); void invoke('set_annotation_sort', { kind: 'note', sort: s }) }}
               onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
-          )}
-          {panel === 'bookmarks' && (
+          </div>
+          <div style={{ display: panel === 'bookmarks' ? 'contents' : 'none' }}>
             <AnnotationPanel title="Bookmarks" kind="bookmark" hasDoc={!!active} annotations={annotations}
               sort={bookmarks_sort}
               onChangeSort={(s) => { set_bookmarks_sort(s); void invoke('set_annotation_sort', { kind: 'bookmark', sort: s }) }}
               onJump={(index) => active && handle_go_to_page(active.path, index)} onDelete={handle_delete_annotation} />
-          )}
-          {panel === 'timeline' && (
+          </div>
+          <div style={{ display: panel === 'timeline' ? 'contents' : 'none' }}>
             <TimelinePanel
               recent={recent}
               openPaths={docs.map((d) => d.path)}
               onOpen={open_path}
               onRemove={(path) => set_recent(remove_recent(path))}
             />
-          )}
+          </div>
           <div
             className={`pdf-sidepanel-resize ${resizing ? 'pdf-sidepanel-resize-active' : ''}`}
             onMouseDown={() => set_resizing(true)}
           />
         </div>
-        )}
 
         <div
           className={`pdf-editor-area ${presentation ? 'pdf-editor-area-presentation' : ''}`}
