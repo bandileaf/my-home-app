@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { Bookmark, StickyNote } from 'lucide-react'
 import {
-  HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, unrotate_fraction, fraction_to_page_point,
-  type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageLink, type PageSize, type TextBoxInfo, type TextEdit,
+  HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, rotate_fraction, unrotate_fraction, fraction_to_page_point,
+  type HighlightInfo, type MetaMarkInfo, type PageLink,
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
 import { is_editable_target } from '../keys'
 import { RangeMarkLayer } from './RangeMarkLayer'
-import type { RangeMarks, RangeMode } from '../App.range'
+import { MarkMarker } from './MarkMarker'
+import type { ViewerProps } from './Viewer.types'
+
+export type { DrawingSelection, HighlightSelection, PageContextInfo } from './Viewer.types'
 
 // Mirrors core's STICKY_NOTE_SIZE (pdf/core/src/document.rs) — the square
 // footprint pdfium would have drawn its (now hidden) default icon in. Used
@@ -16,101 +18,6 @@ import type { RangeMarks, RangeMode } from '../App.range'
 // larger (MARK_ICON_DISPLAY_SCALE) for visibility, independent of this size.
 const MARK_ICON_SIZE_PT = 18
 const MARK_ICON_DISPLAY_SCALE = 2
-
-// Coordinates for actions like adding a sticky note that need to know "where
-// on the page was right-clicked" — u/v are a fraction (0..1, top-left origin)
-// within that page's rendered image, and converting to real PDF coordinates
-// (including inverting rotation) is the caller's (App's) job.
-export interface PageContextInfo {
-  pageIndex: number
-  u: number
-  v: number
-  clientX: number
-  clientY: number
-  pageRight: number
-  // If that page had already been rendered at the moment of the right-click,
-  // its PNG data URL — used by "Save Image As"/"Copy Image". Null if it was still loading.
-  imageDataUrl: string | null
-}
-
-// A completed highlight drag — u/v are fractions (0..1, top-left origin)
-// within the page's rendered image, same convention as PageContextInfo —
-// converting to real PDF coordinates (unrotating + flipping to bottom-left
-// origin) is the caller's (App's) job.
-export interface HighlightSelection {
-  pageIndex: number
-  u1: number
-  v1: number
-  u2: number
-  v2: number
-}
-
-// A completed Pencil-tool drag — points are u/v fractions (0..1, top-left
-// origin) within the page's rendered image, same convention as
-// HighlightSelection/PageContextInfo. Unlike a highlight's two corners this
-// is every point sampled along the stroke, in drag order, since it draws a
-// freehand line rather than a rectangle.
-export interface DrawingSelection {
-  pageIndex: number
-  points: { u: number; v: number }[]
-}
-
-interface ViewerProps {
-  path: string
-  pageCount: number
-  pageSize: PageSize | null
-  dpi: number
-  onZoom: (dpi: number) => void
-  linkKey: string
-  copyKey: string
-  rotation: number
-  pageView: 'single' | 'two'
-  presentation: boolean
-  pageIndex: number
-  scrollEpoch: number
-  refreshToken: number
-  annotations: AnnotationInfo[]
-  markDisplay: MarkDisplay
-  highlightMode: boolean
-  highlightColor: HighlightColor
-  // Edit mode: shows a dashed outline around every highlight already on the
-  // page, lets clicking one select it (bold outline), and Delete removes
-  // whichever one is selected.
-  editMode: boolean
-  // Erase mode: shares edit mode's dashed-outline overlay (so there's
-  // something to click), but clicking one deletes it immediately instead
-  // of selecting it. A click that misses every outline falls through to
-  // onEraseClick instead (handle_erase_click below) — the page itself may
-  // still have vector ink with no outline to show (see delete_object_at's
-  // doc comment in core), and a direct click there is still deliberate.
-  eraseMode: boolean
-  // Pencil tool: drag anywhere on the page to draw a freehand stroke.
-  drawMode: boolean
-  textMode: boolean
-  textBoxes: TextBoxInfo[]
-  textEdit: TextEdit | null
-  onTextPageClick: (info: PageContextInfo) => void
-  onTextBoxClick: (id: number) => void
-  onTextEditChange: (patch: Partial<TextEdit>) => void
-  onTextEditDelete: () => void
-  penColor: string
-  penWidth: number
-  onPageChange: (index: number) => void
-  onViewportSize: (size: { width: number; height: number }) => void
-  onPageContextMenu: (info: PageContextInfo) => void
-  onLinkClick: (link: PageLink) => void
-  onCopyText: (text: string) => void
-  onCopyMode: (on: boolean) => void
-  rangeMarks: RangeMarks
-  rangeMode: RangeMode
-  onRangeClick: (pageIndex: number, x: number, y: number) => void
-  onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
-  onHighlight: (selection: HighlightSelection) => void
-  onDraw: (selection: DrawingSelection) => void
-  onDeleteHighlight: (pageIndex: number, highlightIndex: number) => void
-  onEraseClick: (pageIndex: number, xPt: number, yPt: number) => void
-  error: string | null
-}
 
 const PAGE_GAP = 16
 const WINDOW = 3 // only this many rows before/after the current one are actually rendered (virtual scroll)
@@ -722,19 +629,6 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
     })
   }
 
-  // Inverse of App's unrotate_fraction: maps a fraction within the page's own
-  // (rotation-independent) space back to a fraction within the currently
-  // rendered (possibly rotated) page image, so the mark icon lands on the
-  // same spot it was saved at regardless of the current rotation.
-  function rotate_fraction(u0: number, v0: number, rotation: number): { u: number; v: number } {
-    switch (rotation) {
-      case 90: return { u: 1 - v0, v: u0 }
-      case 180: return { u: 1 - u0, v: 1 - v0 }
-      case 270: return { u: v0, v: 1 - u0 }
-      default: return { u: u0, v: v0 }
-    }
-  }
-
   // While dragging, the live preview should hug the actual text lines it's
   // crossing (like a real highlighter pen following the words) instead of
   // showing one plain rectangle — so this mirrors add_highlight's text-line
@@ -1012,45 +906,6 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, linkKey, copyKe
       })}
       <div style={{ height: after_h, flexShrink: 0 }} />
       {!presentation && <div className="pdf-scroll-beyond" />}
-    </div>
-  )
-}
-
-interface MarkMarkerProps {
-  annotation: AnnotationInfo
-  left: number
-  top: number
-  iconPx: number
-  // Expanded because markDisplay === 'expanded' (notes only) or this one was clicked to pin.
-  forceExpanded: boolean
-  // Only sticky notes in "icon" display mode react to hover — bookmarks never do.
-  allowHover: boolean
-  onTogglePin: () => void
-  onDoubleClick: (clientX: number, clientY: number) => void
-}
-
-// A single mark/note marker — its own component (rather than inline JSX in
-// render_marks) to keep each marker's own logic self-contained.
-function MarkMarker({ annotation, left, top, iconPx, forceExpanded, allowHover, onTogglePin, onDoubleClick }: MarkMarkerProps) {
-  const [hovered, set_hovered] = useState(false)
-  const expanded = forceExpanded || (allowHover && hovered)
-  const Icon = annotation.kind === 'bookmark' ? Bookmark : StickyNote
-
-  return (
-    <div
-      className={`pdf-mark ${expanded ? 'pdf-mark-expanded' : ''}`}
-      style={{ left, top }}
-      onMouseEnter={allowHover ? () => set_hovered(true) : undefined}
-      onMouseLeave={allowHover ? () => set_hovered(false) : undefined}
-      onClick={(e) => { e.stopPropagation(); onTogglePin() }}
-      onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick(e.clientX, e.clientY) }}
-    >
-      <div className="pdf-mark-icon" style={{ width: iconPx, height: iconPx, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }}>
-        {annotation.kind === 'bookmark'
-          ? <Icon size={iconPx} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
-          : <Icon size={iconPx} fill="#eab308" stroke="#ffffff" strokeWidth={1.5} />}
-      </div>
-      {expanded && <span className="pdf-mark-text">{annotation.text || '(empty note)'}</span>}
     </div>
   )
 }
