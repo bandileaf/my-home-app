@@ -1466,3 +1466,7 @@ button { cursor: pointer; }
 .pdf-textbox-custom { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 10px; padding: 6px 4px 0; border: none; border-top: 1px solid var(--pdf-border); background: transparent; font-size: 12px; color: var(--pdf-text); }
 .pdf-textbox-custom:hover { color: #0078d4; }
 .pdf-textbox-custom-input { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.pdf-outline-tools { display: flex; align-items: center; gap: 2px; padding: 0 10px 6px; flex-shrink: 0; }
+.pdf-outline-tools .pdf-searchpanel-toggle { width: 22px; height: 22px; }
+.pdf-outline-level { min-width: 22px; height: 22px; border: none; border-radius: 4px; background: transparent; color: var(--pdf-text-dim); font-size: 12px; font-weight: 600; padding: 0 4px; }
+.pdf-outline-level:hover { background: var(--pdf-bg); color: var(--pdf-text); }

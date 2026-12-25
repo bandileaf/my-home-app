@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import type { OutlineNode } from '../types'
 
 interface FoldCommand {
-  open: boolean
+  levels: number
   token: number
+}
+
+const MAX_LEVEL_BUTTONS = 9
+
+function count_levels(nodes: OutlineNode[]): number {
+  return nodes.length === 0 ? 0 : 1 + Math.max(...nodes.map((n) => count_levels(n.children)))
 }
 
 interface NodeProps {
@@ -16,10 +22,10 @@ interface NodeProps {
 }
 
 function Node({ node, depth, activePage, fold, onJump }: NodeProps) {
-  const [open, set_open] = useState(fold.token > 0 ? fold.open : depth < 1)
+  const [open, set_open] = useState(fold.token > 0 ? depth < fold.levels - 1 : depth < 1)
 
   useEffect(() => {
-    if (fold.token > 0) set_open(fold.open)
+    if (fold.token > 0) set_open(depth < fold.levels - 1)
   }, [fold.token])
   const has_children = node.children.length > 0
   const is_active = node.pageIndex !== null && node.pageIndex === activePage
@@ -56,29 +62,32 @@ interface SidebarProps {
   isCustom: boolean
   activePage: number
   onJump: (pageIndex: number) => void
-  onClose: () => void
 }
 
 // Shows the PDF's table of contents (outline) as a tree, instead of thumbnail previews.
-export function Sidebar({ outline, isCustom, activePage, onJump, onClose }: SidebarProps) {
-  const [fold, set_fold] = useState<FoldCommand>({ open: false, token: 0 })
+export function Sidebar({ outline, isCustom, activePage, onJump }: SidebarProps) {
+  const [fold, set_fold] = useState<FoldCommand>({ levels: 2, token: 0 })
   const has_nodes = !!outline && outline.length > 0
+  const level_count = outline ? Math.min(count_levels(outline), MAX_LEVEL_BUTTONS) : 0
+  const fold_to = (levels: number) => set_fold((f) => ({ levels, token: f.token + 1 }))
 
   return (
     <div className="pdf-panel">
       <div className="pdf-panel-header">
         <span>{isCustom ? 'OUTLINE by AI' : 'Outline'}</span>
-        <div className="pdf-searchpanel-header-actions">
-          <button className="pdf-searchpanel-toggle" data-testid="expand-outline" title="Expand All" disabled={!has_nodes} onClick={() => set_fold((f) => ({ open: true, token: f.token + 1 }))}>
-            <ChevronsUpDown size={13} />
+      </div>
+      <div className="pdf-outline-tools">
+        {Array.from({ length: level_count }, (_, i) => (
+          <button key={i} className="pdf-outline-level" data-testid={`fold-outline-${i + 1}`} title={`Show ${i + 1} level${i ? 's' : ''}`} onClick={() => fold_to(i + 1)}>
+            {i + 1}
           </button>
-          <button className="pdf-searchpanel-toggle" data-testid="collapse-outline" title="Collapse All" disabled={!has_nodes} onClick={() => set_fold((f) => ({ open: false, token: f.token + 1 }))}>
-            <ChevronsDownUp size={13} />
-          </button>
-          <button className="pdf-searchpanel-toggle" data-testid="close-sidebar" title="Close" onClick={onClose}>
-            <X size={13} />
-          </button>
-        </div>
+        ))}
+        <button className="pdf-searchpanel-toggle" data-testid="expand-outline" title="Expand All" disabled={!has_nodes} onClick={() => fold_to(Infinity)}>
+          <ChevronsUpDown size={13} />
+        </button>
+        <button className="pdf-searchpanel-toggle" data-testid="collapse-outline" title="Collapse All" disabled={!has_nodes} onClick={() => fold_to(1)}>
+          <ChevronsDownUp size={13} />
+        </button>
       </div>
       <div
         className="pdf-outline"
