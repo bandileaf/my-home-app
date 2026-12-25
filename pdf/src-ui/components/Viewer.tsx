@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Bookmark, StickyNote } from 'lucide-react'
 import {
-  HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, drag_to_page_bounds, unrotate_fraction, fraction_to_page_point,
+  HIGHLIGHT_COLOR_RGB, MAX_DPI, MIN_DPI, WHEEL_ZOOM_FACTOR, unrotate_fraction, fraction_to_page_point,
   type AnnotationInfo, type HighlightColor, type HighlightInfo, type MarkDisplay, type MetaMarkInfo, type PageLink, type PageSize, type TextBoxInfo, type TextEdit,
 } from '../types'
 import { TextBoxLayer } from './TextBoxLayer'
@@ -140,6 +140,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   const [alt_down, set_alt_down] = useState(false)
   const [copy_drag, set_copy_drag] = useState<{ pageIndex: number } | null>(null)
   const [copy_sel, set_copy_sel] = useState<{ pageIndex: number; rects: [number, number, number, number][] } | null>(null)
+  const [hl_flow, set_hl_flow] = useState<{ pageIndex: number; rects: [number, number, number, number][] } | null>(null)
 
   useEffect(() => {
     function on_key(e: KeyboardEvent) {
@@ -433,24 +434,38 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
     const u1 = (e.clientX - rect.left) / rect.width
     const v1 = (e.clientY - rect.top) / rect.height
     set_drag_select({ pageIndex: idx, u1, v1, u2: u1, v2: v1 })
+    const size = pageSize
+    let busy = false
+
+    function request_flow(u2: number, v2: number) {
+      if (busy || !size) return
+      busy = true
+      const a = fraction_to_page_point(u1, v1, rotation, size)
+      const b = fraction_to_page_point(u2, v2, rotation, size)
+      invoke<{ text: string; rects: [number, number, number, number][] }>('select_page_text', { path, pageIndex: idx, x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+        .then((r) => set_hl_flow({ pageIndex: idx, rects: r.rects }))
+        .catch(() => {})
+        .finally(() => { busy = false })
+    }
 
     function on_move(me: MouseEvent) {
       const u2 = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
       const v2 = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
       set_drag_select({ pageIndex: idx, u1, v1, u2, v2 })
+      request_flow(u2, v2)
     }
     function on_up(me: MouseEvent) {
       window.removeEventListener('mousemove', on_move)
       window.removeEventListener('mouseup', on_up)
       set_drag_select(null)
+      set_hl_flow(null)
       const u2 = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
       const v2 = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
       // Ignore accidental clicks/tiny drags.
       if (Math.abs(u2 - u1) * rect.width > 3 || Math.abs(v2 - v1) * rect.height > 3) {
         onHighlight({
           pageIndex: idx,
-          u1: Math.min(u1, u2), v1: Math.min(v1, v2),
-          u2: Math.max(u1, u2), v2: Math.max(v1, v2),
+          u1, v1, u2, v2,
         })
       }
     }
@@ -608,17 +623,8 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   }
 
   function copy_selection_boxes(idx: number) {
-    if (!copy_sel || copy_sel.pageIndex !== idx || !pageSize) return []
-    return copy_sel.rects.map(([l, bo, r, t]) => {
-      const c1 = rotate_fraction(l / pageSize.width, 1 - t / pageSize.height, rotation)
-      const c2 = rotate_fraction(r / pageSize.width, 1 - bo / pageSize.height, rotation)
-      return {
-        left: Math.min(c1.u, c2.u) * page_w,
-        top: Math.min(c1.v, c2.v) * page_h,
-        width: Math.abs(c2.u - c1.u) * page_w,
-        height: Math.abs(c2.v - c1.v) * page_h,
-      }
-    })
+    if (!copy_sel || copy_sel.pageIndex !== idx) return []
+    return rects_to_boxes(copy_sel.rects)
   }
 
   function find_link_at(e: React.MouseEvent<HTMLElement>, idx: number): PageLink | null {
@@ -714,38 +720,31 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   // round trip on every mouse move. Falls back to a single rectangle when
   // there's no text there (or the text rects aren't cached yet) — same
   // fallback core's add_highlight itself uses.
-  function highlight_preview_boxes(
-    idx: number,
-    d: { u1: number; v1: number; u2: number; v2: number },
-  ): { left: number; top: number; width: number; height: number }[] {
-    const whole_box = {
-      left: Math.min(d.u1, d.u2) * page_w,
-      top: Math.min(d.v1, d.v2) * page_h,
-      width: Math.abs(d.u2 - d.u1) * page_w,
-      height: Math.abs(d.v2 - d.v1) * page_h,
-    }
-    const lines = text_rects[idx]
-    if (!pageSize || !lines || lines.length === 0) return [whole_box]
-
-    const { left: drag_left, right: drag_right, top: drag_top, bottom: drag_bottom } =
-      drag_to_page_bounds(d.u1, d.v1, d.u2, d.v2, rotation, pageSize)
-
-    const boxes: { left: number; top: number; width: number; height: number }[] = []
-    for (const [l, bo, r, t] of lines) {
-      if (r < drag_left || l > drag_right || t < drag_bottom || bo > drag_top) continue
-      const cl = Math.max(l, drag_left)
-      const cr = Math.min(r, drag_right)
-      if (cr <= cl) continue
-      const c1 = rotate_fraction(cl / pageSize.width, 1 - bo / pageSize.height, rotation)
-      const c2 = rotate_fraction(cr / pageSize.width, 1 - t / pageSize.height, rotation)
-      boxes.push({
+  function rects_to_boxes(rects: [number, number, number, number][]) {
+    if (!pageSize) return []
+    return rects.map(([l, bo, r, t]) => {
+      const c1 = rotate_fraction(l / pageSize.width, 1 - t / pageSize.height, rotation)
+      const c2 = rotate_fraction(r / pageSize.width, 1 - bo / pageSize.height, rotation)
+      return {
         left: Math.min(c1.u, c2.u) * page_w,
         top: Math.min(c1.v, c2.v) * page_h,
         width: Math.abs(c2.u - c1.u) * page_w,
         height: Math.abs(c2.v - c1.v) * page_h,
-      })
-    }
-    return boxes.length > 0 ? boxes : [whole_box]
+      }
+    })
+  }
+
+  function highlight_preview_boxes(
+    idx: number,
+    d: { u1: number; v1: number; u2: number; v2: number },
+  ): { left: number; top: number; width: number; height: number }[] {
+    if (hl_flow && hl_flow.pageIndex === idx && hl_flow.rects.length > 0) return rects_to_boxes(hl_flow.rects)
+    return [{
+      left: Math.min(d.u1, d.u2) * page_w,
+      top: Math.min(d.v1, d.v2) * page_h,
+      width: Math.abs(d.u2 - d.u1) * page_w,
+      height: Math.abs(d.v2 - d.v1) * page_h,
+    }]
   }
 
   // Edit mode's dashed outlines — one box per highlight already on the page,

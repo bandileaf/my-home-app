@@ -143,6 +143,7 @@ pub fn run() {
             commands::links::list_page_links,
             commands::links::open_link,
             commands::select::select_page_text,
+            commands::select::add_text_highlight,
             commands::textbox::list_text_boxes,
             commands::textbox::add_text_box,
             commands::textbox::update_text_box,

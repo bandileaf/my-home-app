@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { DrawingSelection, HighlightSelection } from './components/Viewer'
-import { type AnnotationInfo, HIGHLIGHT_COLOR_RGB, drag_to_page_bounds, fraction_to_page_point, hex_to_rgb, unrotate_fraction } from './types'
+import { type AnnotationInfo, HIGHLIGHT_COLOR_RGB, fraction_to_page_point, hex_to_rgb, unrotate_fraction } from './types'
 import type { AppContext } from './App.types'
 
 export function use_annotations(ctx: AppContext) {
@@ -66,10 +66,11 @@ export function use_annotations(ctx: AppContext) {
   async function handle_highlight_selection(selection: HighlightSelection) {
     if (!active || !active.pageSize) return
     const { pageIndex, u1, v1, u2, v2 } = selection
-    const { left, right, top, bottom } = drag_to_page_bounds(u1, v1, u2, v2, active.rotation, active.pageSize)
+    const from = fraction_to_page_point(u1, v1, active.rotation, active.pageSize)
+    const to = fraction_to_page_point(u2, v2, active.rotation, active.pageSize)
     try {
-      await invoke('add_highlight', {
-        path: active.path, pageIndex, left, bottom, right, top,
+      await invoke('add_text_highlight', {
+        path: active.path, pageIndex, x1: from.x, y1: from.y, x2: to.x, y2: to.y,
         color: HIGHLIGHT_COLOR_RGB[highlight_color],
       })
       set_refresh_token((t) => t + 1)
@@ -82,7 +83,7 @@ export function use_annotations(ctx: AppContext) {
   // A completed Pencil-tool drag from the Viewer — every sampled point along
   // the stroke gets the same screen-fraction-to-PDF-point conversion a
   // highlight's two corners get (fraction_to_page_point instead of
-  // drag_to_page_bounds, since this is an open polyline, not a rectangle).
+  // since this is an open polyline, not a rectangle).
   async function handle_draw_selection(selection: DrawingSelection) {
     if (!active || !active.pageSize) return
     const { pageIndex, points: uv_points } = selection
