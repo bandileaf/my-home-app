@@ -134,6 +134,20 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   const links_pending_ref = useRef<Set<number>>(new Set())
   const link_down_ref = useRef<{ x: number; y: number } | null>(null)
   const [link_hover, set_link_hover] = useState<{ pageIndex: number } | null>(null)
+  const [ctrl_down, set_ctrl_down] = useState(false)
+
+  useEffect(() => {
+    function on_key(e: KeyboardEvent) { set_ctrl_down(e.ctrlKey) }
+    function on_blur() { set_ctrl_down(false) }
+    window.addEventListener('keydown', on_key)
+    window.addEventListener('keyup', on_key)
+    window.addEventListener('blur', on_blur)
+    return () => {
+      window.removeEventListener('keydown', on_key)
+      window.removeEventListener('keyup', on_key)
+      window.removeEventListener('blur', on_blur)
+    }
+  }, [])
   // Edit mode's dashed-outline overlay — each page's existing highlights,
   // fetched lazily the first time it's visible while editMode is on.
   // Indices are only valid against the fetch they came from, so any add/
@@ -549,7 +563,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   }
 
   function handle_link_click(e: React.MouseEvent<HTMLElement>, idx: number) {
-    if (!links_enabled || e.button !== 0) return
+    if (!links_enabled || e.button !== 0 || !e.ctrlKey) return
     const down = link_down_ref.current
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
     const link = find_link_at(e, idx)
@@ -803,7 +817,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && ctrl_down && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
                       onMouseDown={(e) => { if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
