@@ -60,6 +60,7 @@ export function App() {
   // fine, only this action failed" — different from Viewer's full-screen error
   // (used when the document itself can't be opened).
   const [toast, set_toast] = useState<string | null>(null)
+  const [copy_mode, set_copy_mode] = useState(false)
   const [annotations, set_annotations] = useState<AnnotationInfo[]>([])
   const [mark_display, set_mark_display] = useState<MarkDisplay>('icon')
   const [unsaved_prompt, set_unsaved_prompt] = useState<UnsavedPrompt | null>(null)
@@ -236,6 +237,16 @@ export function App() {
   const session_actions = use_session(ctx)
   Object.assign(ctx, session_actions)
 
+  async function handle_copy_text(text: string) {
+    if (!text.trim()) { set_toast('No text selected.'); return }
+    try {
+      await navigator.clipboard.writeText(text)
+      set_toast('Copied to clipboard.')
+    } catch (e) {
+      set_toast(String(e))
+    }
+  }
+
   async function handle_search(query: string, opts: SearchOptions, scope: SearchScope) {
     if (!query.trim()) { set_search_results(null); return }
     try {
@@ -387,6 +398,8 @@ export function App() {
               dpi={active.dpi}
               onZoom={handle_zoom}
               onLinkClick={(link) => void handle_link_click(link)}
+              onCopyText={(text) => void handle_copy_text(text)}
+              onCopyMode={set_copy_mode}
               rotation={active.rotation}
               pageView={active.pageView}
               pageIndex={active.pageIndex}
@@ -447,7 +460,7 @@ export function App() {
       </div>
 
       {presentation && active && <PresentationHud pageIndex={active.pageIndex} pageCount={active.meta.pageCount} />}
-      {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} />}
+      {!presentation && active && <StatusBar pageIndex={active.pageIndex} pageCount={active.meta.pageCount} dpi={active.dpi} mode={copy_mode ? 'Text copy mode' : null} />}
 
       <StickyNoteLayer
         contextMenu={context_menu}

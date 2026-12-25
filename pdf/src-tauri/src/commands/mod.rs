@@ -6,5 +6,6 @@ pub mod assistant;
 pub mod detach;
 pub mod extract;
 pub mod links;
+pub mod select;
 pub mod merge;
 pub mod textbox;

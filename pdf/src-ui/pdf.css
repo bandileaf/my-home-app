@@ -1472,3 +1472,7 @@ button { cursor: pointer; }
 .pdf-outline-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pdf-outline-level.active { background: #fde2e2; color: var(--pdf-accent); }
 .pdf-page-image-link-hover { cursor: pointer; }
+.pdf-page-image-copy-mode { cursor: not-allowed !important; }
+.pdf-page-image-copy-text { cursor: text !important; }
+.pdf-copy-selection { position: absolute; background: rgba(0, 120, 212, 0.35); pointer-events: none; }
+.pdf-statusbar-mode { font-weight: 600; }

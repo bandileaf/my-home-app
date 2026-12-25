@@ -94,6 +94,8 @@ interface ViewerProps {
   onViewportSize: (size: { width: number; height: number }) => void
   onPageContextMenu: (info: PageContextInfo) => void
   onLinkClick: (link: PageLink) => void
+  onCopyText: (text: string) => void
+  onCopyMode: (on: boolean) => void
   onMarkDoubleClick: (annotation: AnnotationInfo, clientX: number, clientY: number) => void
   onHighlight: (selection: HighlightSelection) => void
   onDraw: (selection: DrawingSelection) => void
@@ -112,7 +114,7 @@ const WINDOW = 3 // only this many rows before/after the current one are actuall
 // (assumes most PDFs use the same size for every page, reusing page 0's
 // size). When pageView === 'two', the only difference is placing two pages
 // side by side per row — everything else (virtual scroll/cache/jump logic) follows the exact same code path as single-page.
-export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
+export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageView, presentation, pageIndex, scrollEpoch, refreshToken, annotations, markDisplay, highlightMode, highlightColor, editMode, eraseMode, drawMode, textMode, textBoxes, textEdit, onTextPageClick, onTextBoxClick, onTextEditChange, onTextEditDelete, penColor, penWidth, onPageChange, onViewportSize, onPageContextMenu, onLinkClick, onCopyText, onCopyMode, onMarkDoubleClick, onHighlight, onDraw, onDeleteHighlight, onEraseClick, error }: ViewerProps) {
   const container_ref = useRef<HTMLDivElement>(null)
   const [center, set_center] = useState(pageIndex)
   // In-progress highlight drag (highlightMode only) — u/v fractions within
@@ -135,10 +137,17 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   const link_down_ref = useRef<{ x: number; y: number } | null>(null)
   const [link_hover, set_link_hover] = useState<{ pageIndex: number } | null>(null)
   const [ctrl_down, set_ctrl_down] = useState(false)
+  const [alt_down, set_alt_down] = useState(false)
+  const [copy_drag, set_copy_drag] = useState<{ pageIndex: number } | null>(null)
+  const [copy_sel, set_copy_sel] = useState<{ pageIndex: number; rects: [number, number, number, number][] } | null>(null)
 
   useEffect(() => {
-    function on_key(e: KeyboardEvent) { set_ctrl_down(e.ctrlKey) }
-    function on_blur() { set_ctrl_down(false) }
+    function on_key(e: KeyboardEvent) {
+      if (e.key === 'Alt') e.preventDefault()
+      set_ctrl_down(e.ctrlKey)
+      set_alt_down(e.altKey)
+    }
+    function on_blur() { set_ctrl_down(false); set_alt_down(false) }
     window.addEventListener('keydown', on_key)
     window.addEventListener('keyup', on_key)
     window.addEventListener('blur', on_blur)
@@ -243,7 +252,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   // Toolbar's own window-level outside-click listener from closing its
   // dropdown — so this is where that conflict gets guarded against instead).
   function handle_mouse_down(e: React.MouseEvent) {
-    if (highlightMode || drawMode || eraseMode || textMode || !pannable || e.button !== 0) return
+    if (highlightMode || drawMode || eraseMode || textMode || copy_active || !pannable || e.button !== 0) return
     if ((e.target as HTMLElement).closest('.pdf-highlight-outline')) return
     const el = container_ref.current
     if (!el) return
@@ -513,7 +522,7 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   // actually catch something — same u/v-to-page-point conversion as the
   // completed drag selection uses (App's handle_highlight_selection).
   function handle_highlight_mouse_move(e: React.MouseEvent<HTMLElement>, idx: number) {
-    if (!highlightMode || drag_select) return
+    if ((!highlightMode && !copy_active) || drag_select) return
     ensure_text_rects(idx)
     const rect = e.currentTarget.getBoundingClientRect()
     const u = (e.clientX - rect.left) / rect.width
@@ -544,6 +553,73 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
   }
 
   const links_enabled = !highlightMode && !drawMode && !eraseMode && !textMode && !editMode
+  const copy_active = (alt_down && links_enabled) || !!copy_drag
+
+  useEffect(() => { onCopyMode(copy_active) }, [copy_active])
+
+  function handle_copy_mouse_down(e: React.MouseEvent<HTMLElement>, idx: number) {
+    if (!pageSize || e.button !== 0) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const size = pageSize
+    function to_point(clientX: number, clientY: number) {
+      const u = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+      const v = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+      const { u0, v0 } = unrotate_fraction(u, v, rotation)
+      return { x: u0 * size.width, y: size.height * (1 - v0) }
+    }
+    const from = to_point(e.clientX, e.clientY)
+    let busy = false
+    let latest = from
+    set_copy_drag({ pageIndex: idx })
+    ensure_text_rects(idx)
+
+    function select_to(point: { x: number; y: number }) {
+      return invoke<{ text: string; rects: [number, number, number, number][] }>('select_page_text', {
+        path, pageIndex: idx, x1: from.x, y1: from.y, x2: point.x, y2: point.y,
+      })
+    }
+    function on_move(me: MouseEvent) {
+      latest = to_point(me.clientX, me.clientY)
+      if (busy) return
+      busy = true
+      select_to(latest)
+        .then((r) => set_copy_sel({ pageIndex: idx, rects: r.rects }))
+        .catch(() => {})
+        .finally(() => { busy = false })
+    }
+    const start_client = { x: e.clientX, y: e.clientY }
+    function on_up(me: MouseEvent) {
+      window.removeEventListener('mousemove', on_move)
+      window.removeEventListener('mouseup', on_up)
+      if (Math.hypot(me.clientX - start_client.x, me.clientY - start_client.y) < 4) {
+        onCopyText('')
+        set_copy_drag(null)
+        set_copy_sel(null)
+        return
+      }
+      select_to(to_point(me.clientX, me.clientY))
+        .then((r) => onCopyText(r.text))
+        .catch(() => onCopyText(''))
+        .finally(() => { set_copy_drag(null); set_copy_sel(null) })
+    }
+    window.addEventListener('mousemove', on_move)
+    window.addEventListener('mouseup', on_up)
+  }
+
+  function copy_selection_boxes(idx: number) {
+    if (!copy_sel || copy_sel.pageIndex !== idx || !pageSize) return []
+    return copy_sel.rects.map(([l, bo, r, t]) => {
+      const c1 = rotate_fraction(l / pageSize.width, 1 - t / pageSize.height, rotation)
+      const c2 = rotate_fraction(r / pageSize.width, 1 - bo / pageSize.height, rotation)
+      return {
+        left: Math.min(c1.u, c2.u) * page_w,
+        top: Math.min(c1.v, c2.v) * page_h,
+        width: Math.abs(c2.u - c1.u) * page_w,
+        height: Math.abs(c2.v - c1.v) * page_h,
+      }
+    })
+  }
 
   function find_link_at(e: React.MouseEvent<HTMLElement>, idx: number): PageLink | null {
     const list = page_links[idx]
@@ -817,10 +893,10 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
                 <div key={idx} className="pdf-page-wrap" style={{ position: 'relative', width: page_w, height: page_h }}>
                   {images[idx] ? (
                     <img
-                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && ctrl_down && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''}`}
+                      className={`pdf-page-image ${is_stale ? 'pdf-page-image-loading' : ''} ${highlightMode ? 'pdf-page-image-highlight-mode' : ''} ${highlightMode && hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-text-hover' : ''} ${eraseMode ? 'pdf-page-image-erase-mode' : ''} ${drawMode ? 'pdf-page-image-draw-mode' : ''} ${textMode ? 'pdf-page-image-text-mode' : ''} ${links_enabled && ctrl_down && link_hover?.pageIndex === idx ? 'pdf-page-image-link-hover' : ''} ${copy_active ? (hover_state?.pageIndex === idx && hover_state.overText ? 'pdf-page-image-copy-text' : 'pdf-page-image-copy-mode') : ''}`}
                       src={images[idx]} alt="" width={page_w} height={page_h} draggable={false}
                       onContextMenu={(e) => handle_page_context_menu(e, idx)}
-                      onMouseDown={(e) => { if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
+                      onMouseDown={(e) => { if (alt_down && links_enabled) handle_copy_mouse_down(e, idx); else if (textMode) handle_text_click(e, idx); else if (drawMode) handle_draw_mouse_down(e, idx); else if (eraseMode) handle_erase_click(e, idx); else handle_highlight_mouse_down(e, idx) }}
                       onMouseDownCapture={(e) => { link_down_ref.current = { x: e.clientX, y: e.clientY } }}
                       onClick={(e) => handle_link_click(e, idx)}
                       onMouseMove={(e) => { handle_highlight_mouse_move(e, idx); handle_link_mouse_move(e, idx) }}
@@ -861,6 +937,9 @@ export function Viewer({ path, pageCount, pageSize, dpi, onZoom, rotation, pageV
                       />
                     )
                   })}
+                  {copy_selection_boxes(idx).map((box, i) => (
+                    <div key={`copy-${i}`} className="pdf-copy-selection" style={box} />
+                  ))}
                   {draw_path && draw_path.pageIndex === idx && draw_path.points.length >= 2 && (
                     <svg className="pdf-draw-preview" width={page_w} height={page_h}>
                       <polyline
