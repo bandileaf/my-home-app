@@ -186,7 +186,9 @@ pub async fn add_drawing(
         } else {
             let guard = state.docs.lock().unwrap();
             let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-            doc.add_drawing(page_index, &points, color, width_pt).map_err(|e| e.to_string())
+            let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+            let shifted: Vec<(f32, f32)> = points.iter().map(|&(px, py)| (px + ox, py + oy)).collect();
+            doc.add_drawing(page_index, &shifted, color, width_pt).map_err(|e| e.to_string())
         }
     })
     .await
@@ -207,7 +209,14 @@ pub async fn list_highlights(path: String, page_index: usize, state: AS<'_>) -> 
     tauri::async_runtime::spawn_blocking(move || {
         let guard = state.docs.lock().unwrap();
         let doc = guard.get(&path).ok_or("No document is open")?;
+        let (ox, oy) = doc.page_origin(page_index).unwrap_or((0.0, 0.0));
         let mut list = doc.list_highlights(page_index);
+        for item in list.iter_mut() {
+            item.left_pt -= ox;
+            item.right_pt -= ox;
+            item.bottom_pt -= oy;
+            item.top_pt -= oy;
+        }
         // Sidecar-backed marks (embedded_meta) are always merged in after
         // the legacy ones, regardless of the flag's current value — it only
         // ever controls where a *new* highlight/stroke is written, not which
@@ -287,7 +296,8 @@ pub async fn delete_object_at(path: String, page_index: usize, x: f32, y: f32, s
         let hit = {
             let guard = state.docs.lock().unwrap();
             let doc = guard.get(&path_for_task).ok_or("No document is open")?;
-            doc.delete_object_at(page_index, x, y).map_err(|e| e.to_string())?
+            let (ox, oy) = doc.page_origin(page_index).map_err(|e| e.to_string())?;
+            doc.delete_object_at(page_index, x + ox, y + oy).map_err(|e| e.to_string())?
         };
         if hit {
             meta_store::mark_pdf_dirty(&state, &path_for_task);

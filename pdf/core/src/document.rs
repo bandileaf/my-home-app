@@ -363,7 +363,8 @@ impl Document {
         let mut page = self.page_at(page_index)?;
         let size = STICKY_NOTE_SIZE;
         let (left, bottom) = self.clamp_mark_bounds(page_index, x_pt, y_pt)?;
-        let bounds = PdfRect::new_from_values(bottom, left, bottom + size, left + size);
+        let (ox, oy) = self.page_origin(page_index)?;
+        let bounds = PdfRect::new_from_values(bottom + oy, left + ox, bottom + oy + size, left + ox + size);
 
         let mut annotation = page
             .annotations_mut()
@@ -422,7 +423,8 @@ impl Document {
         const LINE_BAND: f32 = 7.0;
         let page = self.page_at(page_index)?;
         let width_pt = page.width().value;
-        let rect = PdfRect::new_from_values((y_pt - LINE_BAND).max(0.0), 0.0, y_pt + LINE_BAND, width_pt);
+        let (ox, oy) = self.page_origin(page_index)?;
+        let rect = PdfRect::new_from_values((y_pt + oy - LINE_BAND).max(0.0), ox, y_pt + oy + LINE_BAND, ox + width_pt);
         let line_text = page.text().map_err(|e| CoreError::Render(e.to_string()))?.inside_rect(rect);
         Ok(line_text.trim().to_string())
     }
@@ -759,6 +761,7 @@ impl Document {
         // annotations too (see the comment on page_at).
         for page_index in 0..self.page_count() {
             let Ok(page) = self.page_at(page_index) else { continue };
+            let origin = self.page_origin(page_index).unwrap_or((0.0, 0.0));
             for (annotation_index, annotation) in page.annotations().iter().enumerate() {
                 if annotation.annotation_type() != PdfPageAnnotationType::Text {
                     continue;
@@ -769,14 +772,15 @@ impl Document {
                     None => ("note".to_string(), contents),
                 };
                 let bounds = annotation.bounds().unwrap_or(PdfRect::ZERO);
+                let (ox, oy) = origin;
                 let created_at = annotation.creation_date().and_then(|d| parse_pdf_date(&d));
                 out.push(AnnotationInfo {
                     page_index,
                     annotation_index,
                     kind,
                     text,
-                    x_pt: bounds.left().value,
-                    y_pt: bounds.bottom().value,
+                    x_pt: bounds.left().value - ox,
+                    y_pt: bounds.bottom().value - oy,
                     created_at,
                 });
             }

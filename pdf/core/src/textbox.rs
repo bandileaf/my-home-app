@@ -150,6 +150,17 @@ fn save_handle(bindings: &dyn PdfiumLibraryBindings, handle: FPDF_DOCUMENT) -> R
     Ok(sink.bytes)
 }
 
+fn read_page_origin(bindings: &dyn PdfiumLibraryBindings, page: FPDF_PAGE) -> (f32, f32) {
+    let (mut left, mut bottom, mut right, mut top) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    if bindings.is_true(unsafe { bindings.FPDFPage_GetCropBox(page, &mut left, &mut bottom, &mut right, &mut top) })
+        || bindings.is_true(unsafe { bindings.FPDFPage_GetMediaBox(page, &mut left, &mut bottom, &mut right, &mut top) })
+    {
+        (left, bottom)
+    } else {
+        (0.0, 0.0)
+    }
+}
+
 pub fn extract_text_boxes(source: &[u8], password: Option<&str>) -> Result<Option<ExtractedTextBoxes>, CoreError> {
     let bindings = engine().bindings();
     let handle = unsafe { bindings.FPDF_LoadMemDocument64(source, password) };
@@ -164,6 +175,7 @@ pub fn extract_text_boxes(source: &[u8], password: Option<&str>) -> Result<Optio
         if page.is_null() {
             continue;
         }
+        let (origin_x, origin_y) = read_page_origin(bindings, page);
         let count = unsafe { bindings.FPDFPage_GetAnnotCount(page) };
         for index in (0..count).rev() {
             let annot = unsafe { bindings.FPDFPage_GetAnnot(page, index) };
@@ -177,7 +189,7 @@ pub fn extract_text_boxes(source: &[u8], password: Option<&str>) -> Result<Optio
                 let text = read_string(bindings, annot, "Contents").replace("\r\n", "\n").replace('\r', "\n");
                 let (size_pt, color) = parse_default_appearance(&read_string(bindings, annot, "DA"));
                 if has_rect && !text.trim().is_empty() {
-                    boxes.push(TextBox { id: 0, page_index: page_index as usize, left_pt: rect.left, top_pt: rect.top, text, size_pt, color });
+                    boxes.push(TextBox { id: 0, page_index: page_index as usize, left_pt: rect.left - origin_x, top_pt: rect.top - origin_y, text, size_pt, color });
                 }
             }
             unsafe { bindings.FPDFPage_CloseAnnot(annot) };
@@ -207,12 +219,14 @@ pub fn write_text_boxes(source: &[u8], password: Option<&str>, boxes: &[TextBox]
 
 fn write_into_handle(bindings: &dyn PdfiumLibraryBindings, handle: FPDF_DOCUMENT, boxes: &[TextBox], font: &[u8], face: &Face) -> Result<Vec<u8>, CoreError> {
     let fail = |what: &str| CoreError::Annotation(format!("could not write a text box: {what}"));
-    for text_box in boxes.iter().filter(|b| !b.text.trim().is_empty()) {
-        let (width, height) = measure_text(font, &text_box.text, text_box.size_pt)?;
-        let page = unsafe { bindings.FPDF_LoadPage(handle, text_box.page_index as i32) };
+    for source_box in boxes.iter().filter(|b| !b.text.trim().is_empty()) {
+        let (width, height) = measure_text(font, &source_box.text, source_box.size_pt)?;
+        let page = unsafe { bindings.FPDF_LoadPage(handle, source_box.page_index as i32) };
         if page.is_null() {
             continue;
         }
+        let (origin_x, origin_y) = read_page_origin(bindings, page);
+        let text_box = &TextBox { left_pt: source_box.left_pt + origin_x, top_pt: source_box.top_pt + origin_y, text: source_box.text.clone(), ..*source_box };
         let annot = unsafe { bindings.FPDFPage_CreateAnnot(page, SUBTYPE_FREE_TEXT as _) };
         let outcome = if annot.is_null() {
             Err(fail("create"))
