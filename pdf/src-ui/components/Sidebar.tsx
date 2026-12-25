@@ -7,7 +7,7 @@ interface FoldCommand {
   token: number
 }
 
-const MAX_LEVEL_BUTTONS = 9
+const MAX_LEVEL_BUTTONS = 3
 
 function count_levels(nodes: OutlineNode[]): number {
   return nodes.length === 0 ? 0 : 1 + Math.max(...nodes.map((n) => count_levels(n.children)))
@@ -74,20 +74,20 @@ export function Sidebar({ outline, isCustom, activePage, onJump }: SidebarProps)
   return (
     <div className="pdf-panel">
       <div className="pdf-panel-header">
-        <span>{isCustom ? 'OUTLINE by AI' : 'Outline'}</span>
-      </div>
-      <div className="pdf-outline-tools">
-        {Array.from({ length: level_count }, (_, i) => (
-          <button key={i} className="pdf-outline-level" data-testid={`fold-outline-${i + 1}`} title={`Show ${i + 1} level${i ? 's' : ''}`} onClick={() => fold_to(i + 1)}>
-            {i + 1}
+        <span className="pdf-outline-heading">{isCustom ? 'OUTLINE by AI' : 'Outline'}</span>
+        <div className="pdf-searchpanel-header-actions">
+          {Array.from({ length: level_count }, (_, i) => (
+            <button key={i} className="pdf-outline-level" data-testid={`fold-outline-${i + 1}`} title={`Show ${i + 1} level${i ? 's' : ''}`} onClick={() => fold_to(i + 1)}>
+              {i + 1}
+            </button>
+          ))}
+          <button className="pdf-searchpanel-toggle" data-testid="expand-outline" title="Expand All" disabled={!has_nodes} onClick={() => fold_to(Infinity)}>
+            <ChevronsUpDown size={13} />
           </button>
-        ))}
-        <button className="pdf-searchpanel-toggle" data-testid="expand-outline" title="Expand All" disabled={!has_nodes} onClick={() => fold_to(Infinity)}>
-          <ChevronsUpDown size={13} />
-        </button>
-        <button className="pdf-searchpanel-toggle" data-testid="collapse-outline" title="Collapse All" disabled={!has_nodes} onClick={() => fold_to(1)}>
-          <ChevronsDownUp size={13} />
-        </button>
+          <button className="pdf-searchpanel-toggle" data-testid="collapse-outline" title="Collapse All" disabled={!has_nodes} onClick={() => fold_to(1)}>
+            <ChevronsDownUp size={13} />
+          </button>
+        </div>
       </div>
       <div
         className="pdf-outline"
