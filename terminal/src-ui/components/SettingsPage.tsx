@@ -34,7 +34,7 @@ const action_help: Record<string, string> = {
   prevMonitor: '창을 이전 모니터로 옮깁니다. 기본 키는 Windows 기능이라 안내로만 표시합니다.',
 }
 
-type Sub = '' | '모양' | '터미널 에뮬레이션' | '고급'
+type Sub = '' | '모양' | '상호 작용' | '터미널 에뮬레이션' | '고급'
 
 const glyph = (code: string) => <span className="profile-icon segoe" style={{ fontSize: 18, width: 18, height: 18 }}>{code}</span>
 const sections = [
@@ -198,10 +198,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         control: <Toggle value={autostart} on_change={v => { setMessage(''); setAutostart(v) }} /> },
     ],
     '상호 작용': [
-      { title: '선택 시 자동 복사', description: '마우스로 선택한 내용을 바로 클립보드에 복사합니다.',
-        control: <Toggle value={draft.copyOnSelect} on_change={v => patch({ copyOnSelect: v })} /> },
-      { title: '우클릭 붙여넣기', description: '선택한 내용이 없을 때 우클릭하면 붙여넣습니다.',
-        control: <Toggle value={draft.rightClickPaste} on_change={v => patch({ rightClickPaste: v })} /> },
       { title: '작업 중 표시', description: '프로그램이 작업 중일 때 탭 아이콘 옆에 보여 줄 애니메이션입니다. 모든 프로필에 같이 적용됩니다.',
         control: (
           <div className="busy-picker">
@@ -254,6 +250,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       </div>) }
 
   const sub_items: Record<Exclude<Sub, '' | '모양'>, Item[]> = {
+    '상호 작용': [
+      { title: '선택 시 자동 복사', description: '마우스로 선택한 내용을 바로 클립보드에 복사합니다.',
+        control: <Toggle value={own.copyOnSelect === true} on_change={v => set_option({ copyOnSelect: v || undefined })} /> },
+      { title: '우클릭 붙여넣기', description: '선택한 내용이 없을 때 우클릭하면 붙여넣습니다. Claude 처럼 마우스 입력을 직접 받는 프로그램은 스스로 붙여넣기도 하므로 끄세요.',
+        control: <Toggle value={own.rightClickPaste !== false} on_change={v => set_option({ rightClickPaste: v ? undefined : false })} /> },
+    ],
     '터미널 에뮬레이션': [
       { title: '스크롤 기록', description: '위로 올려 볼 수 있는 줄 수입니다. 비워 두면 10000',
         control: <input type="number" value={own.scrollback ?? ''} placeholder="10000" onChange={e => set_option({ scrollback: number_or_unset(e.target.value) })} /> },
@@ -362,7 +364,7 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
           {cards(profile_items.slice(custom ? 3 : 2))}
         </>}
         <h2>추가 설정</h2>
-        {links(['모양', '터미널 에뮬레이션', '고급'])}
+        {links(['모양', '상호 작용', '터미널 에뮬레이션', '고급'])}
         {custom && <button className="danger action" onClick={() => delete_profile(editing)}><Trash2 size={16} />프로필 삭제</button>}
       </>)
   } else {

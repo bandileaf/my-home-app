@@ -29,6 +29,8 @@ export type ProfileOptions = Partial<Appearance> & {
   term?: string
   env?: Record<string, string>
   closeOnExit?: CloseOnExit
+  copyOnSelect?: true
+  rightClickPaste?: false
 }
 export type ProfileSettings = ProfileOptions & {
   custom?: boolean
@@ -99,8 +101,6 @@ export const default_links: LinkSettings = {
 export type Settings = Appearance & {
   defaultProfile: string
   startup: 'default' | 'none'
-  copyOnSelect: boolean
-  rightClickPaste: boolean
   busyStyle: BusyStyle
   busyTone: BusyTone
   profileOrder: string[]
@@ -114,8 +114,6 @@ const mono_font_family = 'Consolas, D2Coding, Malgun Gothic, monospace'
 export const default_settings: Settings = {
   defaultProfile: 'powershell',
   startup: 'default',
-  copyOnSelect: false,
-  rightClickPaste: true,
   busyStyle: 'braille',
   busyTone: 'soft',
   profileOrder: [],
@@ -161,6 +159,8 @@ function normalize_options(raw: unknown): ProfileOptions {
   }
   if (typeof r.inheritCwd === 'boolean') out.inheritCwd = r.inheritCwd
   if (typeof r.scrollback === 'number') out.scrollback = Math.round(clamp_number(r.scrollback, 0, 200000, 10000))
+  if (r.copyOnSelect === true) out.copyOnSelect = true
+  if (r.rightClickPaste === false) out.rightClickPaste = false
   if (r.closeOnExit === 'close' || r.closeOnExit === 'keep' || r.closeOnExit === 'auto') out.closeOnExit = r.closeOnExit
   const env = Object.entries(as_record(r.env)).filter((e): e is [string, string] => !!e[0] && typeof e[1] === 'string')
   if (env.length) out.env = Object.fromEntries(env)
@@ -264,15 +264,12 @@ export function normalize_settings(raw: unknown): Settings {
   const r = as_record(raw)
   const d = default_settings
   const text = (v: unknown, fallback: string) => typeof v === 'string' && v ? v : fallback
-  const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback
   const { fontFamily, fontSize, fontWeight, scheme, cursorStyle } = d
   return {
     fontFamily, fontSize, fontWeight, scheme, cursorStyle,
     ...normalize_appearance(r),
     defaultProfile: text(r.defaultProfile, d.defaultProfile),
     startup: r.startup === 'none' ? 'none' : 'default',
-    copyOnSelect: flag(r.copyOnSelect, d.copyOnSelect),
-    rightClickPaste: flag(r.rightClickPaste, d.rightClickPaste),
     busyStyle: busy_styles.find(v => v === r.busyStyle) ?? d.busyStyle,
     busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
@@ -363,8 +360,8 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
     ...resolve_appearance(settings, own),
     scrollback: own.scrollback ?? 10000,
     closeOnExit: own.closeOnExit ?? 'auto',
-    copyOnSelect: settings.copyOnSelect,
-    rightClickPaste: settings.rightClickPaste,
+    copyOnSelect: own.copyOnSelect === true,
+    rightClickPaste: own.rightClickPaste !== false,
   }
 }
 

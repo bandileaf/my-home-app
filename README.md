@@ -208,8 +208,6 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `b
 |----|------|--------|------|
 | `defaultProfile` | `string` | `powershell` | 새 탭의 프로필 id (`powershell`, `pwsh`, `cmd` 또는 직접 만든 프로필의 id) |
 | `startup` | `default` \| `none` | `default` | 시작 시 기본 탭 열기 / 빈 화면 |
-| `copyOnSelect` | `boolean` | `false` | 선택 시 자동 복사 |
-| `rightClickPaste` | `boolean` | `true` | 우클릭 붙여넣기 |
 | `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | `braille` | 작업 중일 때 탭 아이콘 옆에 보이는 애니메이션. 모든 프로필 공통. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다 |
 | `keybindings` | `{ [동작]: string }` | `{}` (동작별 기본 키) | 키 바인딩. 값은 `ctrl+alt+shift+<KeyboardEvent.code>` 형식(예: `alt+ArrowRight`), 빈 문자열이면 지정 안 함. Ctrl 또는 Alt 가 반드시 들어가야 하며(End·Home·PageUp·PageDown·F1~F12 는 단독 가능), 앱 고정 단축키(`Ctrl+Shift+W` 등)와는 겹칠 수 없다. 설정의 `작업` 페이지에서 바꾼다. 동작: `nextTab`(다음 탭으로 이동, 기본 `ctrl+Tab`), `scrollBottom`(맨 아래로 스크롤, `End` — 위로 올렸을 때만 가로채고 아니면 프로그램에 전달), `clearBuffer`(화면 지우기, `alt+Delete`), `fontIncrease`(글꼴 크기 늘리기, `ctrl+Equal` = Ctrl + +. Ctrl+Shift+=, Ctrl+숫자패드 + 도 같은 키로 본다), `fontDecrease`(줄이기, `ctrl+Minus`. 숫자패드 - 도 같다), `fontReset`(초기화, `ctrl+Digit0`), `commandPalette`(명령 팔레트 열기, 기본 `alt+Space`), `quickPalette`(빠른 팔레트 열기, 기본 `ctrl+Space`. `>` 메뉴 없이 자동 완성으로 바로 열고, 입력 줄에 이미 친 글자를 채워서 이어 완성), `nextMonitor`(다음 모니터로 이동)와 `prevMonitor`(이전 모니터로 이동)(기본은 Windows 기능인 Win+Shift+→/←를 안내로만 표시하며 값은 저장하지 않는다. 다른 키를 지정하면 그 키로 앱이 직접 이동) |
 | `links` | `object` | 아래 "링크" 참고 | 터미널 출력의 링크를 클릭했을 때 동작. 설정의 `링크` 메뉴에서 바꾼다 |
@@ -232,6 +230,8 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `b
 | `fontFamily` `fontSize` `fontWeight` `scheme` `foreground` `background` `selectionBackground` `cursorStyle` | | 위 전체 설정 대신 사용할 모양 |
 | `scrollback` | `number` | 스크롤 기록 줄 수 (기본 10000) |
 | `term` | `string` | `TERM` 값 (기본 `xterm-256color`) |
+| `copyOnSelect` | `true` | `true` 면 마우스로 선택한 내용을 바로 클립보드에 복사. 기본은 복사하지 않음 |
+| `rightClickPaste` | `false` | `false` 면 선택한 내용이 없을 때 우클릭해도 붙여넣지 않음. 기본은 붙여넣음. Claude 처럼 마우스 입력을 직접 받는 프로그램은 우클릭에서 스스로 붙여넣기도 하므로 그 프로필에서는 `false` 로 둔다. 예전 전체 설정의 같은 이름 키는 읽지 않는다 |
 | `env` | `object` | 추가할 환경변수 |
 | `closeOnExit` | `auto` \| `close` \| `keep` | 프로세스 종료 시 동작. 기본 `auto` 는 정상 종료(코드 0)면 탭을 닫고 오류로 끝나면 화면을 남긴다. `close` 항상 닫기, `keep` 항상 유지 |
 | `palette` | `true` | 명령 팔레트(`commandPalette` 키, 기본 `alt+Space`) 사용 여부. 기본은 사용 안 함이며, 이때는 이 프로필에서 앱이 그 키를 쓰지 않고 실행 중인 프로그램에 그대로 전달한다 (`alt+Space` 는 터미널 표준대로 `ESC`+`Space` 로 전달). `true` 면 사용 |
