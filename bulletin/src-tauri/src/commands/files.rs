@@ -4,13 +4,7 @@ use super::chat::push_after_send;
 use tauri::{AppHandle, Emitter, State};
 use crate::state::AppState;
 use crate::modules::{notice, chat, games};
-
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as i64
-}
+use crate::core::system::now_ms;
 
 #[tauri::command]
 pub async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Result<(), String> {

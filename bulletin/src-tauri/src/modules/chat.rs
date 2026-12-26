@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter};
 use crate::AppState;
 use crate::core::db::DbClient;
 use crate::modules::admin;
+use crate::core::system::str_v;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
@@ -105,10 +106,6 @@ pub async fn mark_read(db: &DbClient, user_id: &str) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-fn str_v(v: &Value, k: &str) -> String {
-    v[k].as_str().unwrap_or("").to_string()
 }
 
 pub fn enter(state: Arc<AppState>, app: AppHandle) {

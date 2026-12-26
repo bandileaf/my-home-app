@@ -6,24 +6,6 @@ pub fn find_double_crlf(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-pub fn test_control_json(status: u16, body: &str) -> Vec<u8> {
-    let reason = if status == 200 { "OK" } else { "Error" };
-    format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
-        status, reason, body.len(), body
-    ).into_bytes()
-}
-
-// Test-automation control server, 127.0.0.1-only on its own port (61811 —
-// distinct from this app's subnet-wide control server on 61799, and from
-// the pdf app's equivalent on 61810). The bulletin-test agent's toolset has
-// no UI-automation (click/drag) capability, so it can't drive the app the
-// way a human would; this lets it instead trigger a named action through
-// POST /test-action, which goes through the *same* handler a real click
-// uses (see src-ui/test_action.ts's useTestAction — components register
-// for an id and call their own real onClick logic, nothing separate is
-// simulated), then take its own screenshot to verify the result actually
-// changed on screen.
 pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -80,7 +62,7 @@ pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
                 .then(|| String::from_utf8_lossy(&buf[body_start..body_start + content_length]).into_owned());
 
             let resp = match (method.as_str(), path.as_str()) {
-                ("GET", "/status") => test_control_json(200, "{\"ok\":true}"),
+                ("GET", "/status") => crate::control::http_json(200, "{\"ok\":true}"),
                 ("POST", "/test-action") => {
                     let id = body
                         .as_deref()
@@ -90,12 +72,12 @@ pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
                         Some(id) => {
                             state.log(&format!("test-control: test-action id={}", id));
                             let _ = app.emit("test-action", id);
-                            test_control_json(200, "{\"ok\":true}")
+                            crate::control::http_json(200, "{\"ok\":true}")
                         }
-                        None => test_control_json(400, "{\"error\":\"missing id\"}"),
+                        None => crate::control::http_json(400, "{\"error\":\"missing id\"}"),
                     }
                 }
-                _ => test_control_json(404, "{\"error\":\"not found\"}"),
+                _ => crate::control::http_json(404, "{\"error\":\"not found\"}"),
             };
             let _ = stream.write_all(&resp).await;
         });

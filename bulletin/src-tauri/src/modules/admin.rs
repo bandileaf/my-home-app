@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use crate::core::system::get_local_ip;
 use crate::core::http::{http_get_json, http_get_text, http_post_json};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -12,12 +13,6 @@ pub struct DeviceStatus {
     #[serde(rename = "hasSettings")]
     pub has_settings: bool,
     pub disabled: bool,
-}
-
-pub fn get_local_ip() -> Option<String> {
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("8.8.8.8:80").ok()?;
-    Some(socket.local_addr().ok()?.ip().to_string())
 }
 
 async fn probe_and_fetch(ip: String) -> Option<DeviceStatus> {

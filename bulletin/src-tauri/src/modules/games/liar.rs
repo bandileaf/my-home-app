@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 use crate::core::db::DbClient;
 use super::super::admin;
+use crate::core::system::{now_ms, str_v};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LiarParticipant {
@@ -66,17 +67,6 @@ pub struct LiarRoomView {
     pub created_at: i64,
     #[serde(rename = "updatedAt")]
     pub updated_at: i64,
-}
-
-fn str_v(v: &Value, k: &str) -> String {
-    v[k].as_str().unwrap_or("").to_string()
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as i64
 }
 
 fn parse_participants(v: &Value) -> Vec<LiarParticipant> {

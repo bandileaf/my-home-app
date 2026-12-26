@@ -24,7 +24,6 @@ export function Sidebar({ active, session, hostname, is_admin, on_profile_save, 
   const name = session?.alias?.trim() || hostname || '?'
   const initials = name.slice(0, 2).toUpperCase()
 
-  // calls the exact functions the real tabs call below, nothing simulated separately.
   useTestAction('NAV_NOTICES',   useCallback(() => on_section_change('notices'),   [on_section_change]))
   useTestAction('NAV_MESSENGER', useCallback(() => on_section_change('messenger'), [on_section_change]))
   useTestAction('NAV_CALENDAR',  useCallback(() => on_section_change('calendar'),  [on_section_change]))

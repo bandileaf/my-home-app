@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X, Trash2, Check } from 'lucide-react'
 import type { Schedule, UserProfile, UserSession } from '../types'
 import type { useSchedules } from '../hooks/useSchedules'
-import { display_name_of, initials_of } from '../utils'
+import { display_name_of, initials_of, pad2, to_ymd, today_str } from '../utils'
 
 type SchedulesHook = ReturnType<typeof useSchedules>
 
@@ -12,9 +12,6 @@ const COLORS    = ['#a78bfa','#ef4444','#f97316','#eab308','#22c55e','#3b82f6','
 const PANEL_W   = 560
 const PANEL_H   = 520
 
-function pad2(n: number): string { return String(n).padStart(2, '0') }
-function to_ymd(y: number, m: number, d: number): string { return `${y}-${pad2(m+1)}-${pad2(d)}` }
-function today_str(): string { const d = new Date(); return to_ymd(d.getFullYear(), d.getMonth(), d.getDate()) }
 function parse_hm(t: string): [number, number] { const p = t.split(':'); return [parseInt(p[0] ?? '9') || 0, parseInt(p[1] ?? '0') || 0] }
 function add_hour(t: string): string { const [h, m] = parse_hm(t); return `${pad2((h + 1) % 24)}:${pad2(m)}` }
 function hm_to_str(h24: number, m: number): string { return `${pad2(h24)}:${pad2(m)}` }

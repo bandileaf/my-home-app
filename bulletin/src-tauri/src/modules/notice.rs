@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 use crate::core::db::DbClient;
 use crate::modules::chat::FileMeta;
+use crate::core::system::{now_ms, str_v};
 
 pub const FILES_PREFIX: &str = "[[FILES]]";
 
@@ -165,13 +166,3 @@ pub async fn delete_notice(db: &DbClient, notice_id: &str, user_id: &str) -> Res
     db.delete("notices", &format!("id=eq.{}&user_id=eq.{}", notice_id, user_id)).await
 }
 
-fn str_v(v: &Value, k: &str) -> String {
-    v[k].as_str().unwrap_or("").to_string()
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as i64
-}

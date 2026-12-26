@@ -106,13 +106,3 @@ export interface DeviceStatus {
   hasSettings: boolean
   disabled: boolean
 }
-
-export interface Settings {
-  'hub.supabase.url': string
-  'hub.supabase.key': string
-  'hub.device-id'?: string
-  'hub.tag'?: string
-  'hub.auto-update'?: boolean
-  'hub.disabled'?: boolean
-  'hub.app.bulletin.admin'?: boolean
-}

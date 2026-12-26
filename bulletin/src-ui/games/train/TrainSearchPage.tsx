@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, TrainFront, ExternalLink } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useTestAction } from '../../test_action'
+import { to_ymd, today_str } from '../../utils'
 
 interface TrainSearchPageProps {
   on_back: () => void
@@ -20,9 +21,6 @@ const MONTHS_KO = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월
 const SRT_URL = 'https://etk.srail.kr/hpg/hra/01/selectScheduleList.do'
 const KORAIL_URL = 'https://www.korail.com'
 
-function pad2(n: number): string { return String(n).padStart(2, '0') }
-function to_ymd(y: number, m: number, d: number): string { return `${y}-${pad2(m + 1)}-${pad2(d)}` }
-function today_str(): string { const d = new Date(); return to_ymd(d.getFullYear(), d.getMonth(), d.getDate()) }
 function fmt_label(ymd: string): string {
   const d = new Date(ymd + 'T00:00:00')
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS_KO[d.getDay()]})`

@@ -267,8 +267,6 @@ pub fn run() {
         .expect("error running app");
 }
 
-/// 모든 앱이 `<exe 폴더>\Cache\<name>` 를 공유한다.
-/// 옛 위치(`<exe 폴더>\<name>`)가 있으면 옮기고, 다른 프로세스가 잡고 있어 옮기지 못하면 옛 폴더를 그대로 쓴다.
 fn get_webview_dir(app_dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     let new_dir = app_dir.join("Cache").join(name);
     let old_dir = app_dir.join(name);
