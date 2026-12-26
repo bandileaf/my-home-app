@@ -20,8 +20,6 @@ pub struct Settings {
     pub admin: bool,
     #[serde(rename = "hub.app.bulletin.autostart", default)]
     pub autostart: bool,
-    #[serde(rename = "hub.bulletin.bg-poll-min", default = "default_bg_poll_min")]
-    pub bg_poll_min: u64,
     #[serde(rename = "hub.supabase.web.url", default)]
     pub supabase_web_url: String,
     #[serde(rename = "hub.supabase.web.key", default)]
@@ -35,7 +33,6 @@ pub struct Settings {
 }
 
 fn bool_true() -> bool { true }
-fn default_bg_poll_min() -> u64 { 10 }
 fn default_port() -> u16 { 61799 }
 fn default_bind() -> String { "0.0.0.0".to_string() }
 

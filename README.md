@@ -27,7 +27,6 @@ JSONC 형식 (`//` 주석, 마지막 쉼표 허용).
 | `hub.supabase.key` | `string` | Supabase anon key — **커밋 금지** |
 | `hub.app.bulletin.admin` | `boolean` | `true` 이면 관리자 패널 활성화 (해당 기기 로컬에만 설정) |
 | `hub.app.bulletin.autostart` | `boolean` | `true` 이면 Windows 시작 시 자동 실행 등록, `false` 이면 해제 |
-| `hub.bulletin.bg-poll-min` | `number` | 대화방이 닫혀있을 때 백그라운드 알림용 폴링 간격 (분 단위, 기본값 10) |
 | `hub.bulletin.port` | `number` | 제어 서버 포트이자 다른 기기로 보내는 알림·관리 요청의 포트 (기본값 61799). 테스트 서버 포트는 이 값 + 12. 시작할 때만 읽는다 |
 | `hub.bulletin.bind` | `string` | 제어 서버가 묶이는 주소 (기본값 `0.0.0.0`). 테스트용 |
 | `hub.bulletin.scan-prefix` | `string` | 관리자 네트워크 스캔 대상의 앞 3자리 (예: `127.0.0`). 비우면 로컬 IP 의 서브넷. 테스트용 |
