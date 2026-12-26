@@ -5,6 +5,8 @@ import type { DeviceStatus, UserProfile } from '../types'
 
 type BtnState = 'idle' | 'loading' | 'ok' | 'error'
 
+interface SettingsEditor { text: string; from: string; error: string | null }
+
 function BtnIcon({ state, idle }: { state: BtnState; idle: React.ReactNode }) {
   if (state === 'loading') return <Loader2 size={13} className="spin" />
   if (state === 'ok')      return <Check size={13} />
@@ -17,11 +19,8 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
   const [scanning, set_scanning] = useState(false)
   const [btn, set_btn] = useState<Record<string, BtnState>>({})
   const [local_disabled, set_local_disabled] = useState<Record<string, boolean>>({})
-  const [settings_text, set_settings_text] = useState('')
-  const [settings_from, set_settings_from] = useState<string | null>(null)
-  const [settings_ip, set_settings_ip] = useState<string | null>(null)
+  const [settings_by_ip, set_settings_by_ip] = useState<Record<string, SettingsEditor>>({})
   const [copied, set_copied] = useState(false)
-  const [settings_error, set_settings_error] = useState<string | null>(null)
   const [saved_log_path, set_saved_log_path] = useState<string | null>(null)
 
   function set_button_state(key: string, state: BtnState): void {
@@ -41,7 +40,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
   }
 
   async function run_client_command_and_wait(key: string, ip: string, cmd: string): Promise<void> {
-    set_settings_ip(null)
+    close_settings_editor(ip)
     set_button_state(key, 'loading')
     try {
       await invoke(cmd, { ip })
@@ -55,10 +54,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
     set_clients([])
     set_btn({})
     set_local_disabled({})
-    set_settings_text('')
-    set_settings_from(null)
-    set_settings_ip(null)
-    set_settings_error(null)
+    set_settings_by_ip({})
     set_saved_log_path(null)
     try {
       const found = await invoke<DeviceStatus[]>('scan_subnet')
@@ -69,7 +65,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
   }
 
   async function toggle_disable(ip: string, currently_disabled: boolean): Promise<void> {
-    set_settings_ip(null)
+    close_settings_editor(ip)
     const key = ip + '/toggle'
     set_button_state(key, 'loading')
     try {
@@ -96,40 +92,51 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
     } catch { set_button_state(key, 'error') }
   }
 
+  function close_settings_editor(ip: string): void {
+    set_settings_by_ip(prev => {
+      const { [ip]: _removed, ...rest } = prev
+      return rest
+    })
+  }
+
+  function update_settings_editor(ip: string, patch: Partial<SettingsEditor>): void {
+    set_settings_by_ip(prev => prev[ip] ? { ...prev, [ip]: { ...prev[ip], ...patch } } : prev)
+  }
+
   async function get_settings(ip: string, hostname: string): Promise<void> {
     const key = ip + '/settings-get'
     set_button_state(key, 'loading')
-    set_settings_error(null)
     try {
       const text = await invoke<string>('fetch_client_settings', { ip })
-      try { set_settings_text(JSON.stringify(JSON.parse(text), null, 2)) } catch { set_settings_text(text) }
-      set_settings_from(hostname)
-      set_settings_ip(ip)
+      let shown = text
+      try { shown = JSON.stringify(JSON.parse(text), null, 2) } catch { shown = text }
+      set_settings_by_ip(prev => ({ ...prev, [ip]: { text: shown, from: hostname, error: null } }))
       set_button_state(key, 'ok')
     } catch { set_button_state(key, 'error') }
   }
 
   async function save_settings(ip: string): Promise<void> {
     const key = ip + '/settings-get'
-    set_settings_error(null)
+    update_settings_editor(ip, { error: null })
     try {
-      const parsed = JSON.parse(settings_text)
+      const parsed = JSON.parse(settings_by_ip[ip]?.text ?? '')
       set_button_state(key, 'loading')
       await invoke('send_client_settings', { ip, body: parsed })
       set_button_state(key, 'ok')
     } catch (e) {
-      set_settings_error(String(e))
+      update_settings_editor(ip, { error: String(e) })
       set_button_state(key, 'error')
     }
   }
 
-  function insert_tab_indent(e: React.KeyboardEvent<HTMLTextAreaElement>): void {
+  function insert_tab_indent(ip: string, e: React.KeyboardEvent<HTMLTextAreaElement>): void {
     if (e.key !== 'Tab') return
     e.preventDefault()
     const el = e.currentTarget
     const start = el.selectionStart
     const end = el.selectionEnd
-    set_settings_text(settings_text.substring(0, start) + '    ' + settings_text.substring(end))
+    const text = settings_by_ip[ip]?.text ?? ''
+    update_settings_editor(ip, { text: text.substring(0, start) + '    ' + text.substring(end) })
     requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = start + 4 })
   }
 
@@ -166,7 +173,8 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
               {clients.map(c => {
                 const is_disabled = local_disabled[c.ip] ?? c.disabled
                 const toggle_state = btn[c.ip + '/toggle'] ?? 'idle'
-                const is_settings_loaded = settings_ip === c.ip
+                const editor = settings_by_ip[c.ip]
+                const is_settings_loaded = !!editor
                 const settings_key = c.ip + '/settings-get'
                 const settings_state = btn[settings_key] ?? 'idle'
 
@@ -211,24 +219,24 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                       )}
                     </div>
                   </div>
-                  {is_settings_loaded && (
+                  {editor && (
                     <div className="admin-settings-panel">
                       <div className="admin-settings-label">
-                        {settings_from ? `${settings_from} 설정` : '설정'}
+                        {`${editor.from} 설정`}
                         <button className="admin-copy-btn" onClick={() => {
-                          void navigator.clipboard.writeText(settings_text)
+                          void navigator.clipboard.writeText(editor.text)
                           set_copied(true)
                           setTimeout(() => set_copied(false), 1500)
                         }}>
                           {copied ? <Check size={13} /> : <Copy size={13} />}
                         </button>
-                        <button className="admin-copy-btn" onClick={() => { set_settings_ip(null); set_settings_text(''); set_settings_error(null) }}>
+                        <button className="admin-copy-btn" onClick={() => close_settings_editor(c.ip)}>
                           <X size={13} />
                         </button>
                       </div>
-                      <textarea className="admin-settings-editor" value={settings_text}
-                        onChange={e => set_settings_text(e.target.value)} onKeyDown={insert_tab_indent} spellCheck={false} />
-                      {settings_error && <div className="admin-settings-error">저장 실패: {settings_error}</div>}
+                      <textarea className="admin-settings-editor" style={{ height: Math.min(Math.max(editor.text.split('\n').length * 21 + 28, 180), 520) }} value={editor.text}
+                        onChange={e => update_settings_editor(c.ip, { text: e.target.value })} onKeyDown={e => insert_tab_indent(c.ip, e)} spellCheck={false} />
+                      {editor.error && <div className="admin-settings-error">저장 실패: {editor.error}</div>}
                     </div>
                   )}
                   </div>

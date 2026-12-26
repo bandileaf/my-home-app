@@ -827,6 +827,10 @@ body {
   padding-bottom: 8px;
 }
 
+.admin-top > * {
+  flex-shrink: 0;
+}
+
 .admin-scan-btn {
   display: flex;
   align-items: center;
@@ -883,7 +887,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 4px 4px;
 }
 
 .admin-settings-label {
@@ -895,6 +898,7 @@ body {
 .admin-settings-editor {
   width: 100%;
   min-height: 180px;
+  max-height: 70vh;
   font-family: monospace;
   font-size: 13px;
   line-height: 1.6;
@@ -911,7 +915,12 @@ body {
 .admin-client-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 14px 18px;
+  background: #f8f7fc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .admin-settings-error {
@@ -930,18 +939,14 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow-y: auto;
 }
 
 .admin-client {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
-  padding: 14px 18px;
-  background: #f8f7fc;
-  border: 1px solid var(--border);
-  border-radius: 12px;
 }
 
 .admin-client-info {
@@ -971,11 +976,11 @@ body {
 
 .admin-state {
   display: inline-block;
+  align-self: flex-start;
   font-size: 11px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 10px;
-  margin-left: 6px;
 }
 .admin-state-ok   { background: #d1fae5; color: #065f46; }
 .admin-state-warn { background: #fef3c7; color: #92400e; }
