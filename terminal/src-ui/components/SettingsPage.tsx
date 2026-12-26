@@ -5,7 +5,7 @@ import { JsonPage, MarkdownPage } from './DocumentSettingsPages'
 import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, json_id, link_triggers, list_all_profiles, markdown_id, resolve_appearance, type Appearance, type LinkTrigger, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { default_settings, json_id, link_triggers, list_all_profiles, markdown_id, resolve_appearance, type Appearance, type LinkTrigger, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_defaults, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
@@ -39,7 +39,6 @@ type Sub = '' | '모양' | '상호 작용' | '터미널 에뮬레이션' | '고�
 const glyph = (code: string) => <span className="profile-icon segoe" style={{ fontSize: 18, width: 18, height: 18 }}>{code}</span>
 const sections = [
   { name: '시작', icon: glyph('\uE755') },
-  { name: '상호 작용', icon: glyph('\uE7C9') },
   { name: '모양', icon: glyph('\uE771') },
   { name: '작업', icon: glyph('\uE765') },
   { name: '링크', icon: glyph('\uE71B') },
@@ -197,23 +196,6 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       { title: '컴퓨터 시작 시 실행', description: 'Windows 로그인할 때 터미널을 자동으로 시작합니다.',
         control: <Toggle value={autostart} on_change={v => { setMessage(''); setAutostart(v) }} /> },
     ],
-    '상호 작용': [
-      { title: '작업 중 표시', description: '프로그램이 작업 중일 때 탭 아이콘 옆에 보여 줄 애니메이션입니다. 모든 프로필에 같이 적용됩니다.',
-        control: (
-          <div className="busy-picker">
-            {busy_styles.map(name => (
-              <button key={name} data-busy-style={name} title={busy_labels[name]} className={draft.busyStyle === name ? 'selected' : ''}
-                onClick={() => patch({ busyStyle: name })}>
-                {name === 'off' ? '끔' : <BusyIndicator style={name} tone={draft.busyTone} />}
-              </button>
-            ))}
-          </div>) },
-      { title: '작업 중 표시 색 강도', description: '애니메이션 색의 진하기입니다.',
-        control: (
-          <select data-field="busyTone" value={draft.busyTone} onChange={e => patch({ busyTone: e.target.value as BusyTone })}>
-            <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
-          </select>) },
-    ],
     '링크': [
       { title: '링크 열기 방법', description: '웹 주소와 파일 경로 링크에 모두 적용됩니다. Ctrl+클릭이면 글자를 드래그하다 실수로 열리는 일이 없습니다.',
         control: (
@@ -255,6 +237,21 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         control: <Toggle value={own.copyOnSelect === true} on_change={v => set_option({ copyOnSelect: v || undefined })} /> },
       { title: '우클릭 붙여넣기', description: '선택한 내용이 없을 때 우클릭하면 붙여넣습니다. Claude 처럼 마우스 입력을 직접 받는 프로그램은 스스로 붙여넣기도 하므로 끄세요.',
         control: <Toggle value={own.rightClickPaste !== false} on_change={v => set_option({ rightClickPaste: v ? undefined : false })} /> },
+      { title: '작업 중 표시', description: '프로그램이 작업 중일 때 탭 아이콘 옆에 보여 줄 애니메이션입니다.',
+        control: (
+          <div className="busy-picker">
+            {busy_styles.map(name => (
+              <button key={name} data-busy-style={name} title={busy_labels[name]} className={(own.busyStyle ?? busy_defaults.style) === name ? 'selected' : ''}
+                onClick={() => set_option({ busyStyle: name === busy_defaults.style ? undefined : name })}>
+                {name === 'off' ? '끔' : <BusyIndicator style={name} tone={own.busyTone ?? busy_defaults.tone} />}
+              </button>
+            ))}
+          </div>) },
+      { title: '작업 중 표시 색 강도', description: '애니메이션 색의 진하기입니다. 이 프로필 탭이 선택되어 있을 때 창의 강조색도 이 값을 따릅니다.',
+        control: (
+          <select data-field="busyTone" value={own.busyTone ?? busy_defaults.tone} onChange={e => set_option({ busyTone: e.target.value === busy_defaults.tone ? undefined : e.target.value as BusyTone })}>
+            <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
+          </select>) },
     ],
     '터미널 에뮬레이션': [
       { title: '스크롤 기록', description: '위로 올려 볼 수 있는 줄 수입니다. 비워 두면 10000',

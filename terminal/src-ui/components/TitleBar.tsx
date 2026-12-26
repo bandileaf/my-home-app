@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drop_index, track_pointer } from './pointer_drag'
 import { AppWindow, ArrowRightLeft, ChevronDown, Copy, Info, LayoutGrid, Minus, Plus, Settings as Gear, Square, X } from 'lucide-react'
 import { close_window, maximize_window, minimize_window, move_to_monitor, watch_window, type Profile } from '../bridge'
-import type { BusyStyle, BusyTone, Mode, ProfileSettings } from '../settings'
+import { resolve_busy, type Mode, type ProfileSettings } from '../settings'
 import { BusyIndicator } from './BusyIndicator'
 import { ProfileIcon } from './ProfileIcon'
 import { fixed_label } from '../keybindings'
@@ -20,8 +20,6 @@ type Props = {
   profiles: Profile[]
   profileSettings: Record<string, ProfileSettings>
   busy: Record<number, boolean>
-  busyStyle: BusyStyle
-  busyTone: BusyTone
   on_select: (id: number) => void
   on_close: (id: number) => void
   on_move: (from: number, to: number) => void
@@ -151,7 +149,7 @@ export function TitleBar(p: Props) {
             onClick={() => { if (!suppressClick.current) p.on_select(tab.id) }}
             onAuxClick={e => { if (e.button === 1) p.on_close(tab.id) }}>
             <TabIcon tab={tab} profiles={p.profileSettings} />
-            {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={p.busyStyle} tone={p.busyTone} active={!!p.busy[tab.id]} />}
+            {(tab.kind === 'terminal' || tab.kind === 'editor') && <BusyIndicator style={resolve_busy(p.profileSettings, tab.kind === 'terminal' ? tab.profileId : undefined).style} tone={resolve_busy(p.profileSettings, tab.kind === 'terminal' ? tab.profileId : undefined).tone} active={!!p.busy[tab.id]} />}
             <span className="tab-name">{tab.name}</span>
             {tab.kind === 'editor' && tab.dirty && <span className="tab-dirty" title="저장하지 않은 변경">●</span>}
             <button data-testid={`tab-close-${tab.id}`} className="tab-close" title={`닫기 (${fixed_label('closeTab')})`}

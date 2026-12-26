@@ -208,11 +208,9 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `b
 |----|------|--------|------|
 | `defaultProfile` | `string` | `powershell` | 새 탭의 프로필 id (`powershell`, `pwsh`, `cmd` 또는 직접 만든 프로필의 id) |
 | `startup` | `default` \| `none` | `default` | 시작 시 기본 탭 열기 / 빈 화면 |
-| `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | `braille` | 작업 중일 때 탭 아이콘 옆에 보이는 애니메이션. 모든 프로필 공통. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다 |
 | `keybindings` | `{ [동작]: string }` | `{}` (동작별 기본 키) | 키 바인딩. 값은 `ctrl+alt+shift+<KeyboardEvent.code>` 형식(예: `alt+ArrowRight`), 빈 문자열이면 지정 안 함. Ctrl 또는 Alt 가 반드시 들어가야 하며(End·Home·PageUp·PageDown·F1~F12 는 단독 가능), 앱 고정 단축키(`Ctrl+Shift+W` 등)와는 겹칠 수 없다. 설정의 `작업` 페이지에서 바꾼다. 동작: `nextTab`(다음 탭으로 이동, 기본 `ctrl+Tab`), `scrollBottom`(맨 아래로 스크롤, `End` — 위로 올렸을 때만 가로채고 아니면 프로그램에 전달), `clearBuffer`(화면 지우기, `alt+Delete`), `fontIncrease`(글꼴 크기 늘리기, `ctrl+Equal` = Ctrl + +. Ctrl+Shift+=, Ctrl+숫자패드 + 도 같은 키로 본다), `fontDecrease`(줄이기, `ctrl+Minus`. 숫자패드 - 도 같다), `fontReset`(초기화, `ctrl+Digit0`), `commandPalette`(명령 팔레트 열기, 기본 `alt+Space`), `quickPalette`(빠른 팔레트 열기, 기본 `ctrl+Space`. `>` 메뉴 없이 자동 완성으로 바로 열고, 입력 줄에 이미 친 글자를 채워서 이어 완성), `nextMonitor`(다음 모니터로 이동)와 `prevMonitor`(이전 모니터로 이동)(기본은 Windows 기능인 Win+Shift+→/←를 안내로만 표시하며 값은 저장하지 않는다. 다른 키를 지정하면 그 키로 앱이 직접 이동) |
 | `links` | `object` | 아래 "링크" 참고 | 터미널 출력의 링크를 클릭했을 때 동작. 설정의 `링크` 메뉴에서 바꾼다 |
 | `profileOrder` | `string[]` | `[]` | 프로필 순서(프로필 id 목록). 설정의 프로필 목록을 끌어서 바꾸며, 목록에 없는 프로필은 원래 순서대로 뒤에 붙는다 |
-| `busyTone` | `normal` \| `soft` \| `softer` | `soft` | 작업 중 표시 색의 진하기 |
 | `fontFamily` | `string` | `Consolas, D2Coding, Malgun Gothic, monospace` | 글꼴 목록. 쉼표(반각 `,`)로 이어 적으면 왼쪽부터 차례로 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자만 다음 글꼴로 넘어간다. 마지막의 `monospace` 같은 일반 이름은 모두 없을 때의 시스템 대체 글꼴. 이름에 CSS 식별자로 쓸 수 없는 단어(숫자로 시작 등)가 있을 때만 따옴표가 필요하다 |
 | `fontSize` | `number` | `14` | 글자 크기 px (8~40). 설정 화면에는 pt 로 표시. 탭을 열 때의 시작값이며, 글꼴 크기 키로 바꾼 크기는 그 탭 안에서만 쓰이고 저장하지 않는다(글꼴 크기 설정이 바뀌면 모든 탭이 설정 값으로 돌아온다) |
 | `cursorStyle` | `bar` \| `block` \| `underline` | `bar` | 커서 모양 |
@@ -230,6 +228,8 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `b
 | `fontFamily` `fontSize` `fontWeight` `scheme` `foreground` `background` `selectionBackground` `cursorStyle` | | 위 전체 설정 대신 사용할 모양 |
 | `scrollback` | `number` | 스크롤 기록 줄 수 (기본 10000) |
 | `term` | `string` | `TERM` 값 (기본 `xterm-256color`) |
+| `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | 작업 중일 때 이 프로필 탭의 아이콘 옆에 보이는 애니메이션. 기본 `braille`. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다. 편집기 탭은 기본값을 쓴다. 예전 전체 설정의 같은 이름 키는 읽지 않는다 |
+| `busyTone` | `normal` \| `soft` \| `softer` | 작업 중 표시 색의 진하기. 기본 `soft`. 이 프로필 탭이 선택되어 있을 때 창의 강조색도 이 값을 따른다. 예전 전체 설정의 같은 이름 키는 읽지 않는다 |
 | `copyOnSelect` | `true` | `true` 면 마우스로 선택한 내용을 바로 클립보드에 복사. 기본은 복사하지 않음 |
 | `rightClickPaste` | `false` | `false` 면 선택한 내용이 없을 때 우클릭해도 붙여넣지 않음. 기본은 붙여넣음. Claude 처럼 마우스 입력을 직접 받는 프로그램은 우클릭에서 스스로 붙여넣기도 하므로 그 프로필에서는 `false` 로 둔다. 예전 전체 설정의 같은 이름 키는 읽지 않는다 |
 | `env` | `object` | 추가할 환경변수 |
@@ -284,7 +284,7 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 - 상태줄에서 저장할 인코딩(UTF-8, UTF-16 LE/BE, CP949, ASCII, Shift_JIS, GBK, Big5, Latin-1)과 줄 끝(LF/CRLF, Linux 용은 LF)을 바꾸고, "다시 열기…"로 다른 인코딩으로 다시 읽을 수 있다. 고른 인코딩으로 표현할 수 없는 글자가 있으면 묻는다(ASCII 는 JSON 이면 문자열 안은 `\uXXXX`, 그 밖은 `?`; 다른 인코딩은 UTF-8 로 저장할지 묻는다).
 - 200MB 까지 열 수 있다. 50MB 를 넘으면 문법 분석·접기를 끄고 열며(편집·찾기·저장·정리·줄이기는 그대로), 상태줄에 "큰 파일"로 표시한다.
 - 접기: 모두 접기/펴기, "N단계부터 접기". `{}` `[]` 단위로 접는다.
-- JSON: Beautify 로 펼쳐 문제를 보고 Minify 로 되돌리는 순서로 쓴다. Beautify·Minify 의 계산은 화면과 따로 도는 작업 스레드에서 하므로 큰 파일에서도 창 이동·탭 전환이 되고, 설정의 작업 중 아이콘(`busyStyle`)이 탭과 편집기에 보인다(결과를 편집기에 넣는 마지막 순간만 잠깐 멈출 수 있다). Beautify·Minify 는 토글 버튼 하나다. 처음(파일을 다시 읽은 뒤도 같다)에는 꺼진 Beautify 아이콘이고, 누르면 Beautify 가 되어 켜진 색이 된다. 이 상태에서 누르면 Minify(아이콘도 바뀐다), 다시 누르면 Beautify 로 오간다. 마우스를 올리면 지금 모양과 다음 동작을 알려 준다. "Beautify"(줄바꿈·들여쓰기 2칸/4칸/탭으로 펼침, 주석은 그대로), "Minify"(줄바꿈·공백·주석을 지워 한 줄로. 주석이 있으면 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
+- JSON: Beautify 로 펼쳐 문제를 보고 Minify 로 되돌리는 순서로 쓴다. Beautify·Minify 의 계산은 화면과 따로 도는 작업 스레드에서 하므로 큰 파일에서도 창 이동·탭 전환이 되고, 작업 중 아이콘이 탭과 편집기에 보인다(편집기는 `busyStyle` 기본값)(결과를 편집기에 넣는 마지막 순간만 잠깐 멈출 수 있다). Beautify·Minify 는 토글 버튼 하나다. 처음(파일을 다시 읽은 뒤도 같다)에는 꺼진 Beautify 아이콘이고, 누르면 Beautify 가 되어 켜진 색이 된다. 이 상태에서 누르면 Minify(아이콘도 바뀐다), 다시 누르면 Beautify 로 오간다. 마우스를 올리면 지금 모양과 다음 동작을 알려 준다. "Beautify"(줄바꿈·들여쓰기 2칸/4칸/탭으로 펼침, 주석은 그대로), "Minify"(줄바꿈·공백·주석을 지워 한 줄로. 주석이 있으면 먼저 묻는다), 문법 오류가 있으면 아래 줄에 알린다.
 - 파일에 JSON 값이 여러 개 이어져 있으면(`.jsonl`, `.ndjson` 등. 값이 하나뿐인지 여러 개인지는 파일 내용으로 가린다) 레코드(바깥 괄호가 닫힐 때까지)마다 적용한다. Beautify 는 레코드마다 펼쳐 빈 줄로 나누고, Minify 는 레코드를 한 줄에 하나로 되돌린다(레코드 사이의 주석은 지워진다). 문법 오류는 레코드가 시작하는 줄로 알린다. 50MB 를 넘으면 위와 같이 문법 색·접기·실시간 검사는 끈다.
 - 열려 있는 파일이 밖에서 바뀌면, 저장하지 않은 변경이 없을 때는 자동으로 다시 읽고, 있으면 "디스크 내용으로 다시 읽기/내 내용 유지"를 묻는다.
 - 라이브러리는 `terminal/vendor/codemirror`, `terminal/vendor/jsonc-parser` 에 묶어 두었다(`VENDOR.md` 참고).

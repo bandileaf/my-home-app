@@ -18,7 +18,7 @@ import { clamp, pt_range, pt_to_px, px_to_pt, terminal_px_range } from './font_u
 import { editor_handlers } from './editor/editor_tab'
 import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
-import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings, file_kind, open_extensions } from './settings'
+import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, busy_defaults, resolve_busy, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings, file_kind, open_extensions } from './settings'
 import { read_history } from './history'
 import { resolve_links } from './links/link_rules'
 import { is_app_shortcut, use_shortcuts } from './shortcuts'
@@ -257,9 +257,9 @@ export function App() {
   }
 
   return (
-    <div className={'app accent-' + shown.busyTone} style={{ '--active-bg': activeBackground } as React.CSSProperties}>
+    <div className={'app accent-' + resolve_busy(shown.profiles, activeTab?.kind === 'terminal' ? activeTab.profileId : undefined).tone} style={{ '--active-bg': activeBackground } as React.CSSProperties}>
       <ConfirmHost />
-      <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} busyStyle={shown.busyStyle} busyTone={shown.busyTone} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
+      <TitleBar tabs={titled} profileSettings={shown.profiles} busy={busy} activeId={state.activeId} mode={split ? 'split' : 'tab'} canSplit={state.tabs.length >= 1} profiles={visibleProfiles}
         on_select={id => setState(s => ({ ...s, activeId: id }))}
         on_close={close_tab}
         on_move={(from, to) => setState(s => move_tab(s, from, to))}
@@ -282,7 +282,7 @@ export function App() {
               onPointerDownCapture={() => setState(s => s.activeId === tab.id ? s : { ...s, activeId: tab.id })}>
               {split && (
                 <div className="pane-title" onPointerDown={e => cellDrag.start(e, tab.id)}>
-                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><BusyIndicator style={shown.busyStyle} tone={shown.busyTone} active={!!busy[tab.id]} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
+                  <ProfileIcon id={tab.profileId} icon={shown.profiles[tab.profileId]?.icon} admin={shown.profiles[tab.profileId]?.admin} size={13} /><BusyIndicator style={resolve_busy(shown.profiles, tab.profileId).style} tone={resolve_busy(shown.profiles, tab.profileId).tone} active={!!busy[tab.id]} /><span>{titled.find(t => t.id === tab.id)?.name}</span>
                   <button data-testid={`pane-close-${tab.id}`} className="pane-close" title="닫기" onClick={() => close_tab(tab.id)}><X size={13} /></button>
                 </div>
               )}
@@ -329,7 +329,7 @@ export function App() {
             <EditorPane path={tab.path} text={tab.text} rev={tab.rev} eol={tab.eol} bom={tab.bom} encoding={tab.encoding} large={tab.large}
               missing={tab.missing ?? ''} external={tab.external ?? null} goto={tab.goto}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={sized(tab.id, edAppearance)} json_theme={shown.profiles[json_id]?.jsonTheme}
-              busy_style={shown.busyStyle} busy_tone={shown.busyTone}
+              busy_style={busy_defaults.style} busy_tone={busy_defaults.tone}
               on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
               on_saver={save => { if (save) editorSavers.current[tab.id] = save; else delete editorSavers.current[tab.id] }}
               tab_spaces={jsonOwn.tabToSpaces === false ? 0 : jsonOwn.tabWidth ?? json_tab_width_default} trim_end={jsonOwn.trimEnd !== false}

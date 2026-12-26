@@ -31,6 +31,8 @@ export type ProfileOptions = Partial<Appearance> & {
   closeOnExit?: CloseOnExit
   copyOnSelect?: true
   rightClickPaste?: false
+  busyStyle?: BusyStyle
+  busyTone?: BusyTone
 }
 export type ProfileSettings = ProfileOptions & {
   custom?: boolean
@@ -65,6 +67,12 @@ export const busy_styles = ['off', 'ring', 'wave', 'pulse', 'braille', 'bars', '
 export type BusyStyle = typeof busy_styles[number]
 const busy_tones = ['normal', 'soft', 'softer'] as const
 export type BusyTone = typeof busy_tones[number]
+export const busy_defaults: { style: BusyStyle; tone: BusyTone } = { style: 'braille', tone: 'soft' }
+
+export function resolve_busy(profiles: Record<string, ProfileSettings>, profileId: string | undefined): { style: BusyStyle; tone: BusyTone } {
+  const own = profileId ? profiles[profileId] : undefined
+  return { style: own?.busyStyle ?? busy_defaults.style, tone: own?.busyTone ?? busy_defaults.tone }
+}
 
 export type LinkTrigger = 'click' | 'ctrl' | 'alt'
 export type LinkAction = 'system' | 'self' | 'user' | 'none'
@@ -101,8 +109,6 @@ export const default_links: LinkSettings = {
 export type Settings = Appearance & {
   defaultProfile: string
   startup: 'default' | 'none'
-  busyStyle: BusyStyle
-  busyTone: BusyTone
   profileOrder: string[]
   keybindings: Record<string, string>
   links: LinkSettings
@@ -114,8 +120,6 @@ const mono_font_family = 'Consolas, D2Coding, Malgun Gothic, monospace'
 export const default_settings: Settings = {
   defaultProfile: 'powershell',
   startup: 'default',
-  busyStyle: 'braille',
-  busyTone: 'soft',
   profileOrder: [],
   keybindings: {},
   links: default_links,
@@ -160,6 +164,10 @@ function normalize_options(raw: unknown): ProfileOptions {
   if (typeof r.inheritCwd === 'boolean') out.inheritCwd = r.inheritCwd
   if (typeof r.scrollback === 'number') out.scrollback = Math.round(clamp_number(r.scrollback, 0, 200000, 10000))
   if (r.copyOnSelect === true) out.copyOnSelect = true
+  const style = busy_styles.find(v => v === r.busyStyle)
+  if (style && style !== busy_defaults.style) out.busyStyle = style
+  const tone = busy_tones.find(v => v === r.busyTone)
+  if (tone && tone !== busy_defaults.tone) out.busyTone = tone
   if (r.rightClickPaste === false) out.rightClickPaste = false
   if (r.closeOnExit === 'close' || r.closeOnExit === 'keep' || r.closeOnExit === 'auto') out.closeOnExit = r.closeOnExit
   const env = Object.entries(as_record(r.env)).filter((e): e is [string, string] => !!e[0] && typeof e[1] === 'string')
@@ -270,8 +278,6 @@ export function normalize_settings(raw: unknown): Settings {
     ...normalize_appearance(r),
     defaultProfile: text(r.defaultProfile, d.defaultProfile),
     startup: r.startup === 'none' ? 'none' : 'default',
-    busyStyle: busy_styles.find(v => v === r.busyStyle) ?? d.busyStyle,
-    busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
     keybindings: normalize_keybindings(r.keybindings),
     links: normalize_links(r.links),
@@ -367,7 +373,7 @@ export function resolve_options(settings: Settings, profileId: string): Terminal
 
 const live_profile_keys = [
   'fontFamily', 'fontSize', 'fontWeight', 'scheme', 'foreground', 'background', 'selectionBackground', 'cursorStyle',
-  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme', 'tabToSpaces', 'tabWidth', 'trimEnd', 'pinToolbar',
+  'icon', 'followTitle', 'tabColor', 'admin', 'palette', 'quickPalette', 'mdTheme', 'jsonTheme', 'codeTheme', 'tabToSpaces', 'tabWidth', 'trimEnd', 'pinToolbar', 'busyStyle', 'busyTone',
 ] as const
 
 export function merge_preview(saved: Settings, draft: Settings | null): Settings {
@@ -385,7 +391,7 @@ export function merge_preview(saved: Settings, draft: Settings | null): Settings
     ...saved,
     fontFamily: clean.fontFamily, fontSize: clean.fontSize, fontWeight: clean.fontWeight,
     scheme: clean.scheme, cursorStyle: clean.cursorStyle,
-    busyStyle: clean.busyStyle, busyTone: clean.busyTone, profileOrder: clean.profileOrder,
+    profileOrder: clean.profileOrder,
     foreground: clean.foreground, background: clean.background, selectionBackground: clean.selectionBackground,
     profiles,
   }
