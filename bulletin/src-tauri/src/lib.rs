@@ -6,7 +6,6 @@ mod startup;
 mod control;
 mod test_control;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tauri::Manager;
@@ -95,7 +94,6 @@ pub fn run() {
         window: WindowState::new(),
         notify: notify_queue,
         sched: sched.clone(),
-        shared_files: Mutex::new(HashMap::new()),
     });
 
     tauri::Builder::default()

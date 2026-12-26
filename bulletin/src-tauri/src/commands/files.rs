@@ -13,9 +13,8 @@ pub async fn share_chat_file(state: State<'_, Arc<AppState>>, path: String) -> R
     let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
     let size = std::fs::metadata(&pb).map_err(|e| e.to_string())?.len();
     let file_id = uuid::Uuid::new_v4().to_string();
-    state.shared_files.lock().await.insert(file_id.clone(), pb);
 
-    let text = chat::encode_file_message(&chat::FileMeta { id: file_id, name, size });
+    let text = chat::encode_file_message(&chat::FileMeta { id: file_id, name, size, path });
     {
         let guard = state.db.lock().await;
         let db = guard.as_ref().ok_or("no db")?;
@@ -27,15 +26,14 @@ pub async fn share_chat_file(state: State<'_, Arc<AppState>>, path: String) -> R
     Ok(())
 }
 
-pub async fn register_shared_files(state: &AppState, paths: &[String]) -> Result<Vec<chat::FileMeta>, String> {
+pub fn build_file_metas(paths: &[String]) -> Result<Vec<chat::FileMeta>, String> {
     let mut metas = Vec::new();
     for path in paths {
         let pb = PathBuf::from(path);
         let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
         let size = std::fs::metadata(&pb).map_err(|e| e.to_string())?.len();
         let file_id = uuid::Uuid::new_v4().to_string();
-        state.shared_files.lock().await.insert(file_id.clone(), pb);
-        metas.push(chat::FileMeta { id: file_id, name, size });
+        metas.push(chat::FileMeta { id: file_id, name, size, path: path.clone() });
     }
     Ok(metas)
 }
@@ -43,7 +41,7 @@ pub async fn register_shared_files(state: &AppState, paths: &[String]) -> Result
 #[tauri::command]
 pub async fn share_notice_files(state: State<'_, Arc<AppState>>, title: String, paths: Vec<String>) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
-    let metas = register_shared_files(&state, &paths).await?;
+    let metas = build_file_metas(&paths)?;
     let text = notice::encode_file_share(&title, &metas);
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
@@ -61,7 +59,7 @@ pub async fn add_notice_files(state: State<'_, Arc<AppState>>, notice_id: String
         let body = notice::decode_file_share(&current.text).ok_or("파일공유 글이 아닙니다")?;
         (body.title, body.files)
     };
-    let new_metas = register_shared_files(&state, &paths).await?;
+    let new_metas = build_file_metas(&paths)?;
     files.extend(new_metas);
     let text = notice::encode_file_share(&title, &files);
     let guard = state.db.lock().await;
@@ -110,7 +108,12 @@ pub async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandl
     })?;
 
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
-        return Err("상대방이 앱을 재시작해서 공유가 만료됐습니다. 다시 보내달라고 요청하세요".to_string());
+        let body = resp.text().await.unwrap_or_default();
+        return Err(if body.contains("file not readable") {
+            "보낸 PC에서 원본 파일을 찾을 수 없습니다 (삭제되었거나 옮겨졌습니다)".to_string()
+        } else {
+            "보낸 PC에 이 파일의 공유 정보가 없습니다. 예전 방식으로 올린 파일은 다시 올려달라고 요청하세요".to_string()
+        });
     }
     if !resp.status().is_success() {
         return Err(format!("다운로드 실패: HTTP {}", resp.status()));

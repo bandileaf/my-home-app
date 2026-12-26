@@ -93,10 +93,19 @@ pub fn build_text_response(body: &str) -> Vec<u8> {
     ).into_bytes()
 }
 
+async fn find_path_for_file(state: &Arc<AppState>, file_id: &str) -> Option<std::path::PathBuf> {
+    let user_id = state.get_user_id().await.ok()?;
+    let db = state.db.lock().await.clone()?;
+    match crate::modules::file_share::find_shared_path(&db, &user_id, file_id).await {
+        Ok(path) => path,
+        Err(e) => { state.log(&format!("control: chat-file lookup error: {}", e)); None }
+    }
+}
+
 pub async fn serve_shared_file(stream: &mut tokio::net::TcpStream, state: &Arc<AppState>, file_id: &str) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    let path_opt = { state.shared_files.lock().await.get(file_id).cloned() };
+    let path_opt = find_path_for_file(state, file_id).await;
     let Some(path) = path_opt else {
         let _ = stream.write_all(&build_json_response(404, "{\"error\":\"not found\"}")).await;
         return;

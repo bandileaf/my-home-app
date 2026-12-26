@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-use std::path::PathBuf;
 use tokio::sync::Mutex;
 use crate::core::{db::DbClient, system, window::WindowState, notify::{self, NotifyQueue}, scheduler::Scheduler};
 use crate::modules::user;
@@ -20,7 +18,6 @@ pub struct AppState {
     pub window: WindowState,
     pub notify: NotifyQueue,
     pub sched: Scheduler,
-    pub shared_files: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl AppState {

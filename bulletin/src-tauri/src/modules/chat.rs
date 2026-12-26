@@ -24,12 +24,18 @@ pub struct FileMeta {
     pub id:   String,
     pub name: String,
     pub size: u64,
+    #[serde(default)]
+    pub path: String,
 }
 
 pub const FILE_PREFIX: &str = "[[FILE]]";
 
 pub fn encode_file_message(meta: &FileMeta) -> String {
     format!("{}{}", FILE_PREFIX, serde_json::to_string(meta).unwrap_or_default())
+}
+
+pub fn decode_file_message(text: &str) -> Option<FileMeta> {
+    text.strip_prefix(FILE_PREFIX).and_then(|s| serde_json::from_str(s).ok())
 }
 
 fn parse_message(r: &Value) -> ChatMessage {
