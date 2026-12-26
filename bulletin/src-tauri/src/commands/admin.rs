@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use crate::state::AppState;
 use crate::modules::admin;
 
@@ -11,6 +11,19 @@ pub async fn scan_subnet(state: State<'_, Arc<AppState>>) -> Result<Vec<admin::D
 #[tauri::command]
 pub async fn fetch_client_log(state: State<'_, Arc<AppState>>, ip: String) -> Result<String, String> {
     admin::fetch_client_log(&ip, state.port).await
+}
+
+#[tauri::command]
+pub async fn download_client_log(app: AppHandle, state: State<'_, Arc<AppState>>, ip: String, hostname: String) -> Result<String, String> {
+    let text = admin::fetch_client_log(&ip, state.port).await?;
+    let base = app.path().download_dir().map_err(|e| e.to_string())?;
+    let folder: String = hostname.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect();
+    let dir = base.join(folder.trim());
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let name = format!("family_bulletin_{}.log", chrono::Local::now().format("%Y%m%d_%H%M%S"));
+    let path = dir.join(name);
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]

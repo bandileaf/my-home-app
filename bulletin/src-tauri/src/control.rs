@@ -3,9 +3,42 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::state::{AppState, TestHandle};
 use crate::core::system::{self};
 
+async fn read_http_request(stream: &mut tokio::net::TcpStream) -> Option<(String, Option<String>)> {
+    use tokio::io::AsyncReadExt;
+    const MAX_REQUEST_BYTES: usize = 1024 * 1024;
+    let mut buf: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let header_end = loop {
+        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") { break pos; }
+        if buf.len() > MAX_REQUEST_BYTES { return None; }
+        match stream.read(&mut chunk).await {
+            Ok(0) | Err(_) => return None,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
+    };
+    let head = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+    let content_length: usize = head.lines()
+        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let body_start = header_end + 4;
+    while buf.len() < body_start + content_length && buf.len() <= MAX_REQUEST_BYTES {
+        match stream.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
+    }
+    let body = if content_length > 0 && buf.len() >= body_start + content_length {
+        Some(String::from_utf8_lossy(&buf[body_start..body_start + content_length]).into_owned())
+    } else {
+        None
+    };
+    Some((head, body))
+}
+
 pub async fn serve_control_http(state: Arc<AppState>, app: AppHandle) {
     use tokio::net::TcpListener;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
 
     let listener = match TcpListener::bind(format!("{}:{}", state.bind, state.port)).await {
         Ok(l) => l,
@@ -20,15 +53,12 @@ pub async fn serve_control_http(state: Arc<AppState>, app: AppHandle) {
                 let state = state.clone();
                 let app = app.clone();
                 tokio::spawn(async move {
-                    let mut buf = vec![0u8; 16384];
-                    let n = stream.read(&mut buf).await.unwrap_or(0);
-                    let raw = String::from_utf8_lossy(&buf[..n]);
+                    let Some((raw, body)) = read_http_request(&mut stream).await else { return };
                     let first = raw.lines().next().unwrap_or("");
                     let parts: Vec<&str> = first.splitn(3, ' ').collect();
                     if parts.len() < 2 { return; }
                     let method = parts[0];
                     let path = parts[1];
-                    let body = raw.find("\r\n\r\n").map(|i| raw[i + 4..].trim_end_matches('\0').to_string());
 
                     state.log(&format!("control: {} {} from={}", method, path, from));
 

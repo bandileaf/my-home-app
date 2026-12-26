@@ -260,6 +260,7 @@ pub fn run() {
             commands::system::retry_db_init,
             commands::admin::scan_subnet,
             commands::admin::fetch_client_log,
+            commands::admin::download_client_log,
             commands::admin::fetch_client_settings,
             commands::admin::send_client_settings,
             commands::admin::restart_client,

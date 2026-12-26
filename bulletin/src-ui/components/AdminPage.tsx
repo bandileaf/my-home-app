@@ -21,8 +21,8 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
   const [settings_from, set_settings_from] = useState<string | null>(null)
   const [settings_ip, set_settings_ip] = useState<string | null>(null)
   const [copied, set_copied] = useState(false)
-  const [log_text, set_log_text] = useState<string | null>(null)
-  const [log_from, set_log_from] = useState<string | null>(null)
+  const [settings_error, set_settings_error] = useState<string | null>(null)
+  const [saved_log_path, set_saved_log_path] = useState<string | null>(null)
 
   function set_button_state(key: string, state: BtnState): void {
     set_btn(b => ({ ...b, [key]: state }))
@@ -58,8 +58,8 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
     set_settings_text('')
     set_settings_from(null)
     set_settings_ip(null)
-    set_log_text(null)
-    set_log_from(null)
+    set_settings_error(null)
+    set_saved_log_path(null)
     try {
       const found = await invoke<DeviceStatus[]>('scan_subnet')
       set_clients(found)
@@ -87,14 +87,11 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
     return alias ? `${c.hostname} (${alias})` : c.hostname
   }
 
-  async function fetch_log(ip: string, hostname: string): Promise<void> {
-    set_settings_ip(null)
+  async function download_log(ip: string, hostname: string): Promise<void> {
     const key = ip + '/log'
     set_button_state(key, 'loading')
     try {
-      const text = await invoke<string>('fetch_client_log', { ip })
-      set_log_text(text)
-      set_log_from(hostname)
+      set_saved_log_path(await invoke<string>('download_client_log', { ip, hostname }))
       set_button_state(key, 'ok')
     } catch { set_button_state(key, 'error') }
   }
@@ -102,6 +99,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
   async function get_settings(ip: string, hostname: string): Promise<void> {
     const key = ip + '/settings-get'
     set_button_state(key, 'loading')
+    set_settings_error(null)
     try {
       const text = await invoke<string>('fetch_client_settings', { ip })
       try { set_settings_text(JSON.stringify(JSON.parse(text), null, 2)) } catch { set_settings_text(text) }
@@ -113,13 +111,16 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
 
   async function save_settings(ip: string): Promise<void> {
     const key = ip + '/settings-get'
+    set_settings_error(null)
     try {
       const parsed = JSON.parse(settings_text)
       set_button_state(key, 'loading')
       await invoke('send_client_settings', { ip, body: parsed })
       set_button_state(key, 'ok')
-      set_settings_ip(null)
-    } catch { set_button_state(key, 'error') }
+    } catch (e) {
+      set_settings_error(String(e))
+      set_button_state(key, 'error')
+    }
   }
 
   function insert_tab_indent(e: React.KeyboardEvent<HTMLTextAreaElement>): void {
@@ -160,6 +161,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                 <BtnIcon state={btn['all/update'] ?? 'idle'} idle={<Download size={14} />} /> 전체 업데이트
               </button>
             </div>
+            {saved_log_path && <div className="admin-saved-log">로그 저장됨: {saved_log_path}</div>}
             <div className="admin-list">
               {clients.map(c => {
                 const is_disabled = local_disabled[c.ip] ?? c.disabled
@@ -169,7 +171,8 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                 const settings_state = btn[settings_key] ?? 'idle'
 
                 return (
-                  <div key={c.ip} className="admin-client">
+                  <div key={c.ip} className="admin-client-block">
+                  <div className="admin-client">
                     <div className="admin-client-info">
                       <span className="admin-hostname">{get_client_label(c)}</span>
                       <span className="admin-meta">{c.ip} · {c.version}</span>
@@ -192,7 +195,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                         {toggle_state === 'error' ? '오류' : !is_disabled ? '정지' : '해제'}
                       </button>
                       <button className="admin-btn" disabled={btn[c.ip + '/log'] === 'loading'}
-                        onClick={() => void fetch_log(c.ip, c.hostname)}>
+                        onClick={() => void download_log(c.ip, c.hostname)}>
                         <BtnIcon state={btn[c.ip + '/log'] ?? 'idle'} idle={<FileText size={13} />} /> 로그
                       </button>
                       {is_settings_loaded ? (
@@ -208,45 +211,33 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                       )}
                     </div>
                   </div>
+                  {is_settings_loaded && settings_text.trim().length > 0 && (
+                    <div className="admin-settings-panel">
+                      <div className="admin-settings-label">
+                        {settings_from ? `${settings_from} 설정` : '설정'}
+                        <button className="admin-copy-btn" onClick={() => {
+                          void navigator.clipboard.writeText(settings_text)
+                          set_copied(true)
+                          setTimeout(() => set_copied(false), 1500)
+                        }}>
+                          {copied ? <Check size={13} /> : <Copy size={13} />}
+                        </button>
+                        <button className="admin-copy-btn" onClick={() => { set_settings_ip(null); set_settings_text(''); set_settings_error(null) }}>
+                          <X size={13} />
+                        </button>
+                      </div>
+                      <textarea className="admin-settings-editor" value={settings_text}
+                        onChange={e => set_settings_text(e.target.value)} onKeyDown={insert_tab_indent} spellCheck={false} />
+                      {settings_error && <div className="admin-settings-error">저장 실패: {settings_error}</div>}
+                    </div>
+                  )}
+                  </div>
                 )
               })}
             </div>
           </>
         )}
       </div>
-
-      {settings_text.trim().length > 0 && (
-        <div className="admin-settings-panel">
-          <div className="admin-settings-label">
-            {settings_from ? `${settings_from} 설정` : '설정'}
-            <button className="admin-copy-btn" onClick={() => {
-              void navigator.clipboard.writeText(settings_text)
-              set_copied(true)
-              setTimeout(() => set_copied(false), 1500)
-            }}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-            </button>
-          </div>
-          <textarea className="admin-settings-editor" value={settings_text}
-            onChange={e => set_settings_text(e.target.value)} onKeyDown={insert_tab_indent} spellCheck={false} />
-        </div>
-      )}
-
-      {log_text !== null && (
-        <div className="admin-settings-panel">
-          <div className="admin-settings-label">
-            {log_from ? `${log_from} 로그` : '로그'}
-            <button className="admin-copy-btn" onClick={() => {
-              void navigator.clipboard.writeText(log_text)
-              set_copied(true)
-              setTimeout(() => set_copied(false), 1500)
-            }}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-            </button>
-          </div>
-          <textarea className="admin-settings-editor admin-log-editor" value={log_text} readOnly spellCheck={false} />
-        </div>
-      )}
     </div>
   )
 }
