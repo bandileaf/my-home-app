@@ -28,6 +28,7 @@ type Props = {
   large: boolean
   missing: string
   external: string | null
+  goto?: { line: number; column?: number; seq: number }
   focused: boolean
   searchRequest: number
   appearance: TextAppearance
@@ -48,7 +49,7 @@ type Props = {
   on_keep: () => void
 }
 
-export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, focused, searchRequest, appearance, json_theme, pin_start, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
+export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing, external, goto, focused, searchRequest, appearance, json_theme, pin_start, tab_spaces, trim_end, busy_style, busy_tone, on_busy, on_saver, on_dirty, on_save, on_encoding, on_eol, on_reopen, on_reload, on_keep }: Props) {
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
@@ -151,6 +152,16 @@ export function EditorPane({ path, text, rev, eol, bom, encoding, large, missing
     if (!plain) check_later(text)
     return () => { checkJob.current?.cancel(); window.clearTimeout(timer); show_bar(); view.destroy(); viewRef.current = null }
   }, [])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || !goto) return
+    const doc = view.state.doc
+    const line = doc.line(Math.min(Math.max(goto.line, 1), doc.lines))
+    const head = line.from + Math.min(Math.max((goto.column ?? 1) - 1, 0), line.to - line.from)
+    view.dispatch({ selection: { anchor: head } })
+    requestAnimationFrame(() => { if (viewRef.current === view) view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) }) })
+  }, [goto?.seq])
 
   const lastRev = useRef(rev)
   useEffect(() => {

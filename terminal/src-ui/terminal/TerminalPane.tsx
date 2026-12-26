@@ -16,6 +16,7 @@ import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, use_shortcuts } from '../shortcuts'
 import { resolve_theme } from './appearance'
 import type { ResolvedLinks } from '../links/link_rules'
+import type { FilePosition } from '../tabs'
 import { create_link_provider } from '../links/terminal_links'
 
 function make_find_decorations(host: HTMLElement) {
@@ -34,7 +35,7 @@ type Props = {
   paletteRequest: number
   paletteQuick: boolean
   quickMode: string
-  on_open_file: (path: string) => void
+  on_open_file: (path: string, at?: FilePosition) => void
   links: ResolvedLinks
   on_error: (text: string) => void
   command: { seq: number; id: string; text?: string }
@@ -97,7 +98,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       open_url: open_link,
       open_path,
       open_with,
-      open_self: path => latest.current.on_open_file(path),
+      open_self: (path, at) => latest.current.on_open_file(path, at),
       on_error: text => latest.current.on_error(text),
     }))
     try {

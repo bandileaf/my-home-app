@@ -7,7 +7,8 @@ type TabBase = { id: number; name: string }
 export type TerminalTab = TabBase & { kind: 'terminal'; profileId: string; cwd?: string }
 export type SettingsTab = TabBase & { kind: 'settings' }
 export type MarkdownTab = TabBase & { kind: 'markdown'; path: string; text: string; missing?: string }
-export type EditorTab = TabBase & { kind: 'editor'; path: string; text: string; missing?: string; eol: 'crlf' | 'lf'; bom: boolean; encoding: string; large: boolean; dirty?: boolean; external?: string; rev: number }
+export type FilePosition = { line: number; column?: number }
+export type EditorTab = TabBase & { kind: 'editor'; goto?: FilePosition & { seq: number }; path: string; text: string; missing?: string; eol: 'crlf' | 'lf'; bom: boolean; encoding: string; large: boolean; dirty?: boolean; external?: string; rev: number }
 export type DocumentTab = MarkdownTab | EditorTab
 export type TabInfo = TerminalTab | SettingsTab | DocumentTab
 
@@ -35,14 +36,20 @@ export function add_markdown(state: State, path: string, text: string): State {
 
 export const is_large = (text: string) => text.length > 50_000_000
 
-export function add_editor(state: State, path: string, file: TextFile): State {
+export function add_editor(state: State, path: string, file: TextFile, at?: FilePosition): State {
   const name = file_name(path)
-  const tab: EditorTab = { id: state.nextId, kind: 'editor', name, text: file.text, path, eol: file.eol, bom: file.bom, encoding: file.encoding, large: is_large(file.text), rev: 0 }
+  const tab: EditorTab = { id: state.nextId, kind: 'editor', goto: at && { ...at, seq: 1 }, name, text: file.text, path, eol: file.eol, bom: file.bom, encoding: file.encoding, large: is_large(file.text), rev: 0 }
   return { tabs: [...state.tabs, tab], activeId: tab.id, nextId: state.nextId + 1 }
 }
 
 export function patch_tab(state: State, id: number, patch: Partial<Omit<EditorTab, 'kind'>>): State {
   return { ...state, tabs: state.tabs.map(t => t.id === id && is_document(t) ? { ...t, ...patch } as DocumentTab : t) }
+}
+
+export function goto_position(state: State, path: string, at: FilePosition): State {
+  const tab = state.tabs.find((t): t is EditorTab => t.kind === 'editor' && same_path(t.path, path))
+  if (!tab) return state
+  return patch_tab({ ...state, activeId: tab.id }, tab.id, { goto: { ...at, seq: (tab.goto?.seq ?? 0) + 1 } })
 }
 
 export function merge_disk(state: State, path: string, file: TextFile): State {

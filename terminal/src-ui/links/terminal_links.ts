@@ -1,6 +1,7 @@
 import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm'
 import { file_name } from '../path_util'
 import type { LinkAction, LinkTrigger } from '../settings'
+import type { FilePosition } from '../tabs'
 import { find_link_rule, type ResolvedLinks } from './link_rules'
 
 export type LinkActions = {
@@ -8,20 +9,20 @@ export type LinkActions = {
   open_url: (url: string) => Promise<void>
   open_path: (path: string) => Promise<void>
   open_with: (program: string, target: string) => Promise<void>
-  open_self: (path: string) => void
+  open_self: (path: string, at?: FilePosition) => void
   on_error: (text: string) => void
 }
 
 type Cell = { x: number; y: number; width: number }
 type Line = { text: string; cells: Cell[] }
-type Candidate = { start: number; end: number; text: string; path: string }
-type Hit = { start: number; end: number; text: string; path: string | null; action: LinkAction; program: string }
+type Candidate = { start: number; end: number; text: string; path: string; at?: FilePosition }
+type Hit = { start: number; end: number; text: string; path: string | null; at?: FilePosition; action: LinkAction; program: string }
 
 const kind_file = 1
 const kind_dir = 2
 const max_tokens = 12
 const max_region = 400
-const line_suffix = /(?::\d+){1,2}$/
+const line_suffix = /:(\d+)(?::(\d+))?$/
 const quoted_path = /(["'])((?:[A-Za-z]:[\\/]|\\\\)[^"'\r\n]*?)\1/g
 const plain_path_start = /(?<![A-Za-z0-9])(?:[A-Za-z]:[\\/]|\\\\[^\s\\/"'<>|*?]+[\\/])/g
 const stop_chars = /["'`<>|*?]/
@@ -67,7 +68,9 @@ function strip_trailing_marks(text: string): string {
 }
 
 function make_candidate(start: number, text: string): Candidate {
-  return { start, end: start + text.length, text, path: text.replace(line_suffix, '') }
+  const suffix = line_suffix.exec(text)
+  const at = suffix ? { line: Number(suffix[1]), column: suffix[2] ? Number(suffix[2]) : undefined } : undefined
+  return { start, end: start + text.length, text, path: suffix ? text.slice(0, suffix.index) : text, at }
 }
 
 function list_plain_candidates(text: string, start: number): Candidate[] {
@@ -92,7 +95,7 @@ function overlaps(taken: [number, number][], start: number): boolean {
 }
 
 function classify_hit(candidate: Candidate, kind: number, links: ResolvedLinks): Hit | null {
-  const base = { start: candidate.start, end: candidate.end, text: candidate.text, path: candidate.path }
+  const base = { start: candidate.start, end: candidate.end, text: candidate.text, path: candidate.path, at: candidate.at }
   if (kind === kind_dir) {
     const target = links.folder
     return target.action === 'none' ? null : { ...base, action: target.action, program: target.program }
@@ -141,7 +144,7 @@ async function find_links(text: string, links: ResolvedLinks, read_kinds: LinkAc
 
 async function run_link(hit: Hit, actions: LinkActions): Promise<void> {
   try {
-    if (hit.action === 'self' && hit.path) actions.open_self(hit.path)
+    if (hit.action === 'self' && hit.path) actions.open_self(hit.path, hit.at)
     else if (hit.action === 'user') await actions.open_with(hit.program, hit.path ?? hit.text)
     else if (hit.path === null) await actions.open_url(hit.text)
     else await actions.open_path(hit.path)

@@ -289,7 +289,7 @@ export function App() {
               <TerminalPane profileId={tab.profileId} settings={sized(tab.id, resolve_options(shown, tab.profileId))} start_cwd={tab.cwd}
                 on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
-                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openFile.current(path)}
+                searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={(path, at) => void openFile.current(path, at)}
                 links={resolvedLinks} on_error={setError}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
@@ -327,7 +327,7 @@ export function App() {
             on_activate={() => setState(s => s.activeId === tab.id || !s.tabs.some(t => t.id === tab.id) ? s : { ...s, activeId: tab.id })}
             on_drag_start={e => cellDrag.start(e, tab.id)} on_close={() => close_tab(tab.id)}>
             <EditorPane path={tab.path} text={tab.text} rev={tab.rev} eol={tab.eol} bom={tab.bom} encoding={tab.encoding} large={tab.large}
-              missing={tab.missing ?? ''} external={tab.external ?? null}
+              missing={tab.missing ?? ''} external={tab.external ?? null} goto={tab.goto}
               focused={tab.id === state.activeId && !about} searchRequest={searchRequest} appearance={sized(tab.id, edAppearance)} json_theme={shown.profiles[json_id]?.jsonTheme}
               busy_style={shown.busyStyle} busy_tone={shown.busyTone}
               on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
