@@ -10,5 +10,6 @@
 | `ai/` | AI 서비스 |
 | `dev/` | 개발 도구·서비스 |
 | `lang/` | 프로그래밍 언어·런타임 |
+| `penguin/` | 펭귄 캐릭터. 도안 원본은 `penguin/source/` |
 
 출처와 라이선스는 `terminal/src-ui/assets/icons/README.md` 참고.
