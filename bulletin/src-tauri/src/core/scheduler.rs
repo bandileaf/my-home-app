@@ -3,7 +3,7 @@ use std::pin::Pin;
 use tokio::sync::mpsc;
 use tauri::async_runtime;
 
-fn fmt_ms(ms: u64) -> String {
+fn format_millis(ms: u64) -> String {
     if ms < 1000 { return format!("{}ms", ms); }
     let s = ms as f64 / 1000.0;
     if ms % 1000 == 0 { format!("{}s", ms / 1000) } else { format!("{:.1}s", s) }
@@ -27,7 +27,7 @@ impl Scheduler {
         F:   FnOnce() -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        super::system::log(&self.log_path, &format!("sched: enqueue label={} delay={}", label, fmt_ms(delay_ms)));
+        super::system::log(&self.log_path, &format!("sched: enqueue label={} delay={}", label, format_millis(delay_ms)));
         let _ = self.tx.try_send(Ticket {
             label:    label.to_string(),
             delay_ms,

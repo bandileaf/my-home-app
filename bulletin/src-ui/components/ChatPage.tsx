@@ -6,7 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { Send, Trash2 } from 'lucide-react'
 import type { UserSession, UserProfile } from '../types'
 import type { useChat } from '../hooks/useChat'
-import { initials_of } from '../utils'
+import { get_initials } from '../utils'
 import { FILE_PREFIX, decode_file_message } from '../fileShare'
 import { SharedFileMessage } from './SharedFileMessage'
 
@@ -22,7 +22,7 @@ interface ChatPageProps {
 function Avatar({ profile, size = 36 }: { profile: UserProfile | null; size?: number }){
   const style = { width: size, height: size, borderRadius: '50%', flexShrink: 0 as const }
   if (profile?.avatar) return <img src={profile.avatar} style={{ ...style, objectFit: 'cover' }} alt="" />
-  return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{initials_of(profile)}</span>
+  return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{get_initials(profile)}</span>
 }
 
 function format_date_label(ms: number): string {
@@ -34,7 +34,7 @@ function format_time(ms: number): string {
   return new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
-function same_day(a: number, b: number): boolean {
+function is_same_day(a: number, b: number): boolean {
   const da = new Date(a), db = new Date(b)
   return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate()
 }
@@ -127,7 +127,7 @@ export function ChatPage({ session, get_profile, online_users, hook }: ChatPageP
         {hook.messages.map((msg, i) => {
           const is_mine = msg.userId === my_id
           const profile = get_profile(msg.userId)
-          const show_date = i === 0 || !same_day(hook.messages[i - 1].createdAt, msg.createdAt)
+          const show_date = i === 0 || !is_same_day(hook.messages[i - 1].createdAt, msg.createdAt)
           const read_count = msg.readBy.length
           const is_new = is_mine ? read_count === 0 : (!!my_id && !msg.readBy.includes(my_id))
 

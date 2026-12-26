@@ -22,7 +22,7 @@ export function useLiarGame() {
     return () => { unsub.then(f => f()) }
   }, [refresh])
 
-  const run = async (fn: () => Promise<LiarRoomView>) => {
+  const apply_room_action = async (fn: () => Promise<LiarRoomView>) => {
     try {
       setError(null)
       setRoom(await fn())
@@ -31,18 +31,18 @@ export function useLiarGame() {
     }
   }
 
-  const join = () => run(() => invoke<LiarRoomView>('liar_join'))
+  const join = () => apply_room_action(() => invoke<LiarRoomView>('liar_join'))
 
   const leave = async () => {
     try { await invoke('liar_leave') } catch (e) { setError(String(e)) }
   }
 
-  const toggleReady = (roomId: string) => run(() => invoke<LiarRoomView>('liar_toggle_ready', { roomId }))
+  const toggleReady = (roomId: string) => apply_room_action(() => invoke<LiarRoomView>('liar_toggle_ready', { roomId }))
 
-  const openVoting = (roomId: string) => run(() => invoke<LiarRoomView>('liar_open_voting', { roomId }))
+  const openVoting = (roomId: string) => apply_room_action(() => invoke<LiarRoomView>('liar_open_voting', { roomId }))
 
   const castVote = (roomId: string, targetUserId: string) =>
-    run(() => invoke<LiarRoomView>('liar_cast_vote', { roomId, targetUserId }))
+    apply_room_action(() => invoke<LiarRoomView>('liar_cast_vote', { roomId, targetUserId }))
 
   const sendMessage = async (roomId: string, text: string) => {
     try {

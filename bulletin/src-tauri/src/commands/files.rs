@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use super::chat::push_after_send;
+use super::chat::notify_online_users_chat;
 use tauri::{AppHandle, Emitter, State};
 use crate::state::AppState;
 use crate::modules::{notice, chat, games};
-use crate::core::system::now_ms;
+use crate::core::system::get_now_ms;
 
 #[tauri::command]
 pub async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Result<(), String> {
@@ -26,7 +26,7 @@ pub async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> R
     }
     let state2 = state.inner().clone();
     let text2 = text.clone();
-    tauri::async_runtime::spawn(async move { push_after_send(&state2, &text2).await; });
+    tauri::async_runtime::spawn(async move { notify_online_users_chat(&state2, &text2).await; });
     Ok(())
 }
 
@@ -79,7 +79,7 @@ pub async fn notice_mark_downloaded(state: State<'_, Arc<AppState>>, notice_id: 
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
     let current = notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다")?;
-    if let Some(new_text) = notice::mark_downloaded(&current.text, &file_id, &user_id, now_ms()) {
+    if let Some(new_text) = notice::mark_downloaded(&current.text, &file_id, &user_id, get_now_ms()) {
         notice::update_notice(db, &notice_id, &new_text).await?;
     }
     notice::get_notice(db, &notice_id).await?.ok_or("공지를 찾을 수 없습니다".to_string())

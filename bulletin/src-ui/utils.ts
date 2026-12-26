@@ -1,12 +1,12 @@
 import type { UserProfile } from './types'
 
-export function display_name_of(profile: UserProfile | null | undefined): string {
+export function get_display_name(profile: UserProfile | null | undefined): string {
   if (!profile) return '?'
   return profile.alias?.trim() || profile.hostname || '?'
 }
 
-export function initials_of(profile: UserProfile | null | undefined): string {
-  return display_name_of(profile).slice(0, 2).toUpperCase()
+export function get_initials(profile: UserProfile | null | undefined): string {
+  return get_display_name(profile).slice(0, 2).toUpperCase()
 }
 
 export function pad2(n: number): string { return String(n).padStart(2, '0') }

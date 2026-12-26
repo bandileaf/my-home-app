@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 use crate::state::AppState;
-use crate::core::{system::{self, Settings}, window::{Page, sep, page_label}, notify::{self, PendingEvents}};
+use crate::core::{system::{self, Settings}, window::{Page, sep, get_page_label}, notify::{self, PendingEvents}};
 use crate::modules::chat;
-use crate::startup::{do_quit, init_db_and_session};
+use crate::startup::{quit_app_gracefully, init_app_session};
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, Arc<AppState>>) -> Result<Option<Settings>, String> {
@@ -34,7 +34,7 @@ pub async fn retry_db_init(state: State<'_, Arc<AppState>>, app: AppHandle) -> R
     *state.db_error.lock().await = None;
     let state = state.inner().clone();
     tauri::async_runtime::spawn(async move {
-        init_db_and_session(state, app).await;
+        init_app_session(state, app).await;
     });
     Ok(())
 }
@@ -48,7 +48,7 @@ pub fn hide_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
 
 #[tauri::command]
 pub async fn quit_app(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(), String> {
-    do_quit(app, state.inner().clone()).await;
+    quit_app_gracefully(app, state.inner().clone()).await;
     Ok(())
 }
 
@@ -67,13 +67,13 @@ pub fn show_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
 
 #[tauri::command]
 pub fn set_active_page(state: State<'_, Arc<AppState>>, page: String) {
-    state.log(&sep(&format!("ENTER {}", page_label(&page)), '-'));
+    state.log(&sep(&format!("ENTER {}", get_page_label(&page)), '-'));
     state.window.set_page(Page::from_str(&page));
 }
 
 #[tauri::command]
 pub fn chat_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
-    chat::enter(state.inner().clone(), app);
+    chat::purge_and_refresh_chat(state.inner().clone(), app);
 }
 
 #[tauri::command]

@@ -24,15 +24,15 @@ export function useUsers() {
     return () => { unsub.then(f => f()) }
   }, [refresh_session, refresh_users])
 
-  const set_alias = async (alias: string | null) => {
+  const save_alias = async (alias: string | null) => {
     await invoke('save_alias', { alias })
     await refresh_session()
   }
 
-  const set_avatar = async (avatar: string | null) => {
+  const save_avatar = async (avatar: string | null) => {
     await invoke('save_avatar', { avatar })
     await refresh_session()
   }
 
-  return { session, users, set_alias, set_avatar, refresh_session, refresh_users }
+  return { session, users, save_alias, save_avatar, refresh_session, refresh_users }
 }

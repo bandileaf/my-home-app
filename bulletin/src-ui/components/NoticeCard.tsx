@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Check, Trash2, Paperclip } from 'lucide-react'
 import type { Notice, UserProfile, UserSession } from '../types'
-import { display_name_of, initials_of } from '../utils'
+import { get_display_name, get_initials } from '../utils'
 import { decode_file_share } from '../fileShare'
 import { SharedFileMessage } from './SharedFileMessage'
 
@@ -27,7 +27,7 @@ function format_relative_time(ms: number): string {
 function Avatar({ profile, size = 40 }: { profile: UserProfile | null; size?: number }){
   const style = { width: size, height: size, borderRadius: '50%', flexShrink: 0 as const }
   if (profile?.avatar) return <img src={profile.avatar} style={{ ...style, objectFit: 'cover' }} alt="" />
-  return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{initials_of(profile)}</span>
+  return <span className="card-avatar-circle" style={{ ...style, fontSize: size * 0.38 }}>{get_initials(profile)}</span>
 }
 
 export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on_vote, on_delete, on_download }: NoticeCardProps){
@@ -45,13 +45,13 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
   const author_profile = get_profile(notice.userId)
   const my_profile = session?.userId ? get_profile(session.userId) : null
 
-  function handle_edit_save(): void {
+  function save_notice_edit(): void {
     if (!edit_text.trim()) return
     on_edit(notice.id, edit_text)
     set_editing(false)
   }
 
-  function open_reply(): void { set_replying(true); set_leaving(false) }
+  function open_reply_box(): void { set_replying(true); set_leaving(false) }
 
   function submit_reply(): void {
     if (!reply_text.trim()) return
@@ -73,7 +73,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
         <Avatar profile={author_profile} size={42} />
         <div className="card-body">
           <div className="card-header">
-            <span className="card-author">{display_name_of(author_profile)}</span>
+            <span className="card-author">{get_display_name(author_profile)}</span>
             <span className="card-time">{format_relative_time(notice.createdAt)}</span>
             {can_edit && !editing && (
               <button data-testid={`notice-edit-${notice.id}`} className="card-edit-btn" onClick={() => { set_edit_text(notice.text); set_editing(true) }}>
@@ -92,7 +92,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
               <textarea data-testid={`notice-edit-input-${notice.id}`} className="card-edit-textarea" value={edit_text} onChange={(e) => set_edit_text(e.target.value)} autoFocus />
               <div className="card-edit-actions">
                 <button data-testid={`notice-edit-cancel-${notice.id}`} className="edit-cancel-btn" onClick={() => set_editing(false)}>취소</button>
-                <button data-testid={`notice-edit-save-${notice.id}`} className="edit-save-btn" onClick={handle_edit_save}><Check size={14} /> 저장</button>
+                <button data-testid={`notice-edit-save-${notice.id}`} className="edit-save-btn" onClick={save_notice_edit}><Check size={14} /> 저장</button>
               </div>
             </div>
           ) : file_share ? (
@@ -150,7 +150,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
                 return (
                   <div key={r.id} className="reply-item">
                     <Avatar profile={rp} size={26} />
-                    <span className="reply-author">{display_name_of(rp)}</span>
+                    <span className="reply-author">{get_display_name(rp)}</span>
                     <span className="reply-text">{r.text}</span>
                   </div>
                 )
@@ -181,7 +181,7 @@ export function NoticeCard({ notice, session, get_profile, on_reply, on_edit, on
               <button
                 data-testid={`notice-reply-btn-${notice.id}`}
                 className={`reply-btn ${replying && !leaving ? 'reply-btn-active' : ''}`}
-                onClick={replying ? submit_reply : open_reply}
+                onClick={replying ? submit_reply : open_reply_box}
               >
                 {replying && !leaving ? '등록' : '답글'}
               </button>

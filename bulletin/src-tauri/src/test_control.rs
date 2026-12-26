@@ -2,11 +2,11 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
 use crate::state::AppState;
 
-pub fn find_double_crlf(buf: &[u8]) -> Option<usize> {
+pub fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
+pub async fn serve_test_control_http(state: Arc<AppState>, app: AppHandle) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
@@ -27,7 +27,7 @@ pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
             let mut buf: Vec<u8> = Vec::with_capacity(4096);
             let mut chunk = [0u8; 4096];
             let header_end = loop {
-                if let Some(pos) = find_double_crlf(&buf) {
+                if let Some(pos) = find_header_end(&buf) {
                     break pos;
                 }
                 if buf.len() > 64 * 1024 {
@@ -62,7 +62,7 @@ pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
                 .then(|| String::from_utf8_lossy(&buf[body_start..body_start + content_length]).into_owned());
 
             let resp = match (method.as_str(), path.as_str()) {
-                ("GET", "/status") => crate::control::http_json(200, "{\"ok\":true}"),
+                ("GET", "/status") => crate::control::build_json_response(200, "{\"ok\":true}"),
                 ("POST", "/test-action") => {
                     let id = body
                         .as_deref()
@@ -72,12 +72,12 @@ pub async fn run_test_control(state: Arc<AppState>, app: AppHandle) {
                         Some(id) => {
                             state.log(&format!("test-control: test-action id={}", id));
                             let _ = app.emit("test-action", id);
-                            crate::control::http_json(200, "{\"ok\":true}")
+                            crate::control::build_json_response(200, "{\"ok\":true}")
                         }
-                        None => crate::control::http_json(400, "{\"error\":\"missing id\"}"),
+                        None => crate::control::build_json_response(400, "{\"error\":\"missing id\"}"),
                     }
                 }
-                _ => crate::control::http_json(404, "{\"error\":\"not found\"}"),
+                _ => crate::control::build_json_response(404, "{\"error\":\"not found\"}"),
             };
             let _ = stream.write_all(&resp).await;
         });

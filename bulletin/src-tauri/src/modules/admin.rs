@@ -15,7 +15,7 @@ pub struct DeviceStatus {
     pub disabled: bool,
 }
 
-async fn probe_and_fetch(ip: String) -> Option<DeviceStatus> {
+async fn probe_device_status(ip: String) -> Option<DeviceStatus> {
     use tokio::net::TcpStream;
     use tokio::time::{timeout, Duration};
 
@@ -47,7 +47,7 @@ pub async fn scan_subnet(on_progress: Option<impl Fn(String) + Send + 'static>) 
         }
         let handles: Vec<_> = chunk.iter().map(|ip| {
             let ip = ip.clone();
-            tokio::spawn(probe_and_fetch(ip))
+            tokio::spawn(probe_device_status(ip))
         }).collect();
         for h in handles {
             if let Ok(Some(d)) = h.await {

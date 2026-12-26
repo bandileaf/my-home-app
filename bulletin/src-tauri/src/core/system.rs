@@ -36,7 +36,7 @@ pub fn read_settings(path: &str) -> Option<Settings> {
     serde_json::from_str(content.trim_start_matches('\u{feff}')).ok()
 }
 
-pub fn migrate_settings(dir: &std::path::Path) {
+pub fn rename_settings_file(dir: &std::path::Path) {
     let old = dir.join("settings.json");
     let new = dir.join("bulletin-settings.json");
     if old.exists() && !new.exists() {
@@ -53,7 +53,7 @@ pub fn read_arg_value(args: &[String], name: &str) -> Option<String> {
     })
 }
 
-pub fn set_tag(path: &str, tag: &str) -> Result<(), String> {
+pub fn write_release_tag(path: &str, tag: &str) -> Result<(), String> {
     if tag.trim().is_empty() { return Err("tag is empty".to_string()); }
     let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
     let mut value: serde_json::Value = serde_json::from_str(content.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
@@ -156,7 +156,7 @@ fn host_from_url(url: &str) -> String {
         .to_string()
 }
 
-pub async fn describe_network_environment(supabase_url: &str) -> String {
+pub async fn build_network_report(supabase_url: &str) -> String {
     let local_ip = get_local_ip().unwrap_or_else(|| "none".to_string());
     let host = host_from_url(supabase_url);
 
@@ -186,13 +186,13 @@ mod tests {
         let path = std::env::temp_dir().join(format!("bul-tag-{}.json", std::process::id()));
         fs::write(&path, "\u{feff}{\"hub.repo\": \"a/b\", \"hub.tag\": \"v0.0.56\"}").unwrap();
         let p = path.to_string_lossy().to_string();
-        set_tag(&p, "bulletin-v0.1.0").unwrap();
+        write_release_tag(&p, "bulletin-v0.1.0").unwrap();
         let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v["hub.tag"], "bulletin-v0.1.0");
         assert_eq!(v["hub.repo"], "a/b");
-        assert!(set_tag(&p, "  ").is_err());
+        assert!(write_release_tag(&p, "  ").is_err());
         let _ = fs::remove_file(&path);
-        assert!(set_tag(&p, "bulletin-v0.1.0").is_err());
+        assert!(write_release_tag(&p, "bulletin-v0.1.0").is_err());
         assert!(!path.exists());
     }
 
@@ -210,23 +210,23 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("settings.json"), "old").unwrap();
-        migrate_settings(&dir);
+        rename_settings_file(&dir);
         assert!(!dir.join("settings.json").exists());
         assert_eq!(fs::read_to_string(dir.join("bulletin-settings.json")).unwrap(), "old");
         fs::write(dir.join("settings.json"), "newer").unwrap();
-        migrate_settings(&dir);
+        rename_settings_file(&dir);
         assert_eq!(fs::read_to_string(dir.join("bulletin-settings.json")).unwrap(), "old");
         let _ = fs::remove_dir_all(&dir);
     }
 }
 
-pub fn now_ms() -> i64 {
+pub fn get_now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as i64
 }
 
-pub fn str_v(v: &serde_json::Value, k: &str) -> String {
+pub fn read_str_field(v: &serde_json::Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_string()
 }

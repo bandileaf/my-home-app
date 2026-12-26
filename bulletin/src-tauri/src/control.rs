@@ -3,7 +3,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::state::{AppState, TestHandle};
 use crate::core::system::{self};
 
-pub async fn run_control(state: Arc<AppState>, app: AppHandle) {
+pub async fn serve_control_http(state: Arc<AppState>, app: AppHandle) {
     use tokio::net::TcpListener;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -39,7 +39,7 @@ pub async fn run_control(state: Arc<AppState>, app: AppHandle) {
                         }
                     }
 
-                    let resp = handle_control(method, path, body.as_deref(), &state, &app).await;
+                    let resp = route_control_request(method, path, body.as_deref(), &state, &app).await;
                     let _ = stream.write_all(&resp).await;
                 });
             }
@@ -48,7 +48,7 @@ pub async fn run_control(state: Arc<AppState>, app: AppHandle) {
     }
 }
 
-pub fn http_json(status: u16, body: &str) -> Vec<u8> {
+pub fn build_json_response(status: u16, body: &str) -> Vec<u8> {
     let reason = if status == 200 { "OK" } else { "Error" };
     format!(
         "HTTP/1.1 {} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\n\r\n{}",
@@ -56,7 +56,7 @@ pub fn http_json(status: u16, body: &str) -> Vec<u8> {
     ).into_bytes()
 }
 
-pub fn http_text(body: &str) -> Vec<u8> {
+pub fn build_text_response(body: &str) -> Vec<u8> {
     format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\r\n{}",
         body.len(), body
@@ -68,13 +68,13 @@ pub async fn serve_shared_file(stream: &mut tokio::net::TcpStream, state: &Arc<A
 
     let path_opt = { state.shared_files.lock().await.get(file_id).cloned() };
     let Some(path) = path_opt else {
-        let _ = stream.write_all(&http_json(404, "{\"error\":\"not found\"}")).await;
+        let _ = stream.write_all(&build_json_response(404, "{\"error\":\"not found\"}")).await;
         return;
     };
     let mut file = match tokio::fs::File::open(&path).await {
         Ok(f) => f,
         Err(e) => {
-            let _ = stream.write_all(&http_json(404, &format!("{{\"error\":\"file not readable: {}\"}}", e))).await;
+            let _ = stream.write_all(&build_json_response(404, &format!("{{\"error\":\"file not readable: {}\"}}", e))).await;
             return;
         }
     };
@@ -97,7 +97,7 @@ pub async fn serve_shared_file(stream: &mut tokio::net::TcpStream, state: &Arc<A
     }
 }
 
-pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state: &Arc<AppState>, app: &AppHandle) -> Vec<u8> {
+pub async fn route_control_request(method: &str, path: &str, body: Option<&str>, state: &Arc<AppState>, app: &AppHandle) -> Vec<u8> {
     let sp = &state.settings_path;
     match (method, path) {
         ("GET", "/status") => {
@@ -109,28 +109,28 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 "has_settings": s.is_some(),
                 "disabled": s.map(|s| s.disabled).unwrap_or(false),
             });
-            http_json(200, &info.to_string())
+            build_json_response(200, &info.to_string())
         }
         ("GET", "/settings") => {
             let content = std::fs::read_to_string(sp).unwrap_or_else(|_| "{}".to_string());
-            http_text(&content)
+            build_text_response(&content)
         }
         ("GET", "/log") => {
             let content = std::fs::read_to_string(&state.log_path).unwrap_or_else(|_| "(no log)".to_string());
-            http_text(&content)
+            build_text_response(&content)
         }
         ("POST", "/settings") => {
-            let b = match body { Some(b) if !b.is_empty() => b, _ => return http_json(400, "{\"error\":\"no body\"}") };
+            let b = match body { Some(b) if !b.is_empty() => b, _ => return build_json_response(400, "{\"error\":\"no body\"}") };
             match serde_json::from_str::<serde_json::Value>(b) {
                 Ok(v) => match system::save_settings(sp, &v) {
                     Ok(_) => {
                         state.log("control: settings saved");
                         app.emit("settings_changed", ()).ok();
-                        http_json(200, "{\"ok\":true}")
+                        build_json_response(200, "{\"ok\":true}")
                     }
-                    Err(e) => http_json(500, &format!("{{\"error\":\"{}\"}}", e)),
+                    Err(e) => build_json_response(500, &format!("{{\"error\":\"{}\"}}", e)),
                 },
-                Err(e) => http_json(400, &format!("{{\"error\":\"{}\"}}", e)),
+                Err(e) => build_json_response(400, &format!("{{\"error\":\"{}\"}}", e)),
             }
         }
         ("POST", "/restart") => {
@@ -142,7 +142,7 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
                 app.restart();
             });
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("POST", "/update") => {
             state.log("control: update triggered");
@@ -159,13 +159,13 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
                 app.restart();
             });
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("POST", "/chat") => {
-            let b = match body { Some(b) if !b.is_empty() => b, _ => return http_json(400, r#"{"error":"no body"}"#) };
+            let b = match body { Some(b) if !b.is_empty() => b, _ => return build_json_response(400, r#"{"error":"no body"}"#) };
             let v: serde_json::Value = match serde_json::from_str(b) {
                 Ok(v)  => v,
-                Err(_) => return http_json(400, r#"{"error":"invalid json"}"#),
+                Err(_) => return build_json_response(400, r#"{"error":"invalid json"}"#),
             };
             let sender = v["sender"].as_str().unwrap_or("알림").to_string();
             let text   = v["text"].as_str().unwrap_or("").to_string();
@@ -174,11 +174,11 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 state.notify.chat(sender, text);
             }
             app.emit("refresh", ()).ok();
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("POST", "/game") => {
             app.emit("refresh", ()).ok();
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("POST", "/disable") => {
             if let Ok(c) = std::fs::read_to_string(sp) {
@@ -188,7 +188,7 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 }
             }
             state.log("control: disabled");
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("POST", "/enable") => {
             if let Ok(c) = std::fs::read_to_string(sp) {
@@ -198,29 +198,29 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                 }
             }
             state.log("control: enabled");
-            http_json(200, "{\"ok\":true}")
+            build_json_response(200, "{\"ok\":true}")
         }
         ("OPTIONS", _) => {
             "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nContent-Length: 0\r\n\r\n".to_string().into_bytes()
         }
         ("POST", "/test") => {
-            let b = match body { Some(b) if !b.is_empty() => b, _ => return http_json(400, r#"{"error":"no body"}"#) };
+            let b = match body { Some(b) if !b.is_empty() => b, _ => return build_json_response(400, r#"{"error":"no body"}"#) };
             let v = match serde_json::from_str::<serde_json::Value>(b) {
                 Ok(v) => v,
-                Err(_) => return http_json(400, r#"{"error":"invalid json"}"#),
+                Err(_) => return build_json_response(400, r#"{"error":"invalid json"}"#),
             };
             match v["type"].as_str() {
                 Some("chat") => {
                     let sender = v["sender"].as_str().unwrap_or("테스트").to_string();
                     let text   = v["text"].as_str().unwrap_or("테스트 메시지").to_string();
                     state.notify.chat(sender, text);
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
                 Some("notice") => {
                     let notice_id = v["notice_id"].as_str().unwrap_or("test-id").to_string();
                     let title     = v["title"].as_str().unwrap_or("테스트 공지").to_string();
                     state.notify.notice(notice_id, title);
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
                 Some("update_start") => {
                     let version = v["version"].as_str().unwrap_or("v0.0.0").to_string();
@@ -228,34 +228,34 @@ pub async fn handle_control(method: &str, path: &str, body: Option<&str>, state:
                     if let Some(ts) = app.try_state::<TestHandle>() {
                         *ts.0.lock().unwrap() = Some(handle);
                     }
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
                 Some("update_progress") => {
                     let pct = v["pct"].as_u64().unwrap_or(50) as u8;
                     if let Some(ts) = app.try_state::<TestHandle>() {
                         if let Some(h) = ts.0.lock().unwrap().as_ref() { h.progress(pct); }
                     }
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
                 Some("update_done") => {
                     if let Some(ts) = app.try_state::<TestHandle>() {
                         if let Some(h) = ts.0.lock().unwrap().take() { h.done(); }
                     }
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
                 Some("update_cancel") => {
                     state.notify.cancel_update();
                     if let Some(ts) = app.try_state::<TestHandle>() {
                         *ts.0.lock().unwrap() = None;
                     }
-                    http_json(200, r#"{"ok":true}"#)
+                    build_json_response(200, r#"{"ok":true}"#)
                 }
-                _ => http_json(400, r#"{"error":"unknown type"}"#),
+                _ => build_json_response(400, r#"{"error":"unknown type"}"#),
             }
         }
         _ => {
             state.log(&format!("control: 404 {} {}", method, path));
-            http_json(404, "{\"error\":\"not found\"}")
+            build_json_response(404, "{\"error\":\"not found\"}")
         }
     }
 }

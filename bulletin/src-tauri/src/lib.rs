@@ -15,21 +15,21 @@ use tauri::menu::{Menu, MenuItem};
 
 pub use state::{AppState, TestHandle};
 use core::{system::{self}, window::{WindowState, sep}, notify::{self, PendingEvents}, scheduler::{self}};
-use startup::{do_quit, init_db_and_session, persist_window_bounds, run_keepalive};
-use control::run_control;
-use test_control::run_test_control;
+use startup::{quit_app_gracefully, init_app_session, save_window_size, ping_supabase_loop};
+use control::serve_control_http;
+use test_control::serve_test_control_http;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let webview_data_dir = {
         let exe = std::env::current_exe().unwrap_or_default();
         let dir = exe.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
-        get_webview_dir(&dir, "webview-data")
+        prepare_webview_dir(&dir, "webview-data")
     };
     let settings_path = {
         let exe = std::env::current_exe().unwrap_or_default();
         let dir = exe.parent().unwrap_or(std::path::Path::new("."));
-        system::migrate_settings(dir);
+        system::rename_settings_file(dir);
         dir.join("bulletin-settings.json").to_string_lossy().to_string()
     };
     let log_path = {
@@ -42,7 +42,7 @@ pub fn run() {
     let cli_args: Vec<String> = std::env::args().collect();
     if cli_args.iter().any(|a| a == "--update_ver" || a.starts_with("--update_ver=")) {
         let tag = system::read_arg_value(&cli_args, "--update_ver").unwrap_or_default();
-        let code = match system::set_tag(&settings_path, &tag) {
+        let code = match system::write_release_tag(&settings_path, &tag) {
             Ok(()) => { system::log(&log_path, &format!("update_ver: hub.tag set to {}", tag.trim())); 0 }
             Err(e) => { system::log(&log_path, &format!("update_ver: failed — {}", e)); 1 }
         };
@@ -111,7 +111,7 @@ pub fn run() {
 
             app.manage(sched.clone());
 
-            tauri::async_runtime::spawn(notify::run_scheduler(
+            tauri::async_runtime::spawn(notify::consume_notify_queue(
                 notify_rx, handle.clone(), state.log_path.clone(), webview_data_dir.clone(),
             ));
 
@@ -144,7 +144,7 @@ pub fn run() {
                         tauri::async_runtime::spawn(async move {
                             let state = app.try_state::<Arc<AppState>>().map(|s| s.inner().clone());
                             match state {
-                                Some(state) => do_quit(app, state).await,
+                                Some(state) => quit_app_gracefully(app, state).await,
                                 None => app.exit(0),
                             }
                         });
@@ -178,7 +178,7 @@ pub fn run() {
                         if let Ok(size) = w2.inner_size() {
                             let state = state_win.clone();
                             tauri::async_runtime::spawn(async move {
-                                persist_window_bounds(&state, size.width, size.height).await;
+                                save_window_size(&state, size.width, size.height).await;
                             });
                         }
                         let _ = w2.hide();
@@ -192,20 +192,20 @@ pub fn run() {
             }
 
             tauri::async_runtime::spawn(async move {
-                init_db_and_session(state_init, handle.clone()).await;
+                init_app_session(state_init, handle.clone()).await;
             });
 
             tauri::async_runtime::spawn(async move {
-                run_control(state_ctrl, handle_ctrl).await;
+                serve_control_http(state_ctrl, handle_ctrl).await;
             });
 
             tauri::async_runtime::spawn(async move {
-                run_test_control(state_test_ctrl, handle_test_ctrl).await;
+                serve_test_control_http(state_test_ctrl, handle_test_ctrl).await;
             });
 
             let state_keepalive = state.clone();
             tauri::async_runtime::spawn(async move {
-                run_keepalive(state_keepalive).await;
+                ping_supabase_loop(state_keepalive).await;
             });
 
             Ok(())
@@ -267,7 +267,7 @@ pub fn run() {
         .expect("error running app");
 }
 
-fn get_webview_dir(app_dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+fn prepare_webview_dir(app_dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     let new_dir = app_dir.join("Cache").join(name);
     let old_dir = app_dir.join(name);
     if !new_dir.exists() && old_dir.exists() {

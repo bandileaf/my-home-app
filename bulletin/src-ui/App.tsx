@@ -47,9 +47,9 @@ export function App() {
   const chat_hook      = useChat()
   const schedule_hook  = useSchedules()
   const liar_hook      = useLiarGame()
-  const { session, users, set_alias, set_avatar, refresh_users } = useUsers()
+  const { session, users, save_alias, save_avatar, refresh_users } = useUsers()
 
-  const check_state = useCallback(async () => {
+  const load_settings_state = useCallback(async () => {
     try {
       const has = await invoke<boolean>('has_settings')
       set_has_settings(has)
@@ -65,11 +65,11 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    check_state()
+    load_settings_state()
     refresh_users()
-    const unsub = listen('settings_changed', check_state)
+    const unsub = listen('settings_changed', load_settings_state)
     return () => { unsub.then(f => f()) }
-  }, [check_state, refresh_users])
+  }, [load_settings_state, refresh_users])
 
   useEffect(() => {
     const unsub = listen<Page>('navigate', (e) => { set_page_state(e.payload) })
@@ -112,9 +112,9 @@ export function App() {
   const online_users = users.filter(u => u.isOnline)
   const page_idx = page === 'admin' ? -1 : PAGES.indexOf(page as typeof PAGES[number])
 
-  async function handle_profile_save(alias: string | null, avatar: string | null): Promise<void> {
-    await set_alias(alias)
-    await set_avatar(avatar)
+  async function save_profile(alias: string | null, avatar: string | null): Promise<void> {
+    await save_alias(alias)
+    await save_avatar(avatar)
     refresh_users()
   }
 
@@ -149,7 +149,7 @@ export function App() {
           hostname={session?.alias ?? hostname ?? '?'}
           users={users}
           is_admin={is_admin}
-          on_profile_save={handle_profile_save}
+          on_profile_save={save_profile}
           on_section_change={(section) => set_page(section)}
         />
         <div className="stage">

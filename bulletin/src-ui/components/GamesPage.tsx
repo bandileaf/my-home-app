@@ -24,7 +24,7 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
   const press_timer = useRef<number | null>(null)
   const long_pressed = useRef(false)
 
-  function start_press(): void {
+  function start_long_press_timer(): void {
     long_pressed.current = false
     press_timer.current = window.setTimeout(() => {
       long_pressed.current = true
@@ -32,22 +32,22 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
     }, LONG_PRESS_MS)
   }
 
-  function cancel_press(): void {
+  function cancel_long_press_timer(): void {
     if (press_timer.current !== null) {
       clearTimeout(press_timer.current)
       press_timer.current = null
     }
   }
 
-  function handle_card_click(key: GameKey): void {
+  function select_game_card(key: GameKey): void {
     if (long_pressed.current) { long_pressed.current = false; return }
     set_selected(key)
   }
 
-  useTestAction('OPEN_GAME_LIAR',  useCallback(() => handle_card_click('liar'),  []))
-  useTestAction('OPEN_GAME_TRAIN', useCallback(() => handle_card_click('train'), []))
+  useTestAction('OPEN_GAME_LIAR',  useCallback(() => select_game_card('liar'),  []))
+  useTestAction('OPEN_GAME_TRAIN', useCallback(() => select_game_card('train'), []))
 
-  async function handle_reset(): Promise<void> {
+  async function reset_liar_game(): Promise<void> {
     await liar_hook.reset()
     set_reset_menu_open(false)
     set_selected('liar')
@@ -68,18 +68,18 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
       <div className="games-grid">
         <div
           className="games-card"
-          onClick={() => handle_card_click('liar')}
-          onMouseDown={start_press}
-          onMouseUp={cancel_press}
-          onMouseLeave={cancel_press}
-          onTouchStart={start_press}
-          onTouchEnd={cancel_press}
+          onClick={() => select_game_card('liar')}
+          onMouseDown={start_long_press_timer}
+          onMouseUp={cancel_long_press_timer}
+          onMouseLeave={cancel_long_press_timer}
+          onTouchStart={start_long_press_timer}
+          onTouchEnd={cancel_long_press_timer}
         >
           <VenetianMask size={32} strokeWidth={1.3} />
           <div className="games-card-title">라이어 게임</div>
           <div className="games-card-desc">제시어를 모르는 라이어를 찾아내는 파티 게임</div>
         </div>
-        <div className="games-card" onClick={() => handle_card_click('train')}>
+        <div className="games-card" onClick={() => select_game_card('train')}>
           <TrainFront size={32} strokeWidth={1.3} />
           <div className="games-card-title">기차표 검색</div>
           <div className="games-card-desc">목포행 KTX·SRT 조건을 정리하고 공식 사이트로 바로 연결</div>
@@ -93,7 +93,7 @@ export function GamesPage({ session, get_profile, liar_hook }: GamesPageProps) {
             <div className="games-reset-desc">라이어 게임 기록을 전부 초기화하고 새로 시작합니다. 진행 중인 라운드가 있다면 모두 사라집니다.</div>
             <div className="games-reset-actions">
               <button data-testid="games-reset-cancel-btn" className="liar-ghost-btn" onClick={() => set_reset_menu_open(false)}>취소</button>
-              <button data-testid="games-reset-confirm-btn" className="liar-primary-btn" onClick={handle_reset}>초기화하고 시작</button>
+              <button data-testid="games-reset-confirm-btn" className="liar-primary-btn" onClick={reset_liar_game}>초기화하고 시작</button>
             </div>
           </div>
         </div>

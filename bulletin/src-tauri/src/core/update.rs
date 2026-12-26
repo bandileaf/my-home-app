@@ -41,7 +41,7 @@ fn pick_latest(releases: Vec<GHRelease>) -> Option<GHRelease> {
         .map(|(_, r)| r)
 }
 
-fn needs_update(local_tag: &str, latest_tag: &str) -> bool {
+fn is_update_needed(local_tag: &str, latest_tag: &str) -> bool {
     if !local_tag.starts_with(TAG_PREFIX) { return true; }
     match (parse_version(local_tag), parse_version(latest_tag)) {
         (Some(l), Some(n)) => n > l,
@@ -49,14 +49,14 @@ fn needs_update(local_tag: &str, latest_tag: &str) -> bool {
     }
 }
 
-fn save_tag(settings_path: &str, tag: &str, log: &impl Fn(&str)) {
-    match super::system::set_tag(settings_path, tag) {
+fn save_update_tag(settings_path: &str, tag: &str, log: &impl Fn(&str)) {
+    match super::system::write_release_tag(settings_path, tag) {
         Ok(()) => log(&format!("update: hub.tag saved as {}", tag)),
         Err(e) => log(&format!("update: hub.tag save failed — {}", e)),
     }
 }
 
-pub async fn run_update_check(
+pub async fn perform_update(
     settings_path: &str,
     base_dir: &str,
     notify: &NotifyQueue,
@@ -111,7 +111,7 @@ pub async fn run_update_check(
     log(&format!("update: fetched tag={} assets=[{}]",
         latest_tag, release.assets.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")));
 
-    if !needs_update(local_tag, latest_tag) {
+    if !is_update_needed(local_tag, latest_tag) {
         log(&format!("update: already on {}", local_tag));
         return false;
     }
@@ -218,7 +218,7 @@ pub async fn run_update_check(
             Ok(mut child) => {
                 child.wait().ok();
                 log("update: bat spawned");
-                save_tag(settings_path, latest_tag, &log);
+                save_update_tag(settings_path, latest_tag, &log);
             }
             Err(e) => { log(&format!("update: spawn error — {}", e)); return false; }
         }
@@ -289,11 +289,11 @@ mod tests {
 
     #[test]
     fn needs_update_rules() {
-        assert!(needs_update("", "bulletin-v0.0.1"));
-        assert!(needs_update("bulletin-v0.0.1", "bulletin-v0.0.2"));
-        assert!(!needs_update("bulletin-v0.0.2", "bulletin-v0.0.2"));
-        assert!(!needs_update("bulletin-v0.0.3", "bulletin-v0.0.2"));
-        assert!(needs_update("v0.0.56", "bulletin-v0.0.1"));
-        assert!(needs_update("weird", "bulletin-v0.0.1"));
+        assert!(is_update_needed("", "bulletin-v0.0.1"));
+        assert!(is_update_needed("bulletin-v0.0.1", "bulletin-v0.0.2"));
+        assert!(!is_update_needed("bulletin-v0.0.2", "bulletin-v0.0.2"));
+        assert!(!is_update_needed("bulletin-v0.0.3", "bulletin-v0.0.2"));
+        assert!(is_update_needed("v0.0.56", "bulletin-v0.0.1"));
+        assert!(is_update_needed("weird", "bulletin-v0.0.1"));
     }
 }

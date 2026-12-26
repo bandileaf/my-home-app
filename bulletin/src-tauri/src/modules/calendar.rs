@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 use crate::core::db::DbClient;
-use crate::core::system::{now_ms, str_v};
+use crate::core::system::{get_now_ms, read_str_field};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Schedule {
@@ -31,10 +31,10 @@ pub struct Schedule {
 
 fn parse_schedule(r: &Value) -> Schedule {
     Schedule {
-        id: str_v(r, "id"),
-        user_id: str_v(r, "user_id"),
-        title: str_v(r, "title"),
-        date: str_v(r, "date"),
+        id: read_str_field(r, "id"),
+        user_id: read_str_field(r, "user_id"),
+        title: read_str_field(r, "title"),
+        date: read_str_field(r, "date"),
         end_date: r["end_date"].as_str().map(String::from),
         all_day: r["all_day"].as_bool().unwrap_or(false),
         start_time: r["start_time"].as_str().map(String::from),
@@ -79,7 +79,7 @@ pub async fn create_schedule(
         "repeat_monthly": repeat_monthly,
         "memo": memo,
         "color": color,
-        "created_at": now_ms(),
+        "created_at": get_now_ms(),
     })).await
 }
 

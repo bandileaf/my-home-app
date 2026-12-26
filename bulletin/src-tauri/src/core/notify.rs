@@ -100,7 +100,7 @@ struct WinInfo {
     phys_gap: i32,
 }
 
-fn create_window(app: &AppHandle, log_path: &str, label: &str, event: ToastEvent, slot: usize, data_dir: &Path) -> Option<WinInfo> {
+fn create_toast_window(app: &AppHandle, log_path: &str, label: &str, event: ToastEvent, slot: usize, data_dir: &Path) -> Option<WinInfo> {
     let h: f64 = match &event { ToastEvent::Update { .. } => 110.0, _ => 84.0 };
 
     if let Some(pending) = app.try_state::<PendingEvents>() {
@@ -148,7 +148,7 @@ fn create_window(app: &AppHandle, log_path: &str, label: &str, event: ToastEvent
     }
 }
 
-pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, log_path: String, data_dir: PathBuf) {
+pub async fn consume_notify_queue(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, log_path: String, data_dir: PathBuf) {
     let mut next_id:      u64            = 1;
     let mut active:       Vec<WinInfo>   = Vec::new();
     let mut update_label: Option<String> = None;
@@ -160,7 +160,7 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
             NotifyCmd::Chat { sender, text } => {
                 active.retain(|w| app.get_webview_window(&w.label).is_some());
                 let label = format!("toast_{}", next_id); next_id += 1;
-                if let Some(info) = create_window(&app, &log_path, &label,
+                if let Some(info) = create_toast_window(&app, &log_path, &label,
                     ToastEvent::Chat { id: next_id, sender, text }, active.len(), &data_dir)
                 {
                     active.push(info);
@@ -170,7 +170,7 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
             NotifyCmd::Notice { notice_id, title } => {
                 active.retain(|w| app.get_webview_window(&w.label).is_some());
                 let label = format!("toast_{}", next_id); next_id += 1;
-                if let Some(info) = create_window(&app, &log_path, &label,
+                if let Some(info) = create_toast_window(&app, &log_path, &label,
                     ToastEvent::Notice { id: next_id, notice_id, title }, active.len(), &data_dir)
                 {
                     active.push(info);
@@ -189,7 +189,7 @@ pub async fn run_scheduler(mut rx: mpsc::Receiver<NotifyCmd>, app: AppHandle, lo
                 }
                 active.retain(|w| app.get_webview_window(&w.label).is_some());
                 let label = format!("toast_{}", next_id); next_id += 1;
-                if let Some(info) = create_window(&app, &log_path, &label,
+                if let Some(info) = create_toast_window(&app, &log_path, &label,
                     ToastEvent::Update { msg: format!("업데이트 확인 중... ({})", version), pct: None, done: false },
                     active.len(), &data_dir)
                 {

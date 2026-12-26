@@ -4,10 +4,10 @@ use crate::state::AppState;
 use crate::core::{db::DbClient, system::{self}, update};
 use crate::modules::user;
 
-pub async fn do_quit(app: AppHandle, state: Arc<AppState>) {
+pub async fn quit_app_gracefully(app: AppHandle, state: Arc<AppState>) {
     if let Some(w) = app.get_webview_window("main") {
         if let Ok(size) = w.inner_size() {
-            persist_window_bounds(&state, size.width, size.height).await;
+            save_window_size(&state, size.width, size.height).await;
         }
     }
     let guard = state.db.lock().await;
@@ -18,7 +18,7 @@ pub async fn do_quit(app: AppHandle, state: Arc<AppState>) {
     app.exit(0);
 }
 
-pub async fn persist_window_bounds(state: &Arc<AppState>, width: u32, height: u32) {
+pub async fn save_window_size(state: &Arc<AppState>, width: u32, height: u32) {
     let guard = state.db.lock().await;
     let session_guard = state.session.lock().await;
     if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
@@ -29,7 +29,7 @@ pub async fn persist_window_bounds(state: &Arc<AppState>, width: u32, height: u3
 
 pub const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(4 * 60 * 60);
 
-pub async fn run_keepalive(state: Arc<AppState>) {
+pub async fn ping_supabase_loop(state: Arc<AppState>) {
     loop {
         let settings = system::read_settings(&state.settings_path);
         if let Some(s) = settings {
@@ -45,7 +45,7 @@ pub async fn run_keepalive(state: Arc<AppState>) {
     }
 }
 
-pub async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
+pub async fn init_app_session(state: Arc<AppState>, app: AppHandle) {
     let settings = match system::read_settings(&state.settings_path) {
         Some(s) if !s.supabase_url.is_empty() && !s.supabase_key.is_empty() => s,
         _ => { state.log("init: no supabase settings"); return; }
@@ -86,7 +86,7 @@ pub async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
     let mut last_err = String::new();
     let mut session_result = None;
     for attempt in 1..=MAX_ATTEMPTS {
-        let net = system::describe_network_environment(&settings.supabase_url).await;
+        let net = system::build_network_report(&settings.supabase_url).await;
         state.log(&format!("network (attempt {}/{}): {}", attempt, MAX_ATTEMPTS, net));
         match user::upsert_user(&db, &state.hostname, ip.as_deref(), &device_id, Some(version)).await {
             Ok(session) => { session_result = Some(session); break; }
@@ -130,7 +130,7 @@ pub async fn init_db_and_session(state: Arc<AppState>, app: AppHandle) {
         let state = state.clone();
         move |msg: &str| state.log(msg)
     };
-    let should_quit = update::run_update_check(&sp, &base_dir, &state.notify, log_fn).await;
+    let should_quit = update::perform_update(&sp, &base_dir, &state.notify, log_fn).await;
     if should_quit {
         state.log("update: quitting for update");
         tokio::time::sleep(tokio::time::Duration::from_millis(1800)).await;

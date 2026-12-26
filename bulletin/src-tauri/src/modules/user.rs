@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 use crate::core::db::DbClient;
-use crate::core::system::{now_ms, str_v};
+use crate::core::system::{get_now_ms, read_str_field};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserProfile {
@@ -33,13 +33,13 @@ pub async fn upsert_user(
     device_id: &str,
     version: Option<&str>,
 ) -> Result<UserSession, String> {
-    let now = now_ms();
+    let now = get_now_ms();
 
     let existing = db.select_one("users",
         &format!("device_id=eq.{}&select=id,alias,avatar,app_info", device_id)).await?;
 
     if let Some(row) = existing {
-        let user_id = str_v(&row, "id");
+        let user_id = read_str_field(&row, "id");
         let alias = row["alias"].as_str().map(String::from);
         let avatar = row["avatar"].as_str().map(String::from);
         let mut app_info = row["app_info"].clone();
@@ -69,9 +69,9 @@ pub async fn upsert_user(
 pub async fn list_users(db: &DbClient) -> Result<Vec<UserProfile>, String> {
     let rows = db.select("users", "select=id,device_id,hostname,alias,avatar,is_online").await?;
     Ok(rows.iter().map(|r| UserProfile {
-        id: str_v(r, "id"),
-        device_id: str_v(r, "device_id"),
-        hostname: str_v(r, "hostname"),
+        id: read_str_field(r, "id"),
+        device_id: read_str_field(r, "device_id"),
+        hostname: read_str_field(r, "hostname"),
         alias: r["alias"].as_str().map(String::from),
         avatar: r["avatar"].as_str().map(String::from),
         is_online: r["is_online"].as_bool().unwrap_or(false),

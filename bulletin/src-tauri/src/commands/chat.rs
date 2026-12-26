@@ -10,13 +10,13 @@ pub async fn list_messages(state: State<'_, Arc<AppState>>) -> Result<Vec<chat::
     chat::list_messages(db).await
 }
 
-pub async fn push_after_send(state: &Arc<AppState>, text: &str) {
+pub async fn notify_online_users_chat(state: &Arc<AppState>, text: &str) {
     let sender = state.session.lock().await.as_ref()
         .and_then(|s| s.alias.clone())
         .unwrap_or_else(|| state.hostname.clone());
     let db = state.db.lock().await.clone();
     if let Some(db) = db {
-        chat::push_to_all(&db, &sender, text).await;
+        chat::notify_chat_to_all(&db, &sender, text).await;
     }
 }
 
@@ -33,7 +33,7 @@ pub async fn send_message(state: State<'_, Arc<AppState>>, text: String) -> Resu
     }
     let state2 = state.inner().clone();
     let text2 = text.clone();
-    tauri::async_runtime::spawn(async move { push_after_send(&state2, &text2).await; });
+    tauri::async_runtime::spawn(async move { notify_online_users_chat(&state2, &text2).await; });
     Ok(())
 }
 

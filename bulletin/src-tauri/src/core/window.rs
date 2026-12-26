@@ -92,7 +92,7 @@ pub fn sep(label: &str, ch: char) -> String {
     format!("{}{}{}", ch.to_string().repeat(left), inner, ch.to_string().repeat(fill - left))
 }
 
-pub fn page_label(page: &str) -> &str {
+pub fn get_page_label(page: &str) -> &str {
     match page {
         "messenger" => "CHAT",
         "notices"   => "NOTICES",

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X, Trash2, Check } from 'lucide-react'
 import type { Schedule, UserProfile, UserSession } from '../types'
 import type { useSchedules } from '../hooks/useSchedules'
-import { display_name_of, initials_of, pad2, to_ymd, today_str } from '../utils'
+import { get_display_name, get_initials, pad2, to_ymd, today_str } from '../utils'
 
 type SchedulesHook = ReturnType<typeof useSchedules>
 
@@ -64,7 +64,7 @@ function EvtAvatar({ profile }: { profile: UserProfile | null }) {
   const sz = 18
   const style = { width: sz, height: sz, borderRadius: '50%', flexShrink: 0 as const }
   if (profile?.avatar) return <img src={profile.avatar} style={{ ...style, objectFit: 'cover' }} alt="" />
-  return <span className="card-avatar-circle" style={{ ...style, fontSize: sz * 0.4 }}>{initials_of(profile)}</span>
+  return <span className="card-avatar-circle" style={{ ...style, fontSize: sz * 0.4 }}>{get_initials(profile)}</span>
 }
 
 export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) {
@@ -102,7 +102,7 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
     return () => { document.removeEventListener('mousemove', on_move); document.removeEventListener('mouseup', on_up) }
   }, [])
 
-  function on_drag_start(e: React.MouseEvent): void {
+  function start_compose_drag(e: React.MouseEvent): void {
     drag_off.current = { x: e.clientX - compose_pos.x, y: e.clientY - compose_pos.y }
     e.preventDefault()
   }
@@ -152,7 +152,7 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
     set_composing(true)
   }
 
-  async function handle_submit(): Promise<void> {
+  async function submit_schedule(): Promise<void> {
     if (!f_title.trim() || !session?.userId) return
     await hook.create({
       title: f_title.trim(), date: f_date,
@@ -248,7 +248,7 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
                       {ev.memo && <span className="cal-event-memo">{ev.memo}</span>}
                       <div className="cal-event-author">
                         <EvtAvatar profile={profile} />
-                        <span>{display_name_of(profile)}</span>
+                        <span>{get_display_name(profile)}</span>
                       </div>
                     </div>
                     {is_mine && (
@@ -266,14 +266,14 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
 
       {composing && (
         <div className="cal-compose" style={{ left: compose_pos.x, top: compose_pos.y, width: PANEL_W }}>
-          <div className="cal-compose-head" onMouseDown={on_drag_start}>
+          <div className="cal-compose-head" onMouseDown={start_compose_drag}>
             <span>일정 추가</span>
             <button data-testid="cal-compose-close-btn" className="cal-compose-close" onMouseDown={e => e.stopPropagation()} onClick={() => set_composing(false)}><X size={17} /></button>
           </div>
           <div className="cal-compose-body">
             <input data-testid="cal-title-input" className="cal-field" placeholder="제목" value={f_title}
               onChange={e => set_f_title(e.target.value)} autoFocus
-              onKeyDown={e => { if (e.key === 'Enter') void handle_submit() }} />
+              onKeyDown={e => { if (e.key === 'Enter') void submit_schedule() }} />
             <div className="cal-color-row">
               {COLORS.map(c => (
                 <button key={c} data-testid={`cal-color-${c}`} className={`cal-color-dot ${f_color === c ? 'cal-color-dot-sel' : ''}`}
@@ -305,7 +305,7 @@ export function CalendarPage({ session, hook, get_profile }: CalendarPageProps) 
             </div>
             <textarea data-testid="cal-memo-input" className="cal-field cal-memo" placeholder="메모 (선택)" value={f_memo} onChange={e => set_f_memo(e.target.value)} />
           </div>
-          <button data-testid="cal-submit-btn" className="cal-submit-btn" onClick={() => void handle_submit()}>저장</button>
+          <button data-testid="cal-submit-btn" className="cal-submit-btn" onClick={() => void submit_schedule()}>저장</button>
         </div>
       )}
     </div>

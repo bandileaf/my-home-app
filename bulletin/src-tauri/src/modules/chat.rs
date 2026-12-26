@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter};
 use crate::AppState;
 use crate::core::db::DbClient;
 use crate::modules::admin;
-use crate::core::system::str_v;
+use crate::core::system::read_str_field;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
@@ -32,15 +32,15 @@ pub fn encode_file_message(meta: &FileMeta) -> String {
     format!("{}{}", FILE_PREFIX, serde_json::to_string(meta).unwrap_or_default())
 }
 
-fn parse_msg(r: &Value) -> ChatMessage {
+fn parse_message(r: &Value) -> ChatMessage {
     let created_at = r["created_at"].as_str()
         .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
         .map(|dt| dt.timestamp_millis())
         .unwrap_or(0);
     ChatMessage {
-        id: str_v(r, "id"),
-        user_id: str_v(r, "user_id"),
-        text: str_v(r, "text"),
+        id: read_str_field(r, "id"),
+        user_id: read_str_field(r, "user_id"),
+        text: read_str_field(r, "text"),
         created_at,
         read_by: r["read_by"].as_array()
             .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
@@ -55,7 +55,7 @@ pub async fn list_messages(db: &DbClient) -> Result<Vec<ChatMessage>, String> {
         "select=*&created_at=gte.{}&order=created_at.asc",
         week_ago
     )).await?;
-    Ok(rows.iter().map(parse_msg).collect())
+    Ok(rows.iter().map(parse_message).collect())
 }
 
 pub async fn purge_old(db: &DbClient) -> Result<(), String> {
@@ -72,7 +72,7 @@ pub async fn send_message(db: &DbClient, user_id: &str, text: &str) -> Result<()
     })).await
 }
 
-pub async fn push_to_all(db: &DbClient, sender: &str, text: &str) {
+pub async fn notify_chat_to_all(db: &DbClient, sender: &str, text: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
     for row in &rows {
@@ -108,7 +108,7 @@ pub async fn mark_read(db: &DbClient, user_id: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn enter(state: Arc<AppState>, app: AppHandle) {
+pub fn purge_and_refresh_chat(state: Arc<AppState>, app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let guard = state.db.lock().await;
         if let Some(db) = guard.as_ref() {

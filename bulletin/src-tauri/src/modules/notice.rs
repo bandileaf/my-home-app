@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 use crate::core::db::DbClient;
 use crate::modules::chat::FileMeta;
-use crate::core::system::{now_ms, str_v};
+use crate::core::system::{get_now_ms, read_str_field};
 
 pub const FILES_PREFIX: &str = "[[FILES]]";
 
@@ -82,27 +82,27 @@ pub struct Notice {
 
 fn parse_replies(v: &Value) -> Vec<Reply> {
     v.as_array().map(|arr| arr.iter().map(|r| Reply {
-        id: str_v(r, "id"),
-        user_id: str_v(r, "user_id"),
-        text: str_v(r, "text"),
+        id: read_str_field(r, "id"),
+        user_id: read_str_field(r, "user_id"),
+        text: read_str_field(r, "text"),
         created_at: r["created_at"].as_i64().unwrap_or(0),
     }).collect()).unwrap_or_default()
 }
 
 fn parse_votes(v: &Value) -> Vec<Vote> {
     v.as_array().map(|arr| arr.iter().map(|r| Vote {
-        user_id: str_v(r, "user_id"),
-        vote: str_v(r, "vote"),
+        user_id: read_str_field(r, "user_id"),
+        vote: read_str_field(r, "vote"),
         voted_at: r["voted_at"].as_i64().unwrap_or(0),
     }).collect()).unwrap_or_default()
 }
 
 fn parse_notice(r: &Value) -> Notice {
     Notice {
-        id: str_v(r, "id"),
-        user_id: str_v(r, "user_id"),
+        id: read_str_field(r, "id"),
+        user_id: read_str_field(r, "user_id"),
         kind: r["kind"].as_str().unwrap_or("sticker").to_string(),
-        text: str_v(r, "text"),
+        text: read_str_field(r, "text"),
         created_at: r["created_at"].as_i64().unwrap_or(0),
         replies: parse_replies(&r["replies"]),
         votes: parse_votes(&r["votes"]),
@@ -125,7 +125,7 @@ pub async fn create_notice(db: &DbClient, user_id: &str, text: &str, kind: &str)
         user_id: user_id.to_string(),
         kind: kind.to_string(),
         text: text.to_string(),
-        created_at: now_ms(),
+        created_at: get_now_ms(),
         replies: vec![],
         votes: vec![],
     };
@@ -144,7 +144,7 @@ pub async fn create_reply(db: &DbClient, notice_id: &str, user_id: &str, text: &
     replies.push(json!({
         "id": Uuid::new_v4().to_string(),
         "user_id": user_id, "text": text,
-        "created_at": now_ms(),
+        "created_at": get_now_ms(),
     }));
     db.update("notices", &format!("id=eq.{}", notice_id), json!({ "replies": replies })).await
 }
@@ -154,7 +154,7 @@ pub async fn cast_vote(db: &DbClient, notice_id: &str, user_id: &str, vote: &str
         .ok_or_else(|| "notice not found".to_string())?;
     let mut votes: Vec<Value> = row["votes"].as_array().cloned().unwrap_or_default()
         .into_iter().filter(|v| v["user_id"].as_str() != Some(user_id)).collect();
-    votes.push(json!({ "user_id": user_id, "vote": vote, "voted_at": now_ms() }));
+    votes.push(json!({ "user_id": user_id, "vote": vote, "voted_at": get_now_ms() }));
     db.update("notices", &format!("id=eq.{}", notice_id), json!({ "votes": votes })).await
 }
 

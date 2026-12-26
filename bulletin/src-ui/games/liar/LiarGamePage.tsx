@@ -12,7 +12,7 @@ interface LiarGamePageProps {
   on_back: () => void
 }
 
-function name_of(get_profile: (id: string) => UserProfile | null, id: string): string {
+function get_profile_name(get_profile: (id: string) => UserProfile | null, id: string): string {
   const p = get_profile(id)
   return p?.alias || p?.hostname || `?(${id.slice(0, 6)})`
 }
@@ -50,7 +50,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
     hook.sendMessage(room.id, trimmed)
   }
 
-  async function handle_find(): Promise<void> {
+  async function open_voting(): Promise<void> {
     if (!room || finding) return
     set_finding(true)
     await hook.openVoting(room.id)
@@ -75,7 +75,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
               {room.phase === 'waiting' ? '' :
                 room.phase === 'ended'
                   ? (room.result === 'citizens_win' ? '라이어를 찾았습니다! 라이어: ' : '라이어를 찾지 못했습니다. 라이어: ') +
-                    (room.liarUserId ? name_of(get_profile, room.liarUserId) : '?') + ` · 제시어: ${room.word}`
+                    (room.liarUserId ? get_profile_name(get_profile, room.liarUserId) : '?') + ` · 제시어: ${room.word}`
                   : room.yourRole === 'liar' ? '당신은 "라이어" 입니다.' : `제시어는 "${room.word}" 입니다.`}
             </div>
           </div>
@@ -91,7 +91,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
                   return (
                     <div key={m.id} className={`chat-row ${is_mine ? 'chat-row-mine' : 'chat-row-other'}`}>
                       <div className="liar-chat-msg-col">
-                        {!is_mine && <span className="liar-chat-sender">{name_of(get_profile, m.userId)}</span>}
+                        {!is_mine && <span className="liar-chat-sender">{get_profile_name(get_profile, m.userId)}</span>}
                         <div className={`chat-bubble ${is_mine ? 'chat-bubble-mine' : 'chat-bubble-other'}`}>{m.text}</div>
                       </div>
                     </div>
@@ -124,7 +124,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
                     className={`liar-room-row ${selectable ? 'selectable' : ''} ${selected ? 'selected' : ''}`}
                     onClick={() => { if (selectable) set_selected_vote(p.userId) }}
                   >
-                    <span>{name_of(get_profile, p.userId)}</span>
+                    <span>{get_profile_name(get_profile, p.userId)}</span>
                     {room.phase === 'waiting' && (
                       is_me ? (
                         <button
@@ -144,7 +144,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
                 <button
                   className="liar-primary-btn liar-vote-submit-btn"
                   disabled={room.phase === 'waiting' || finding}
-                  onClick={handle_find}
+                  onClick={open_voting}
                 >
                   {finding ? '찾기 완료' : '찾기'}
                 </button>
@@ -163,7 +163,7 @@ export function LiarGamePage({ session, get_profile, hook, on_back }: LiarGamePa
           </div>
 
           {room.phase === 'ended' && room.mutedUserIds.length > 0 && (
-            <div className="liar-hint">채팅 제한: {room.mutedUserIds.map(id => name_of(get_profile, id)).join(', ')}</div>
+            <div className="liar-hint">채팅 제한: {room.mutedUserIds.map(id => get_profile_name(get_profile, id)).join(', ')}</div>
           )}
         </div>
       )}

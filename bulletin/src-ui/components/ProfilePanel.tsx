@@ -17,7 +17,7 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
 
   const MAX_BYTES = 500 * 1024
 
-  function handle_file(e: React.ChangeEvent<HTMLInputElement>): void {
+  function read_avatar_file(e: React.ChangeEvent<HTMLInputElement>): void {
     const file = e.target.files?.[0]
     if (!file) return
     if (file.size > MAX_BYTES) {
@@ -31,7 +31,7 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
     reader.readAsDataURL(file)
   }
 
-  function handle_save(): void {
+  function save_profile(): void {
     on_save(name.trim() || null, img)
     on_close()
   }
@@ -49,7 +49,7 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
           }
           <div className="profile-avatar-cam"><Camera size={22} /></div>
         </div>
-        <input ref={file_ref} type="file" accept="image/*" style={{ display: 'none' }} onChange={handle_file} />
+        <input ref={file_ref} type="file" accept="image/*" style={{ display: 'none' }} onChange={read_avatar_file} />
         {img_warn && <p className="profile-warn">{img_warn}</p>}
         <input
           data-testid="profile-name-input"
@@ -58,7 +58,7 @@ export function ProfilePanel({ alias, avatar, hostname, on_close, on_save }: Pro
           onChange={(e) => set_name(e.target.value)}
           placeholder={hostname}
         />
-        <button data-testid="profile-save-btn" className="profile-save-btn" onClick={handle_save}>저장</button>
+        <button data-testid="profile-save-btn" className="profile-save-btn" onClick={save_profile}>저장</button>
       </div>
     </div>
   )

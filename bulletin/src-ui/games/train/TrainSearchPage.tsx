@@ -63,7 +63,7 @@ export function TrainSearchPage({ on_back }: TrainSearchPageProps) {
     }
   }
 
-  function open(url: string): void {
+  function open_url(url: string): void {
     openUrl(url).catch(() => {})
   }
 
@@ -153,7 +153,7 @@ export function TrainSearchPage({ on_back }: TrainSearchPageProps) {
                 {dongtan && (
                   <div className="train-site-card">
                     <div className="train-site-route">SRT · {col.key === 'dep' ? '동탄 → 목포' : '목포 → 동탄'}</div>
-                    <button className="liar-ghost-btn train-open-btn" onClick={() => open(SRT_URL)}>
+                    <button className="liar-ghost-btn train-open-btn" onClick={() => open_url(SRT_URL)}>
                       SRT 사이트에서 조회 <ExternalLink size={14} />
                     </button>
                   </div>
@@ -161,7 +161,7 @@ export function TrainSearchPage({ on_back }: TrainSearchPageProps) {
                 {suwon && (
                   <div className="train-site-card">
                     <div className="train-site-route">KTX · {col.key === 'dep' ? '수원 → 목포' : '목포 → 수원'}</div>
-                    <button className="liar-ghost-btn train-open-btn" onClick={() => open(KORAIL_URL)}>
+                    <button className="liar-ghost-btn train-open-btn" onClick={() => open_url(KORAIL_URL)}>
                       코레일 사이트에서 조회 <ExternalLink size={14} />
                     </button>
                   </div>
