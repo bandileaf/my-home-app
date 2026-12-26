@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { RefreshCw, RotateCcw, Download, Upload, FolderInput, PauseCircle, PlayCircle, FileText, Loader2, Check, X, Copy } from 'lucide-react'
-import type { DeviceStatus } from '../types'
+import type { DeviceStatus, UserProfile } from '../types'
 
 type BtnState = 'idle' | 'loading' | 'ok' | 'error'
 
@@ -12,7 +12,7 @@ function BtnIcon({ state, idle }: { state: BtnState; idle: React.ReactNode }) {
   return <>{idle}</>
 }
 
-export function AdminPage() {
+export function AdminPage({ users }: { users: UserProfile[] }) {
   const [clients, set_clients] = useState<DeviceStatus[]>([])
   const [scanning, set_scanning] = useState(false)
   const [btn, set_btn] = useState<Record<string, BtnState>>({})
@@ -80,6 +80,11 @@ export function AdminPage() {
       set_button_state(key, 'ok')
       if (now_disabled) void run_client_command_and_wait(ip + '/restart', ip, 'restart_client')
     } catch { set_button_state(key, 'error') }
+  }
+
+  function get_client_label(c: DeviceStatus): string {
+    const alias = users.find(u => u.deviceId === c.deviceId)?.alias?.trim()
+    return alias ? `${c.hostname} (${alias})` : c.hostname
   }
 
   async function fetch_log(ip: string, hostname: string): Promise<void> {
@@ -166,8 +171,8 @@ export function AdminPage() {
                 return (
                   <div key={c.ip} className="admin-client">
                     <div className="admin-client-info">
-                      <span className="admin-hostname">{c.hostname}</span>
-                      <span className="admin-meta">{c.ip} · v{c.version}</span>
+                      <span className="admin-hostname">{get_client_label(c)}</span>
+                      <span className="admin-meta">{c.ip} · {c.version}</span>
                       {!c.hasSettings && <span className="admin-state admin-state-warn">초기설정필요</span>}
                       {c.hasSettings && is_disabled  && <span className="admin-state admin-state-stop">강제 정지</span>}
                       {c.hasSettings && !is_disabled && <span className="admin-state admin-state-ok">정상 동작</span>}

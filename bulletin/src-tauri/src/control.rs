@@ -102,10 +102,11 @@ pub async fn route_control_request(method: &str, path: &str, body: Option<&str>,
     match (method, path) {
         ("GET", "/status") => {
             let s = system::read_settings(sp);
+            let version = s.as_ref().and_then(|s| s.tag.clone()).unwrap_or_else(|| "unknown".to_string());
             let info = serde_json::json!({
                 "deviceId": state.device_id,
                 "hostname": state.hostname,
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": version,
                 "has_settings": s.is_some(),
                 "disabled": s.map(|s| s.disabled).unwrap_or(false),
             });

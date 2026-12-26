@@ -170,7 +170,7 @@ export function App() {
             {page === 'games' && (
               <GamesPage session={session} get_profile={get_profile} liar_hook={liar_hook} />
             )}
-            {page === 'admin' && <AdminPage />}
+            {page === 'admin' && <AdminPage users={users} />}
 
             {page !== 'admin' && (
               <NavRound direction="right" on_click={() => set_page(PAGES[(page_idx + 1) % PAGES.length])} />
