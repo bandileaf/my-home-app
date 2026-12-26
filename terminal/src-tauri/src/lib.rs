@@ -109,6 +109,29 @@ fn read_icon(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn read_path_kinds(paths: Vec<String>) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths.iter().map(|p| match std::fs::metadata(p) {
+            Ok(m) if m.is_dir() => 2,
+            Ok(_) => 1,
+            Err(_) => 0,
+        }).collect()
+    }).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn open_path(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tauri_plugin_opener::open_path(path, None::<&str>).map_err(|e| e.to_string()))
+        .await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn open_with(program: String, target: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || core::launch::spawn_program(&program, &target))
+        .await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn read_markdown(path: String, exts: State<'_, core::open_ext::OpenExtensions>) -> Result<String, String> {
     if !exts.is_markdown(std::path::Path::new(&path)) { return Err("설정의 마크다운 확장자 목록에 없는 파일입니다".into()) }
     file_watch::read_text(&path)
@@ -347,6 +370,9 @@ pub fn run() {
             open_elevated,
             detach_tab,
             read_icon,
+            read_path_kinds,
+            open_path,
+            open_with,
             list_dir,
             list_commands,
             list_openable,

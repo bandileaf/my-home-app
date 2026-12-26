@@ -59,7 +59,7 @@ fn split_words(text: &str) -> Vec<String> {
     words
 }
 
-fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
+pub fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
     let expanded = expand_env(line.trim());
     let mut words = split_words(&expanded);
     if words.is_empty() {
@@ -82,6 +82,27 @@ fn parse_commandline(line: &str) -> Result<(String, Vec<String>), String> {
         return Ok(("cmd.exe".into(), args));
     }
     Ok((program, words))
+}
+
+pub fn spawn_program(commandline: &str, target: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let (program, mut args) = parse_commandline(commandline)?;
+    let mut placed = false;
+    for arg in args.iter_mut() {
+        if arg.contains("%1") {
+            *arg = arg.replace("%1", target);
+            placed = true;
+        }
+    }
+    if !placed {
+        args.push(target.to_string());
+    }
+    std::process::Command::new(&program)
+        .args(&args)
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{}: {}", program, e))
 }
 
 fn parse_arguments(text: &str) -> Vec<String> {

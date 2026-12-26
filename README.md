@@ -212,6 +212,7 @@ exe 옆에 저장된다. 없으면 기본값으로 동작하며, bulletin 의 `b
 | `rightClickPaste` | `boolean` | `true` | 우클릭 붙여넣기 |
 | `busyStyle` | `off` \| `ring` \| `wave` \| `pulse` \| `braille` \| `bars` \| `orbit` \| `prompt` \| `breathe` \| `grid` | `braille` | 작업 중일 때 탭 아이콘 옆에 보이는 애니메이션. 모든 프로필 공통. 출력이 이어지거나, 프로그램이 보낸 제목이 점자 문자로 시작하면 작업 중으로 본다 |
 | `keybindings` | `{ [동작]: string }` | `{}` (동작별 기본 키) | 키 바인딩. 값은 `ctrl+alt+shift+<KeyboardEvent.code>` 형식(예: `alt+ArrowRight`), 빈 문자열이면 지정 안 함. Ctrl 또는 Alt 가 반드시 들어가야 하며(End·Home·PageUp·PageDown·F1~F12 는 단독 가능), 앱 고정 단축키(`Ctrl+Shift+W` 등)와는 겹칠 수 없다. 설정의 `작업` 페이지에서 바꾼다. 동작: `nextTab`(다음 탭으로 이동, 기본 `ctrl+Tab`), `scrollBottom`(맨 아래로 스크롤, `End` — 위로 올렸을 때만 가로채고 아니면 프로그램에 전달), `clearBuffer`(화면 지우기, `alt+Delete`), `fontIncrease`(글꼴 크기 늘리기, `ctrl+Equal` = Ctrl + +. Ctrl+Shift+=, Ctrl+숫자패드 + 도 같은 키로 본다), `fontDecrease`(줄이기, `ctrl+Minus`. 숫자패드 - 도 같다), `fontReset`(초기화, `ctrl+Digit0`), `commandPalette`(명령 팔레트 열기, 기본 `alt+Space`), `quickPalette`(빠른 팔레트 열기, 기본 `ctrl+Space`. `>` 메뉴 없이 자동 완성으로 바로 열고, 입력 줄에 이미 친 글자를 채워서 이어 완성), `nextMonitor`(다음 모니터로 이동)와 `prevMonitor`(이전 모니터로 이동)(기본은 Windows 기능인 Win+Shift+→/←를 안내로만 표시하며 값은 저장하지 않는다. 다른 키를 지정하면 그 키로 앱이 직접 이동) |
+| `links` | `object` | 아래 "링크" 참고 | 터미널 출력의 링크를 클릭했을 때 동작. 설정의 `링크` 메뉴에서 바꾼다 |
 | `profileOrder` | `string[]` | `[]` | 프로필 순서(프로필 id 목록). 설정의 프로필 목록을 끌어서 바꾸며, 목록에 없는 프로필은 원래 순서대로 뒤에 붙는다 |
 | `busyTone` | `normal` \| `soft` \| `softer` | `soft` | 작업 중 표시 색의 진하기 |
 | `fontFamily` | `string` | `Consolas, D2Coding, Malgun Gothic, monospace` | 글꼴 목록. 쉼표(반각 `,`)로 이어 적으면 왼쪽부터 차례로 찾아 설치된 첫 글꼴을 쓰고, 그 글꼴에 없는 글자만 다음 글꼴로 넘어간다. 마지막의 `monospace` 같은 일반 이름은 모두 없을 때의 시스템 대체 글꼴. 이름에 CSS 식별자로 쓸 수 없는 단어(숫자로 시작 등)가 있을 때만 따옴표가 필요하다 |
@@ -287,6 +288,21 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 - 파일에 JSON 값이 여러 개 이어져 있으면(`.jsonl`, `.ndjson` 등. 값이 하나뿐인지 여러 개인지는 파일 내용으로 가린다) 레코드(바깥 괄호가 닫힐 때까지)마다 적용한다. Beautify 는 레코드마다 펼쳐 빈 줄로 나누고, Minify 는 레코드를 한 줄에 하나로 되돌린다(레코드 사이의 주석은 지워진다). 문법 오류는 레코드가 시작하는 줄로 알린다. 50MB 를 넘으면 위와 같이 문법 색·접기·실시간 검사는 끈다.
 - 열려 있는 파일이 밖에서 바뀌면, 저장하지 않은 변경이 없을 때는 자동으로 다시 읽고, 있으면 "디스크 내용으로 다시 읽기/내 내용 유지"를 묻는다.
 - 라이브러리는 `terminal/vendor/codemirror`, `terminal/vendor/jsonc-parser` 에 묶어 두었다(`VENDOR.md` 참고).
+
+#### 링크 (`links`)
+
+터미널 출력에서 웹 주소와 파일·폴더 경로를 찾아 링크로 만든다. 경로는 `C:\...`, `\\서버\...`, 따옴표로 감싼 경로, 공백이 들어간 경로(실제로 있는 파일인 가장 긴 것을 고른다), 줄이 꺾인 경로를 인식하고, 뒤에 붙은 `:12`, `:12:3` 은 링크 글자에는 포함하지만 열 때는 뺀다. 이 PC 에 없는 경로(Linux·WSL 경로 포함)는 링크로 만들지 않는다. 규칙에 맞는 파일만 링크가 되고, 규칙이 없는 파일(예: `.exe`)은 링크가 되지 않는다.
+
+| 키 | 값 | 기본값 | 설명 |
+|----|----|--------|------|
+| `trigger` | `click` \| `ctrl` \| `alt` | `click` | 링크를 여는 방법(클릭, Ctrl+클릭, Alt+클릭). 웹 주소와 파일 경로에 모두 적용 |
+| `web.pattern` | `string` | `https?://[^\s"'<>)]+` | 웹 주소를 찾는 정규식 (대소문자 구분 안 함). 잘못된 정규식은 저장되지 않는다 |
+| `web.action` | `system` \| `user` \| `none` | `system` | 웹 주소 동작. `system` 은 기본 브라우저 |
+| `web.program` | `string` | `""` | `action` 이 `user` 일 때 실행할 명령줄 |
+| `folder.action`, `folder.program` | 위와 같음 | `none` | 경로가 폴더일 때의 동작 |
+| `rules` | `{ id, name, pattern, mode, action, program }[]` | 마크다운·JSON·이미지·로그 | 파일 규칙 목록. 위쪽 규칙이 먼저 적용된다 |
+
+규칙 항목: `mode` 가 `name` 이면 `pattern` 은 쉼표로 구분한 파일 이름 패턴(`*.md, *.ts`, `*` 는 아무 글자, `?` 는 한 글자)이고, `regex` 이면 줄번호가 붙은 글자까지 포함한 전체 경로에 정규식을 적용한다(대소문자 구분 안 함). `action` 은 `system`(Windows 기본 프로그램), `self`(자체 실행), `user`(`program` 의 명령줄), `none`(링크로 만들지 않음). `self` 는 클릭한 터미널 창에 새 탭으로 열며, 마크다운 확장자 목록은 보기 탭으로, 그 밖은 편집 탭으로 연다(편집 탭은 JSON 확장자 목록에 있는 파일만 열린다). `id` 가 `markdown`·`json` 인 규칙의 `pattern` 은 저장하지 않고 `profiles.markdown.extensions`·`profiles.json.extensions` 목록을 그대로 쓴다(여기서 고치면 그 목록이 바뀐다). `program` 에서 `%1` 은 클릭한 경로로 바뀌고, `%1` 이 없으면 경로를 맨 뒤 인수로 붙인다.
 
 #### 명령 팔레트 Open
 

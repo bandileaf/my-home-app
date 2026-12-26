@@ -20,6 +20,9 @@ export const write_pty = (id: number, data: string) => invoke<void>('write_pty',
 export const resize_pty = (id: number, cols: number, rows: number) => invoke<void>('resize_pty', { id, cols, rows })
 export const kill_pty = (id: number) => invoke<void>('kill_pty', { id })
 export const open_link = (url: string) => openUrl(url)
+export const read_path_kinds = (paths: string[]) => invoke<number[]>('read_path_kinds', { paths })
+export const open_path = (path: string) => invoke<void>('open_path', { path })
+export const open_with = (program: string, target: string) => invoke<void>('open_with', { program, target })
 
 export const load_settings = () => invoke<unknown>('load_settings')
 export const save_settings = (value: unknown) => invoke<void>('save_settings', { value })

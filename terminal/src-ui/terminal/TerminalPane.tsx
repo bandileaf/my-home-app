@@ -2,7 +2,6 @@
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
-import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { CommandPalette } from '../components/CommandPalette'
 import { read_history } from '../history'
@@ -11,11 +10,13 @@ import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { create_busy_detector } from './busy_detector'
 import { create_command_recorder } from './command_recorder'
 import { watch_ime } from './ime_log'
-import { kill_pty, open_link, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
+import { kill_pty, open_link, open_path, open_with, read_path_kinds, read_pty_cwd, resize_pty, spawn_pty, write_client_log, write_pty } from '../bridge'
 import { build_pattern, default_find_options, FindBox, type FindOptions } from '../components/FindBox'
 import type { TerminalOptions } from '../settings'
 import { is_app_shortcut, use_shortcuts } from '../shortcuts'
 import { resolve_theme } from './appearance'
+import type { ResolvedLinks } from '../links/link_rules'
+import { create_link_provider } from '../links/terminal_links'
 
 function make_find_decorations(host: HTMLElement) {
   const accent = getComputedStyle(host).getPropertyValue('--accent').trim() || '#ffae78'
@@ -34,6 +35,8 @@ type Props = {
   paletteQuick: boolean
   quickMode: string
   on_open_file: (path: string) => void
+  links: ResolvedLinks
+  on_error: (text: string) => void
   command: { seq: number; id: string; text?: string }
   on_exit: () => void
   on_title: (title: string) => void
@@ -51,7 +54,7 @@ function copy_selection(term: Terminal) {
   term.clearSelection()
 }
 
-export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
+export function TerminalPane({ profileId, settings, focused, searchRequest, paletteRequest, paletteQuick, quickMode, on_open_file, links, on_error, command, on_exit, on_title, on_busy, start_cwd, on_cwd_reader }: Props) {
   const shortcuts = use_shortcuts()
   const [findOptions, setFindOptions] = useState<FindOptions>(default_find_options)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -59,8 +62,8 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
   const fitRef = useRef<FitAddon | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const latest = useRef({ settings, on_exit, on_title, on_busy })
-  latest.current = { settings, on_exit, on_title, on_busy }
+  const latest = useRef({ settings, on_exit, on_title, on_busy, links, on_open_file, on_error })
+  latest.current = { settings, on_exit, on_title, on_busy, links, on_open_file, on_error }
   const ptyRef = useRef<number | null>(null)
   const typedFrom = useRef<{ y: number; x: number } | null>(null)
   const [palette, setPalette] = useState<{ left: number; top: number; width: number; drop: 'down' | 'up'; typed?: string } | null>(null)
@@ -88,8 +91,15 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
     const search = new SearchAddon()
     term.loadAddon(fit)
     term.loadAddon(search)
-    term.loadAddon(new WebLinksAddon((_e, url) => void open_link(url)))
     term.open(host)
+    const link_provider = term.registerLinkProvider(create_link_provider(term, () => latest.current.links, {
+      read_kinds: read_path_kinds,
+      open_url: open_link,
+      open_path,
+      open_with,
+      open_self: path => latest.current.on_open_file(path),
+      on_error: text => latest.current.on_error(text),
+    }))
     try {
       const webgl = new WebglAddon()
       webgl.onContextLoss(() => { webgl.dispose(); write_client_log('WebGL 컨텍스트를 잃어 DOM 방식으로 돌아감') })
@@ -196,6 +206,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       pane.removeEventListener('pointerdown', on_bar_down, true)
       window.removeEventListener('pointerup', on_bar_up)
       if (id !== null) void kill_pty(id)
+      link_provider.dispose()
       term.dispose()
     }
   }, [profileId])

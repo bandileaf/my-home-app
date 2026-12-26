@@ -64,6 +64,33 @@ export type BusyStyle = typeof busy_styles[number]
 const busy_tones = ['normal', 'soft', 'softer'] as const
 export type BusyTone = typeof busy_tones[number]
 
+export type LinkTrigger = 'click' | 'ctrl' | 'alt'
+export type LinkAction = 'system' | 'self' | 'user' | 'none'
+export type LinkMode = 'name' | 'regex'
+export type LinkTarget = { action: LinkAction; program: string }
+export type LinkRule = LinkTarget & { id: string; name: string; pattern: string; mode: LinkMode }
+export type LinkSettings = {
+  trigger: LinkTrigger
+  web: LinkTarget & { pattern: string }
+  folder: LinkTarget
+  rules: LinkRule[]
+}
+export const link_triggers: LinkTrigger[] = ['click', 'ctrl', 'alt']
+export const web_pattern_default = String.raw`https?://[^\s"'<>)]+`
+const link_rule = (id: string, name: string, pattern: string, mode: LinkMode, action: LinkAction): LinkRule =>
+  ({ id, name, pattern, mode, action, program: '' })
+export const default_links: LinkSettings = {
+  trigger: 'click',
+  web: { pattern: web_pattern_default, action: 'system', program: '' },
+  folder: { action: 'none', program: '' },
+  rules: [
+    link_rule(markdown_id, '마크다운', '', 'name', 'self'),
+    link_rule(json_id, 'JSON', '', 'name', 'self'),
+    link_rule('image', '이미지', '*.png, *.jpg, *.gif, *.svg, *.webp', 'name', 'system'),
+    link_rule('log', '로그', String.raw`\.log(:\d+){0,2}$`, 'regex', 'system'),
+  ],
+}
+
 export type Settings = Appearance & {
   defaultProfile: string
   startup: 'default' | 'none'
@@ -73,6 +100,7 @@ export type Settings = Appearance & {
   busyTone: BusyTone
   profileOrder: string[]
   keybindings: Record<string, string>
+  links: LinkSettings
   profiles: Record<string, ProfileSettings>
 }
 
@@ -87,6 +115,7 @@ export const default_settings: Settings = {
   busyTone: 'soft',
   profileOrder: [],
   keybindings: {},
+  links: default_links,
   fontFamily: mono_font_family,
   fontSize: 14,
   fontWeight: 400,
@@ -174,6 +203,53 @@ function normalize_keybindings(value: unknown): Record<string, string> {
   return out
 }
 
+const link_rule_actions: LinkAction[] = ['system', 'self', 'user', 'none']
+const link_target_actions: LinkAction[] = ['system', 'user', 'none']
+
+export function is_valid_regex(source: string): boolean {
+  try { new RegExp(source); return true } catch { return false }
+}
+
+function normalize_link_target(raw: unknown, fallback: LinkTarget, allowed: LinkAction[]): LinkTarget {
+  const r = as_record(raw)
+  return {
+    action: allowed.find(a => a === r.action) ?? fallback.action,
+    program: typeof r.program === 'string' ? r.program : '',
+  }
+}
+
+function normalize_link_rules(value: unknown): LinkRule[] {
+  if (!Array.isArray(value)) return default_links.rules
+  const seen = new Set<string>()
+  return value.map((item, index) => {
+    const r = as_record(item)
+    let id = typeof r.id === 'string' && r.id ? r.id : `rule-${index}`
+    while (seen.has(id)) id += '-'
+    seen.add(id)
+    const builtin = id === markdown_id || id === json_id
+    return {
+      id,
+      name: typeof r.name === 'string' ? r.name : '',
+      pattern: builtin || typeof r.pattern !== 'string' ? '' : r.pattern,
+      mode: builtin || r.mode !== 'regex' ? 'name' : 'regex',
+      ...normalize_link_target(r, { action: 'system', program: '' }, link_rule_actions),
+    }
+  })
+}
+
+export function normalize_links(raw: unknown): LinkSettings {
+  const r = as_record(raw)
+  const d = default_links
+  const web = as_record(r.web)
+  const pattern = typeof web.pattern === 'string' && web.pattern && is_valid_regex(web.pattern) ? web.pattern : d.web.pattern
+  return {
+    trigger: link_triggers.find(t => t === r.trigger) ?? d.trigger,
+    web: { pattern, ...normalize_link_target(web, d.web, link_target_actions) },
+    folder: normalize_link_target(r.folder, d.folder, link_target_actions),
+    rules: normalize_link_rules(r.rules),
+  }
+}
+
 export function normalize_settings(raw: unknown): Settings {
   const r = as_record(raw)
   const d = default_settings
@@ -191,6 +267,7 @@ export function normalize_settings(raw: unknown): Settings {
     busyTone: busy_tones.find(v => v === r.busyTone) ?? d.busyTone,
     profileOrder: Array.isArray(r.profileOrder) ? [...new Set(r.profileOrder.filter((v): v is string => typeof v === 'string' && !!v))] : [],
     keybindings: normalize_keybindings(r.keybindings),
+    links: normalize_links(r.links),
     profiles: Object.fromEntries(Object.entries(as_record(r.profiles)).map(([id, v]) => [id, normalize_profile(v, id)])),
   }
 }

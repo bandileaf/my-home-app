@@ -5,12 +5,14 @@ import { JsonPage, MarkdownPage } from './DocumentSettingsPages'
 import { create_bar, is_near_edge } from '../editor/scroll_bar'
 import { Braces, ChevronRight, Copy, FileJson, FileText, Menu, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import { list_fonts, open_settings_file, pick_path, read_autostart, write_autostart, type FontFamily, type Profile } from '../bridge'
-import { default_settings, json_id, list_all_profiles, markdown_id, resolve_appearance, type Appearance, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
+import { default_settings, json_id, link_triggers, list_all_profiles, markdown_id, resolve_appearance, type Appearance, type LinkTrigger, type CloseOnExit, type QuickPalette, type ProfileOptions, type ProfileSettings, type Settings, busy_styles, type BusyTone } from '../settings'
 import { BusyIndicator, busy_labels } from './BusyIndicator'
 import { AppearanceEditor } from './AppearanceEditor'
 import { IconPicker } from './IconPicker'
 import { ProfileIcon } from './ProfileIcon'
 import { ChordEditor } from './ChordEditor'
+import { LinkSettingsPage } from './LinkSettingsPage'
+import { find_link_error } from '../links/link_rules'
 import { actions, resolve_bindings } from '../keybindings'
 
 type Props = {
@@ -40,7 +42,9 @@ const sections = [
   { name: '상호 작용', icon: glyph('\uE7C9') },
   { name: '모양', icon: glyph('\uE771') },
   { name: '작업', icon: glyph('\uE765') },
+  { name: '링크', icon: glyph('\uE71B') },
 ]
+const link_trigger_labels: Record<LinkTrigger, string> = { click: '클릭', ctrl: 'Ctrl+클릭', alt: 'Alt+클릭' }
 const add_page = 'add'
 const md_page = 'markdown'
 const json_page = 'json'
@@ -139,6 +143,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
       setMessage('이름과 명령줄을 입력해 주세요.')
       return
     }
+    const link_error = find_link_error(draft.links)
+    if (link_error) {
+      go('링크')
+      setMessage(link_error)
+      return
+    }
     try {
       if (autostart !== savedAutostart) {
         await write_autostart(autostart)
@@ -206,6 +216,13 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         control: (
           <select data-field="busyTone" value={draft.busyTone} onChange={e => patch({ busyTone: e.target.value as BusyTone })}>
             <option value="normal">기존</option><option value="soft">엷게</option><option value="softer">더 엷게</option>
+          </select>) },
+    ],
+    '링크': [
+      { title: '링크 열기 방법', description: '웹 주소와 파일 경로 링크에 모두 적용됩니다. Ctrl+클릭이면 글자를 드래그하다 실수로 열리는 일이 없습니다.',
+        control: (
+          <select data-testid="pick-link-trigger" value={draft.links.trigger} onChange={e => patch({ links: { ...draft.links, trigger: e.target.value as LinkTrigger } })}>
+            {link_triggers.map(t => <option key={t} value={t}>{link_trigger_labels[t]}</option>)}
           </select>) },
     ],
     '작업': actions.map(a => ({
@@ -356,7 +373,12 @@ export function SettingsPage({ settings, detected, on_save, on_preview, external
         title="모든 동작의 키를 기본값으로 되돌립니다 (저장 전까지는 취소할 수 있습니다)"
         onClick={() => { patch({ keybindings: {} }); setRevision(r => r + 1) }}><Undo2 size={16} />모두 기본값으로 되돌리기</button>
     )
-    body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}{reset_all}</>
+    const link_page = (
+      <LinkSettingsPage settings={draft} on_change={links => patch({ links })}
+        on_extensions={(id, list) => patch_profile(id, { extensions: list })}
+        on_browse={apply => browse('program', apply)} />
+    )
+    body = <><h1>{page}</h1>{page === '모양' ? global_appearance : cards(section_items[page] ?? [])}{page === '링크' && link_page}{reset_all}</>
   }
 
   const start_nav_drag = (e: React.PointerEvent, id: string) => {

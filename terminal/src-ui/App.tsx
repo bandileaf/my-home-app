@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { use_settings } from './use_settings'
 import { FileCode, FileText, Settings as Gear, X } from 'lucide-react'
 import { detach_tab, close_window, move_to_monitor, list_profiles, load_settings, open_elevated, read_window_info, set_alt_space_captured, on_alt_space, show_window, unwatch_file, type Profile } from './bridge'
@@ -20,6 +20,7 @@ import { ConfirmHost } from './components/ConfirmHost'
 import { ask_choice } from './confirm'
 import { resolve_text_appearance, default_settings, json_defaults, json_id, json_tab_width_default, list_all_profiles, markdown_defaults, markdown_id, merge_preview, normalize_settings, resolve_options, type Mode, type Settings, file_kind, open_extensions } from './settings'
 import { read_history } from './history'
+import { resolve_links } from './links/link_rules'
 import { is_app_shortcut, use_shortcuts } from './shortcuts'
 import { match_action, match_fixed, resolve_bindings, terminal_actions } from './keybindings'
 import { resolve_theme } from './terminal/appearance'
@@ -50,6 +51,7 @@ export function App() {
   const [titles, setTitles] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState<Record<number, boolean>>({})
   const shown = merge_preview(settings, preview)
+  const resolvedLinks = useMemo(() => resolve_links(settings), [settings])
   const [weights, setWeights] = useState(() => create_weights(0))
   const stageRef = useRef<HTMLElement>(null)
   const stateRef = useRef(state)
@@ -288,6 +290,7 @@ export function App() {
                 on_cwd_reader={read => { if (read) cwdReaders.current[tab.id] = read; else delete cwdReaders.current[tab.id] }}
                 focused={visible && isActive && !about}
                 searchRequest={searchRequest} paletteRequest={paletteRequest} paletteQuick={paletteQuick} quickMode={shown.profiles[tab.profileId]?.quickPalette ?? 'completion'} on_open_file={path => void openFile.current(path)}
+                links={resolvedLinks} on_error={setError}
                 command={termCommand}
                 on_exit={() => close_tab(tab.id)}
                 on_busy={value => setBusy(s => s[tab.id] === value ? s : { ...s, [tab.id]: value })}
