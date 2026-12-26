@@ -17,6 +17,7 @@ import { is_app_shortcut, use_shortcuts } from '../shortcuts'
 import { resolve_theme } from './appearance'
 import type { ResolvedLinks } from '../links/link_rules'
 import type { FilePosition } from '../tabs'
+import { confirm_box } from '../confirm'
 import { create_link_provider } from '../links/terminal_links'
 
 function make_find_decorations(host: HTMLElement) {
@@ -99,6 +100,7 @@ export function TerminalPane({ profileId, settings, focused, searchRequest, pale
       open_path,
       open_with,
       open_self: (path, at) => latest.current.on_open_file(path, at),
+      confirm_open: path => confirm_box(`${path}\n\n실행할까요?`, '실행'),
       on_error: text => latest.current.on_error(text),
     }))
     try {

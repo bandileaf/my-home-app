@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus, Undo2, X } from 'lucide-react'
-import { clean_extensions, is_valid_regex, web_pattern_default, type LinkAction, type LinkMode, type LinkRule, type LinkSettings, type LinkTarget, type Settings } from '../settings'
+import { clean_extensions, exe_pattern_default, is_valid_regex, link_exe_actions, web_pattern_default, type LinkAction, type LinkExeAction, type LinkMode, type LinkRule, type LinkSettings, type LinkTarget, type Settings } from '../settings'
 import { is_builtin_rule, read_rule_pattern } from '../links/link_rules'
 
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
 
 const action_labels: Record<LinkAction, string> = { system: '시스템 기본', self: '자체 실행', user: '사용자 지정', none: '없음' }
 const mode_labels: Record<LinkMode, string> = { name: '파일 이름', regex: '정규식' }
+const exe_labels: Record<LinkExeAction, string> = { system: '시스템 기본', confirm: '동작 확인', none: '없음' }
 const target_actions: LinkAction[] = ['system', 'user', 'none']
 const rule_actions: LinkAction[] = ['system', 'self', 'user', 'none']
 
@@ -54,6 +55,7 @@ export function LinkSettingsPage({ settings, on_change, on_extensions, on_browse
   const links = settings.links
   const set_web = (change: Partial<LinkSettings['web']>) => on_change({ ...links, web: { ...links.web, ...change } })
   const set_folder = (change: Partial<LinkTarget>) => on_change({ ...links, folder: { ...links.folder, ...change } })
+  const set_exe = (change: Partial<LinkSettings['exe']>) => on_change({ ...links, exe: { ...links.exe, ...change } })
   const set_rule = (id: string, change: Partial<LinkRule>) =>
     on_change({ ...links, rules: links.rules.map(r => r.id === id ? { ...r, ...change } : r) })
   const move_rule = (index: number, delta: number) => {
@@ -70,8 +72,8 @@ export function LinkSettingsPage({ settings, on_change, on_extensions, on_browse
 
   return (
     <>
-      <h2>웹 주소</h2>
-      <p className="muted link-hint">정규식으로 링크 모양을 바꿀 수 있습니다.</p>
+      <h2>웹·폴더·실행 파일</h2>
+      <p className="muted link-hint">웹 주소는 정규식으로, 실행 파일은 확장자 목록으로 찾습니다. 이 줄들은 아래 파일 규칙보다 먼저 적용됩니다.</p>
       <div className="card link-card">
         <div className="link-line">
           <span className="link-label">웹 주소</span>
@@ -92,6 +94,18 @@ export function LinkSettingsPage({ settings, on_change, on_extensions, on_browse
           <span className="link-icon" />
         </div>
         {links.folder.action === 'user' && <ProgramRow testid="edit-link-folder-program" value={links.folder.program} on_change={program => set_folder({ program })} on_browse={on_browse} />}
+      </div>
+      <div className="card link-card">
+        <div className="link-line">
+          <span className="link-label">실행 파일</span>
+          <PatternInput testid="edit-link-exe-pattern" value={links.exe.pattern} placeholder="예: *.exe, *.bat" on_commit={pattern => set_exe({ pattern })} />
+          <select disabled><option>파일 이름</option></select>
+          <select data-testid="pick-link-exe-action" value={links.exe.action} onChange={e => set_exe({ action: e.target.value as LinkExeAction })}>
+            {link_exe_actions.map(a => <option key={a} value={a}>{exe_labels[a]}</option>)}
+          </select>
+          <button className="secondary link-icon" data-testid="reset-link-exe-pattern" title="기본 확장자로 되돌리기"
+            disabled={links.exe.pattern === exe_pattern_default} onClick={() => set_exe({ pattern: exe_pattern_default })}><Undo2 size={15} /></button>
+        </div>
       </div>
 
       <h2>파일 경로</h2>

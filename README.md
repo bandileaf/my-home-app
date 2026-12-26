@@ -295,11 +295,13 @@ JSON 파일을 창에 끌어다 놓거나 `family_terminal.exe 파일.json` 으�
 
 | 키 | 값 | 기본값 | 설명 |
 |----|----|--------|------|
-| `trigger` | `click` \| `ctrl` \| `alt` | `click` | 링크를 여는 방법(클릭, Ctrl+클릭, Alt+클릭). 웹 주소와 파일 경로에 모두 적용 |
+| `trigger` | `click` \| `ctrl` \| `alt` | `ctrl` | 링크를 여는 방법(클릭, Ctrl+클릭, Alt+클릭). 웹 주소와 파일 경로에 모두 적용 |
 | `web.pattern` | `string` | `https?://[^\s"'<>)]+` | 웹 주소를 찾는 정규식 (대소문자 구분 안 함). 잘못된 정규식은 저장되지 않는다 |
 | `web.action` | `system` \| `user` \| `none` | `system` | 웹 주소 동작. `system` 은 기본 브라우저 |
 | `web.program` | `string` | `""` | `action` 이 `user` 일 때 실행할 명령줄 |
 | `folder.action`, `folder.program` | 위와 같음 | `none` | 경로가 폴더일 때의 동작 |
+| `exe.pattern` | `string` | `*.exe, *.bat, *.cmd, *.com, *.ps1, *.msi, *.vbs, *.js, *.scr, *.lnk` | 실행 파일 확장자 패턴(파일 이름 모드, 쉼표로 구분). 이 줄은 `rules` 보다 먼저 적용된다 |
+| `exe.action` | `system` \| `confirm` \| `none` | `none` | 실행 파일 동작. `none` 은 링크로 만들지 않고(`rules` 에 맞아도), `confirm` 은 경로를 보여 주는 확인창에서 `실행` 을 눌러야 열며, `system` 은 확인 없이 연다 |
 | `rules` | `{ id, name, pattern, mode, action, program }[]` | 마크다운·JSON·이미지·로그 | 파일 규칙 목록. 위쪽 규칙이 먼저 적용된다 |
 
 규칙 항목: `mode` 가 `name` 이면 `pattern` 은 쉼표로 구분한 파일 이름 패턴(`*.md, *.ts`, `*` 는 아무 글자, `?` 는 한 글자)이고, `regex` 이면 줄번호가 붙은 글자까지 포함한 전체 경로에 정규식을 적용한다(대소문자 구분 안 함). `action` 은 `system`(Windows 기본 프로그램), `self`(자체 실행), `user`(`program` 의 명령줄), `none`(링크로 만들지 않음). `self` 는 클릭한 터미널 창에 새 탭으로 열며, 마크다운 확장자 목록은 보기 탭으로, 그 밖은 편집 탭으로 연다(편집 탭은 JSON 확장자 목록에 있는 파일만 열린다). `id` 가 `markdown`·`json` 인 규칙의 `pattern` 은 저장하지 않고 `profiles.markdown.extensions`·`profiles.json.extensions` 목록을 그대로 쓴다(여기서 고치면 그 목록이 바뀐다). `program` 에서 `%1` 은 클릭한 경로로 바뀌고, `%1` 이 없으면 경로를 맨 뒤 인수로 붙인다.

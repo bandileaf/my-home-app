@@ -68,21 +68,26 @@ export type LinkTrigger = 'click' | 'ctrl' | 'alt'
 export type LinkAction = 'system' | 'self' | 'user' | 'none'
 export type LinkMode = 'name' | 'regex'
 export type LinkTarget = { action: LinkAction; program: string }
+export type LinkExeAction = 'system' | 'confirm' | 'none'
 export type LinkRule = LinkTarget & { id: string; name: string; pattern: string; mode: LinkMode }
 export type LinkSettings = {
   trigger: LinkTrigger
   web: LinkTarget & { pattern: string }
   folder: LinkTarget
+  exe: { pattern: string; action: LinkExeAction }
   rules: LinkRule[]
 }
 export const link_triggers: LinkTrigger[] = ['click', 'ctrl', 'alt']
+export const link_exe_actions: LinkExeAction[] = ['system', 'confirm', 'none']
+export const exe_pattern_default = '*.exe, *.bat, *.cmd, *.com, *.ps1, *.msi, *.vbs, *.js, *.scr, *.lnk'
 export const web_pattern_default = String.raw`https?://[^\s"'<>)]+`
 const link_rule = (id: string, name: string, pattern: string, mode: LinkMode, action: LinkAction): LinkRule =>
   ({ id, name, pattern, mode, action, program: '' })
 export const default_links: LinkSettings = {
-  trigger: 'click',
+  trigger: 'ctrl',
   web: { pattern: web_pattern_default, action: 'system', program: '' },
   folder: { action: 'none', program: '' },
+  exe: { pattern: exe_pattern_default, action: 'none' },
   rules: [
     link_rule(markdown_id, '마크다운', '', 'name', 'self'),
     link_rule(json_id, 'JSON', '', 'name', 'self'),
@@ -241,11 +246,16 @@ export function normalize_links(raw: unknown): LinkSettings {
   const r = as_record(raw)
   const d = default_links
   const web = as_record(r.web)
+  const exe = as_record(r.exe)
   const pattern = typeof web.pattern === 'string' && web.pattern && is_valid_regex(web.pattern) ? web.pattern : d.web.pattern
   return {
     trigger: link_triggers.find(t => t === r.trigger) ?? d.trigger,
     web: { pattern, ...normalize_link_target(web, d.web, link_target_actions) },
     folder: normalize_link_target(r.folder, d.folder, link_target_actions),
+    exe: {
+      pattern: typeof exe.pattern === 'string' && exe.pattern.trim() ? exe.pattern : d.exe.pattern,
+      action: link_exe_actions.find(a => a === exe.action) ?? d.exe.action,
+    },
     rules: normalize_link_rules(r.rules),
   }
 }

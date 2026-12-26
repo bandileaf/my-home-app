@@ -1,6 +1,6 @@
 import {
   is_valid_regex, json_extensions_default, json_id, markdown_extensions_default, markdown_id, web_pattern_default,
-  type LinkRule, type LinkSettings, type LinkTarget, type LinkTrigger, type Settings,
+  type LinkExeAction, type LinkRule, type LinkSettings, type LinkTarget, type LinkTrigger, type Settings,
 } from '../settings'
 
 export type CompiledRule = { rule: LinkRule; test: (text: string, file: string) => boolean }
@@ -9,6 +9,7 @@ export type ResolvedLinks = {
   trigger: LinkTrigger
   web: LinkTarget & { regex: RegExp }
   folder: LinkTarget
+  exe: { action: LinkExeAction; test: (file: string) => boolean }
   rules: CompiledRule[]
 }
 
@@ -33,6 +34,11 @@ function build_name_matchers(pattern: string): RegExp[] {
   })
 }
 
+export function compile_name_test(pattern: string): (file: string) => boolean {
+  const matchers = build_name_matchers(pattern)
+  return file => matchers.some(m => m.test(file))
+}
+
 function compile_rule(rule: LinkRule, pattern: string): CompiledRule | null {
   if (!pattern.trim() || rule.action === 'none') return null
   if (rule.mode === 'regex') {
@@ -40,8 +46,8 @@ function compile_rule(rule: LinkRule, pattern: string): CompiledRule | null {
     const regex = new RegExp(pattern, 'i')
     return { rule, test: text => regex.test(text) }
   }
-  const matchers = build_name_matchers(pattern)
-  return { rule, test: (_text, file) => matchers.some(m => m.test(file)) }
+  const test_name = compile_name_test(pattern)
+  return { rule, test: (_text, file) => test_name(file) }
 }
 
 export function resolve_links(settings: Settings): ResolvedLinks {
@@ -51,6 +57,7 @@ export function resolve_links(settings: Settings): ResolvedLinks {
     trigger: links.trigger,
     web: { action: links.web.action, program: links.web.program, regex: new RegExp(web_source, 'gi') },
     folder: links.folder,
+    exe: { action: links.exe.action, test: compile_name_test(links.exe.pattern) },
     rules: links.rules.flatMap(rule => compile_rule(rule, read_rule_pattern(rule, settings)) ?? []),
   }
 }

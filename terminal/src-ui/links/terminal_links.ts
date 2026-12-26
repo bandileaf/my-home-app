@@ -10,13 +10,15 @@ export type LinkActions = {
   open_path: (path: string) => Promise<void>
   open_with: (program: string, target: string) => Promise<void>
   open_self: (path: string, at?: FilePosition) => void
+  confirm_open: (path: string) => Promise<boolean>
   on_error: (text: string) => void
 }
 
 type Cell = { x: number; y: number; width: number }
 type Line = { text: string; cells: Cell[] }
 type Candidate = { start: number; end: number; text: string; path: string; at?: FilePosition }
-type Hit = { start: number; end: number; text: string; path: string | null; at?: FilePosition; action: LinkAction; program: string }
+type HitAction = LinkAction | 'confirm'
+type Hit = { start: number; end: number; text: string; path: string | null; at?: FilePosition; action: HitAction; program: string }
 
 const kind_file = 1
 const kind_dir = 2
@@ -100,7 +102,9 @@ function classify_hit(candidate: Candidate, kind: number, links: ResolvedLinks):
     const target = links.folder
     return target.action === 'none' ? null : { ...base, action: target.action, program: target.program }
   }
-  const rule = find_link_rule(links.rules, candidate.text, file_name(candidate.path))
+  const file = file_name(candidate.path)
+  if (links.exe.test(file)) return links.exe.action === 'none' ? null : { ...base, action: links.exe.action, program: '' }
+  const rule = find_link_rule(links.rules, candidate.text, file)
   return rule ? { ...base, action: rule.action, program: rule.program } : null
 }
 
@@ -145,6 +149,7 @@ async function find_links(text: string, links: ResolvedLinks, read_kinds: LinkAc
 async function run_link(hit: Hit, actions: LinkActions): Promise<void> {
   try {
     if (hit.action === 'self' && hit.path) actions.open_self(hit.path, hit.at)
+    else if (hit.action === 'confirm' && hit.path) { if (await actions.confirm_open(hit.path)) await actions.open_path(hit.path) }
     else if (hit.action === 'user') await actions.open_with(hit.program, hit.path ?? hit.text)
     else if (hit.path === null) await actions.open_url(hit.text)
     else await actions.open_path(hit.path)
