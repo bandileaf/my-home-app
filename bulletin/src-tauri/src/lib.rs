@@ -15,7 +15,7 @@ use tauri::menu::{Menu, MenuItem};
 
 pub use state::{AppState, TestHandle};
 use core::{system::{self}, window::{WindowState, sep}, notify::{self, PendingEvents}, scheduler::{self}};
-use startup::{quit_app_gracefully, init_app_session, save_window_size, ping_supabase_loop};
+use startup::{quit_app_gracefully, init_app_session, ping_supabase_loop};
 use control::serve_control_http;
 use test_control::serve_test_control_http;
 
@@ -166,7 +166,7 @@ pub fn run() {
 
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("family_bulletin")
-                .inner_size(800.0, 600.0)
+                .inner_size(1130.0, 760.0)
                 .decorations(false)
                 .visible(false)
                 .data_directory(webview_data_dir)
@@ -179,12 +179,6 @@ pub fn run() {
                     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
                         state_win.log(&sep("TO TRAY", '='));
-                        if let Ok(size) = w2.inner_size() {
-                            let state = state_win.clone();
-                            tauri::async_runtime::spawn(async move {
-                                save_window_size(&state, size.width, size.height).await;
-                            });
-                        }
                         let _ = w2.hide();
                         state_win.window.set_visible(false);
                     }

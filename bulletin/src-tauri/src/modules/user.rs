@@ -22,8 +22,6 @@ pub struct UserSession {
     pub user_id: String,
     pub alias: Option<String>,
     pub avatar: Option<String>,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
 }
 
 pub async fn upsert_user(
@@ -43,8 +41,6 @@ pub async fn upsert_user(
         let alias = row["alias"].as_str().map(String::from);
         let avatar = row["avatar"].as_str().map(String::from);
         let mut app_info = row["app_info"].clone();
-        let width  = app_info["width"].as_u64().map(|v| v as u32);
-        let height = app_info["height"].as_u64().map(|v| v as u32);
         if let Some(v) = version {
             app_info["version"] = json!(v);
         }
@@ -52,7 +48,7 @@ pub async fn upsert_user(
             "hostname": hostname, "ip": ip,
             "is_online": true, "last_seen": now, "app_info": app_info,
         })).await?;
-        return Ok(UserSession { user_id, alias, avatar, width, height });
+        return Ok(UserSession { user_id, alias, avatar });
     }
 
     let user_id = Uuid::new_v4().to_string();
@@ -63,7 +59,7 @@ pub async fn upsert_user(
         "device_id": device_id, "is_online": true,
         "app_info": app_info, "last_seen": now, "created_at": now,
     })).await?;
-    Ok(UserSession { user_id, alias: None, avatar: None, width: None, height: None })
+    Ok(UserSession { user_id, alias: None, avatar: None })
 }
 
 pub async fn list_users(db: &DbClient) -> Result<Vec<UserProfile>, String> {
@@ -88,13 +84,5 @@ pub async fn save_avatar(db: &DbClient, user_id: &str, avatar: Option<&str>) -> 
 
 pub async fn set_offline(db: &DbClient, user_id: &str) -> Result<(), String> {
     db.update("users", &format!("id=eq.{}", user_id), json!({ "is_online": false })).await
-}
-
-pub async fn save_window_bounds(db: &DbClient, user_id: &str, width: u32, height: u32) -> Result<(), String> {
-    let existing = db.select_one("users", &format!("id=eq.{}&select=app_info", user_id)).await?;
-    let mut app_info = existing.and_then(|r| Some(r["app_info"].clone())).unwrap_or(json!({}));
-    app_info["width"]  = json!(width);
-    app_info["height"] = json!(height);
-    db.update("users", &format!("id=eq.{}", user_id), json!({ "app_info": app_info })).await
 }
 

@@ -1,30 +1,16 @@
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use crate::state::AppState;
 use crate::core::{db::DbClient, system::{self}, update};
 use crate::modules::user;
 
 pub async fn quit_app_gracefully(app: AppHandle, state: Arc<AppState>) {
-    if let Some(w) = app.get_webview_window("main") {
-        if let Ok(size) = w.inner_size() {
-            save_window_size(&state, size.width, size.height).await;
-        }
-    }
     let guard = state.db.lock().await;
     let session_guard = state.session.lock().await;
     if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
         let _ = user::set_offline(db, &session.user_id).await;
     }
     app.exit(0);
-}
-
-pub async fn save_window_size(state: &Arc<AppState>, width: u32, height: u32) {
-    let guard = state.db.lock().await;
-    let session_guard = state.session.lock().await;
-    if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
-        let _ = user::save_window_bounds(db, &session.user_id, width, height).await;
-        state.log(&format!("win: bounds saved {}x{}", width, height));
-    }
 }
 
 pub const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(4 * 60 * 60);
@@ -103,12 +89,6 @@ pub async fn init_app_session(state: Arc<AppState>, app: AppHandle) {
     match session_result {
         Some(session) => {
             state.log(&format!("user upsert 완료. userId={} alias={}", session.user_id, session.alias.as_deref().unwrap_or("null")));
-            if let (Some(w), Some(win)) = (session.width, app.get_webview_window("main")) {
-                if let Some(h) = session.height {
-                    let _ = win.set_size(tauri::Size::Physical(tauri::PhysicalSize { width: w, height: h }));
-                    state.log(&format!("win: restore size {}x{}", w, h));
-                }
-            }
             *state.session.lock().await = Some(session);
         }
         None => {
