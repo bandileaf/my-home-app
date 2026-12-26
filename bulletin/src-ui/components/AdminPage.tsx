@@ -211,7 +211,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
                       )}
                     </div>
                   </div>
-                  {is_settings_loaded && settings_text.trim().length > 0 && (
+                  {is_settings_loaded && (
                     <div className="admin-settings-panel">
                       <div className="admin-settings-label">
                         {settings_from ? `${settings_from} 설정` : '설정'}
