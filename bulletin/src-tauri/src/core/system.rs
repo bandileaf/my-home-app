@@ -26,10 +26,22 @@ pub struct Settings {
     pub supabase_web_url: String,
     #[serde(rename = "hub.supabase.web.key", default)]
     pub supabase_web_key: String,
+    #[serde(rename = "hub.bulletin.port", default = "default_port")]
+    pub port: u16,
+    #[serde(rename = "hub.bulletin.bind", default = "default_bind")]
+    pub bind: String,
+    #[serde(rename = "hub.bulletin.scan-prefix", default)]
+    pub scan_prefix: String,
 }
 
 fn bool_true() -> bool { true }
 fn default_bg_poll_min() -> u64 { 10 }
+fn default_port() -> u16 { 61799 }
+fn default_bind() -> String { "0.0.0.0".to_string() }
+
+pub fn default_settings() -> Settings {
+    serde_json::from_str("{}").unwrap_or_default()
+}
 
 pub fn read_settings(path: &str) -> Option<Settings> {
     let content = fs::read_to_string(path).ok()?;

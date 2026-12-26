@@ -72,14 +72,14 @@ pub async fn send_message(db: &DbClient, user_id: &str, text: &str) -> Result<()
     })).await
 }
 
-pub async fn notify_chat_to_all(db: &DbClient, sender: &str, text: &str) {
+pub async fn notify_chat_to_all(db: &DbClient, port: u16, sender: &str, text: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
     for row in &rows {
         let Some(ip) = row["ip"].as_str() else { continue };
         let (ip, sender, text) = (ip.to_string(), sender.to_string(), text.to_string());
         handles.push(tokio::spawn(async move {
-            let _ = admin::send_chat(&ip, &sender, &text).await;
+            let _ = admin::send_chat(&ip, port, &sender, &text).await;
         }));
     }
     for h in handles { let _ = h.await; }

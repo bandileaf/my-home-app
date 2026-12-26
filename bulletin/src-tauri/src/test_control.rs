@@ -10,11 +10,11 @@ pub async fn serve_test_control_http(state: Arc<AppState>, app: AppHandle) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    let listener = match TcpListener::bind("127.0.0.1:61811").await {
+    let listener = match TcpListener::bind(format!("127.0.0.1:{}", state.port + 12)).await {
         Ok(l) => l,
         Err(e) => { state.log(&format!("test-control: bind error: {}", e)); return; }
     };
-    state.log("test-control: listening on 127.0.0.1:61811");
+    state.log(&format!("test-control: listening on 127.0.0.1:{}", state.port + 12));
 
     loop {
         let (mut stream, _) = match listener.accept().await {

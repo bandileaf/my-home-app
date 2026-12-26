@@ -324,7 +324,7 @@ pub async fn send_message(db: &DbClient, room_id: &str, user_id: &str, text: &st
     })).await
 }
 
-pub async fn ping_room_participants(db: &DbClient, room_id: &str, my_id: &str) {
+pub async fn ping_room_participants(db: &DbClient, port: u16, room_id: &str, my_id: &str) {
     let Ok(Some(room)) = get_room(db, room_id).await else { return };
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
@@ -334,7 +334,7 @@ pub async fn ping_room_participants(db: &DbClient, room_id: &str, my_id: &str) {
         let Some(ip) = row["ip"].as_str() else { continue };
         let ip = ip.to_string();
         handles.push(tokio::spawn(async move {
-            let _ = admin::send_game_ping(&ip).await;
+            let _ = admin::send_game_ping(&ip, port).await;
         }));
     }
     for h in handles { let _ = h.await; }
@@ -347,7 +347,7 @@ pub async fn reset(db: &DbClient) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn ping_all_online_users(db: &DbClient, my_id: &str) {
+pub async fn ping_all_online_users(db: &DbClient, port: u16, my_id: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
     for row in &rows {
@@ -355,7 +355,7 @@ pub async fn ping_all_online_users(db: &DbClient, my_id: &str) {
         let Some(ip) = row["ip"].as_str() else { continue };
         let ip = ip.to_string();
         handles.push(tokio::spawn(async move {
-            let _ = admin::send_game_ping(&ip).await;
+            let _ = admin::send_game_ping(&ip, port).await;
         }));
     }
     for h in handles { let _ = h.await; }

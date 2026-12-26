@@ -7,11 +7,11 @@ pub async fn serve_control_http(state: Arc<AppState>, app: AppHandle) {
     use tokio::net::TcpListener;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    let listener = match TcpListener::bind("0.0.0.0:61799").await {
+    let listener = match TcpListener::bind(format!("{}:{}", state.bind, state.port)).await {
         Ok(l) => l,
         Err(e) => { state.log(&format!("control: bind error: {}", e)); return; }
     };
-    state.log("control: listening on :61799");
+    state.log(&format!("control: listening on {}:{}", state.bind, state.port));
 
     loop {
         match listener.accept().await {

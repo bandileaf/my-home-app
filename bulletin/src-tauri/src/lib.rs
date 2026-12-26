@@ -80,10 +80,14 @@ pub fn run() {
     let (notify_queue, notify_rx) = notify::create();
     let sched = scheduler::create(log_path.clone());
 
+    let net = system::read_settings(&settings_path).unwrap_or_else(system::default_settings);
     let state = Arc::new(AppState {
         settings_path,
         log_path,
         device_id,
+        port: net.port,
+        bind: net.bind,
+        scan_prefix: net.scan_prefix,
         hostname,
         db: Mutex::new(None),
         db_error: Mutex::new(None),

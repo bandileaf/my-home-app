@@ -8,7 +8,7 @@ pub fn spawn_liar_ping(state: &State<'_, Arc<AppState>>, room_id: String, user_i
     tauri::async_runtime::spawn(async move {
         let db = state2.db.lock().await.clone();
         if let Some(db) = db {
-            liar::ping_room_participants(&db, &room_id, &user_id).await;
+            liar::ping_room_participants(&db, state2.port, &room_id, &user_id).await;
         }
     });
 }
@@ -114,7 +114,7 @@ pub async fn reset_liar_game(state: State<'_, Arc<AppState>>) -> Result<(), Stri
     tauri::async_runtime::spawn(async move {
         let db = state2.db.lock().await.clone();
         if let Some(db) = db {
-            liar::ping_all_online_users(&db, &user_id).await;
+            liar::ping_all_online_users(&db, state2.port, &user_id).await;
         }
     });
     Ok(())

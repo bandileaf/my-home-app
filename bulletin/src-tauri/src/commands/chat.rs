@@ -16,7 +16,7 @@ pub async fn notify_online_users_chat(state: &Arc<AppState>, text: &str) {
         .unwrap_or_else(|| state.hostname.clone());
     let db = state.db.lock().await.clone();
     if let Some(db) = db {
-        chat::notify_chat_to_all(&db, &sender, text).await;
+        chat::notify_chat_to_all(&db, state.port, &sender, text).await;
     }
 }
 

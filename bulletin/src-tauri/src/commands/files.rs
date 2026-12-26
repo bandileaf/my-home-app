@@ -103,7 +103,7 @@ pub async fn download_shared_file(state: State<'_, Arc<AppState>>, app: AppHandl
         .build()
         .map_err(|e| e.to_string())?;
 
-    let url = format!("http://{}:61799/chat-file/{}", ip, file_id);
+    let url = format!("http://{}:{}/chat-file/{}", ip, state.port, file_id);
     let resp = client.get(&url).send().await.map_err(|e| {
         if e.is_connect() || e.is_timeout() {
             "상대방 기기에 연결할 수 없습니다 (꺼져있거나 네트워크가 다름)".to_string()
