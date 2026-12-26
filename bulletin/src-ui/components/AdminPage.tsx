@@ -122,6 +122,7 @@ export function AdminPage({ users }: { users: UserProfile[] }) {
       const parsed = JSON.parse(settings_by_ip[ip]?.text ?? '')
       set_button_state(key, 'loading')
       await invoke('send_client_settings', { ip, body: parsed })
+      close_settings_editor(ip)
       set_button_state(key, 'ok')
     } catch (e) {
       update_settings_editor(ip, { error: String(e) })
