@@ -71,6 +71,21 @@ impl DbClient {
         Ok(())
     }
 
+    pub async fn update_if(&self, table: &str, filter: &str, body: Value) -> Result<bool, String> {
+        let url = format!("{}?{}", self.base(table), filter);
+        let resp = self.client.patch(&url)
+            .headers(self.headers())
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .json(&body)
+            .send().await.map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            return Err(format!("update {}: {}", table, resp.text().await.unwrap_or_default()));
+        }
+        let rows: Vec<Value> = resp.json().await.map_err(|e| e.to_string())?;
+        Ok(!rows.is_empty())
+    }
+
     pub async fn delete(&self, table: &str, filter: &str) -> Result<(), String> {
         let url = format!("{}?{}", self.base(table), filter);
         let resp = self.client.delete(&url)

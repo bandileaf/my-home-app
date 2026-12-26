@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use tauri::State;
 use crate::state::AppState;
-use crate::modules::{chat, games};
+use crate::modules::chat;
 
 #[tauri::command]
 pub async fn list_chat_messages(state: State<'_, Arc<AppState>>) -> Result<Vec<chat::ChatMessage>, String> {
@@ -26,9 +26,6 @@ pub async fn send_chat_message(state: State<'_, Arc<AppState>>, text: String) ->
     {
         let guard = state.db.lock().await;
         let db = guard.as_ref().ok_or("no db")?;
-        if games::is_chat_blocked(db, &user_id).await {
-            return Err("라이어 게임에서 라이어를 찾지 못해 채팅이 제한되었습니다".to_string());
-        }
         chat::send_message(db, &user_id, &text).await?;
     }
     let state2 = state.inner().clone();

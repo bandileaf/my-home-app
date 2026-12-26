@@ -8,6 +8,7 @@ pub async fn quit_app_gracefully(app: AppHandle, state: Arc<AppState>) {
     let guard = state.db.lock().await;
     let session_guard = state.session.lock().await;
     if let (Some(db), Some(session)) = (guard.as_ref(), session_guard.as_ref()) {
+        let _ = crate::modules::games::liar::leave_room(db, &session.user_id).await;
         let _ = user::set_offline(db, &session.user_id).await;
     }
     app.exit(0);

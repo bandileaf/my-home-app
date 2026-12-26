@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::chat::notify_online_users_chat;
 use tauri::{AppHandle, Emitter, State};
 use crate::state::AppState;
-use crate::modules::{notice, chat, games};
+use crate::modules::{notice, chat};
 use crate::core::system::get_now_ms;
 
 #[tauri::command]
@@ -19,9 +19,6 @@ pub async fn share_chat_file(state: State<'_, Arc<AppState>>, path: String) -> R
     {
         let guard = state.db.lock().await;
         let db = guard.as_ref().ok_or("no db")?;
-        if games::is_chat_blocked(db, &user_id).await {
-            return Err("라이어 게임에서 라이어를 찾지 못해 채팅이 제한되었습니다".to_string());
-        }
         chat::send_message(db, &user_id, &text).await?;
     }
     let state2 = state.inner().clone();

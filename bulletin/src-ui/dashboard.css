@@ -1251,3 +1251,5 @@ body {
 
 .liar-vote-submit-btn { width: 100%; margin-top: 12px; }
 
+.liar-result-win { color: #d83a63; font-weight: 700; font-size: 15px; text-align: center; padding: 12px 4px; }
+.liar-result-lose { color: var(--text-faint); font-weight: 700; font-size: 15px; text-align: center; padding: 12px 4px; }

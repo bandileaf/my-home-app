@@ -23,14 +23,13 @@ export interface Notice {
 
 export interface LiarParticipant {
   userId: string
-  joinedAt: number
-  ready: boolean
+  inRound: boolean
 }
 
 export interface LiarVote {
   userId: string
   targetUserId: string
-  votedAt: number
+  confirmed: boolean
 }
 
 export interface LiarMessage {
@@ -42,15 +41,16 @@ export interface LiarMessage {
 
 export interface LiarRoomView {
   id: string
-  phase: 'waiting' | 'playing' | 'voting' | 'ended'
+  phase: 'waiting' | 'playing' | 'ended'
   participants: LiarParticipant[]
+  isPlayer: boolean
   yourRole: 'liar' | 'citizen' | null
   word: string | null
   liarUserId: string | null
   votes: LiarVote[]
   result: 'citizens_win' | 'liar_win' | null
-  mutedUserIds: string[]
-  createdAt: number
+  canStart: boolean
+  minPlayers: number
   updatedAt: number
 }
 

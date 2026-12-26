@@ -1,45 +1,16 @@
-use rand::seq::SliceRandom;
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use rand::Rng;
+use serde::Serialize;
+use serde_json::json;
 use uuid::Uuid;
 use crate::core::db::DbClient;
-use super::super::admin;
 use crate::core::system::{get_now_ms, read_str_field};
+use super::super::admin;
+use super::liar_rules::{self as rules, LeaveOutcome, Room, RoomView, ROOM_ID};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LiarParticipant {
-    #[serde(rename = "userId")]
-    pub user_id: String,
-    #[serde(rename = "joinedAt")]
-    pub joined_at: i64,
-    pub ready: bool,
-}
+const MAX_ATTEMPTS: usize = 12;
+const MAX_MESSAGE_CHARS: usize = 500;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LiarVote {
-    #[serde(rename = "userId")]
-    pub user_id: String,
-    #[serde(rename = "targetUserId")]
-    pub target_user_id: String,
-    #[serde(rename = "votedAt")]
-    pub voted_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LiarRoom {
-    pub id: String,
-    pub phase: String,
-    pub participants: Vec<LiarParticipant>,
-    pub word: Option<String>,
-    pub liar_user_id: Option<String>,
-    pub votes: Vec<LiarVote>,
-    pub result: Option<String>,
-    pub muted_user_ids: Vec<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct LiarMessage {
     pub id: String,
     #[serde(rename = "userId")]
@@ -49,309 +20,147 @@ pub struct LiarMessage {
     pub created_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LiarRoomView {
-    pub id: String,
-    pub phase: String,
-    pub participants: Vec<LiarParticipant>,
-    #[serde(rename = "yourRole")]
-    pub your_role: Option<String>,
-    pub word: Option<String>,
-    #[serde(rename = "liarUserId")]
-    pub liar_user_id: Option<String>,
-    pub votes: Vec<LiarVote>,
-    pub result: Option<String>,
-    #[serde(rename = "mutedUserIds")]
-    pub muted_user_ids: Vec<String>,
-    #[serde(rename = "createdAt")]
-    pub created_at: i64,
-    #[serde(rename = "updatedAt")]
-    pub updated_at: i64,
+pub fn build_room_view(room: &Room, my_id: &str) -> RoomView {
+    rules::build_view(room, my_id)
 }
 
-fn parse_participants(v: &Value) -> Vec<LiarParticipant> {
-    v.as_array().map(|arr| arr.iter().map(|r| LiarParticipant {
-        user_id: read_str_field(r, "user_id"),
-        joined_at: r["joined_at"].as_i64().unwrap_or(0),
-        ready: r["ready"].as_bool().unwrap_or(false),
-    }).collect()).unwrap_or_default()
+pub async fn get_room(db: &DbClient) -> Result<Option<Room>, String> {
+    let row = db.select_one("game_liar_rooms", &format!("id=eq.{}", ROOM_ID)).await?;
+    Ok(row.map(|r| rules::parse_room(&r)))
 }
 
-fn parse_votes(v: &Value) -> Vec<LiarVote> {
-    v.as_array().map(|arr| arr.iter().map(|r| LiarVote {
-        user_id: read_str_field(r, "user_id"),
-        target_user_id: read_str_field(r, "target_user_id"),
-        voted_at: r["voted_at"].as_i64().unwrap_or(0),
-    }).collect()).unwrap_or_default()
+async fn delete_messages(db: &DbClient) {
+    let _ = db.delete("game_liar_messages", &format!("room_id=eq.{}", ROOM_ID)).await;
 }
 
-fn parse_muted(v: &Value) -> Vec<String> {
-    v.as_array().map(|arr| arr.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
-}
-
-fn parse_room(r: &Value) -> LiarRoom {
-    LiarRoom {
-        id: read_str_field(r, "id"),
-        phase: read_str_field(r, "phase"),
-        participants: parse_participants(&r["participants"]),
-        word: r["word"].as_str().map(String::from),
-        liar_user_id: r["liar_user_id"].as_str().map(String::from),
-        votes: parse_votes(&r["votes"]),
-        result: r["result"].as_str().map(String::from),
-        muted_user_ids: parse_muted(&r["muted_user_ids"]),
-        created_at: r["created_at"].as_i64().unwrap_or(0),
-        updated_at: r["updated_at"].as_i64().unwrap_or(0),
+async fn mutate_room<T>(db: &DbClient, mut change: impl FnMut(&mut Room) -> Result<(bool, T), String>) -> Result<(Room, bool, T), String> {
+    for attempt in 0..MAX_ATTEMPTS {
+        let mut room = get_room(db).await?.ok_or("방이 없습니다. 게임 화면에 다시 들어와 주세요")?;
+        let read_at = room.updated_at;
+        let (changed, out) = change(&mut room)?;
+        if !changed { return Ok((room, false, out)); }
+        let filter = format!("id=eq.{}&updated_at=eq.{}", ROOM_ID, read_at);
+        if db.update_if("game_liar_rooms", &filter, rules::room_body(&room)).await? {
+            return Ok((room, true, out));
+        }
+        let jitter = rand::thread_rng().gen_range(5..40) * (attempt as u64 + 1);
+        tokio::time::sleep(std::time::Duration::from_millis(jitter)).await;
     }
+    Err("동시에 너무 많은 요청이 있어 실패했습니다. 다시 시도해 주세요".to_string())
 }
 
-fn participants_json(participants: &[LiarParticipant]) -> Vec<Value> {
-    participants.iter().map(|p| json!({ "user_id": p.user_id, "joined_at": p.joined_at, "ready": p.ready })).collect()
-}
-
-fn votes_json(votes: &[LiarVote]) -> Vec<Value> {
-    votes.iter().map(|v| json!({
-        "user_id": v.user_id, "target_user_id": v.target_user_id, "voted_at": v.voted_at,
-    })).collect()
-}
-
-pub fn build_room_view(room: &LiarRoom, my_id: &str) -> LiarRoomView {
-    let is_liar = room.liar_user_id.as_deref() == Some(my_id);
-
-    let your_role = if room.phase == "waiting" {
-        None
-    } else if is_liar {
-        Some("liar".to_string())
-    } else if room.participants.iter().any(|p| p.user_id == my_id) {
-        Some("citizen".to_string())
-    } else {
-        None
-    };
-
-    let word = match room.phase.as_str() {
-        "waiting" => None,
-        "ended"   => room.word.clone(),
-        _         => if is_liar { None } else { room.word.clone() },
-    };
-
-    let liar_user_id = if room.phase == "ended" { room.liar_user_id.clone() } else { None };
-
-    LiarRoomView {
-        id: room.id.clone(),
-        phase: room.phase.clone(),
-        participants: room.participants.clone(),
-        your_role,
-        word,
-        liar_user_id,
-        votes: room.votes.clone(),
-        result: room.result.clone(),
-        muted_user_ids: room.muted_user_ids.clone(),
-        created_at: room.created_at,
-        updated_at: room.updated_at,
-    }
-}
-
-pub async fn get_room(db: &DbClient, room_id: &str) -> Result<Option<LiarRoom>, String> {
-    let row = db.select_one("game_liar_rooms", &format!("id=eq.{}", room_id)).await?;
-    Ok(row.map(|r| parse_room(&r)))
-}
-
-pub async fn get_latest(db: &DbClient) -> Result<Option<LiarRoom>, String> {
-    let row = db.select_one("game_liar_rooms", "order=created_at.desc&limit=1").await?;
-    Ok(row.map(|r| parse_room(&r)))
-}
-
-async fn create_room(db: &DbClient, user_id: &str) -> Result<LiarRoom, String> {
-    let id = Uuid::new_v4().to_string();
-    let now = get_now_ms();
-    db.insert("game_liar_rooms", json!({
-        "id": id, "phase": "waiting",
-        "participants": vec![json!({ "user_id": user_id, "joined_at": now, "ready": false })],
-        "word": Value::Null, "liar_user_id": Value::Null,
-        "votes": Vec::<Value>::new(), "result": Value::Null,
-        "muted_user_ids": Vec::<Value>::new(),
-        "created_at": now, "updated_at": now,
-    })).await?;
-    get_room(db, &id).await?.ok_or_else(|| "room not found after create".to_string())
-}
-
-pub async fn join(db: &DbClient, user_id: &str) -> Result<LiarRoom, String> {
-    match get_latest(db).await? {
-        None => create_room(db, user_id).await,
-        Some(room) if room.phase == "ended" => create_room(db, user_id).await,
-        Some(room) if room.phase == "waiting" => {
-            if room.participants.iter().any(|p| p.user_id == user_id) {
+pub async fn join_room(db: &DbClient, user_id: &str) -> Result<Room, String> {
+    let mut last_err = String::new();
+    for _ in 0..4 {
+        match get_room(db).await? {
+            Some(_) => {
+                let uid = user_id.to_string();
+                let (room, _, _) = mutate_room(db, |room| Ok((rules::join_room(room, &uid, get_now_ms()), ()))).await?;
                 return Ok(room);
             }
-            let mut participants = room.participants.clone();
-            participants.push(LiarParticipant { user_id: user_id.to_string(), joined_at: get_now_ms(), ready: false });
-            db.update("game_liar_rooms", &format!("id=eq.{}", room.id), json!({
-                "participants": participants_json(&participants), "updated_at": get_now_ms(),
-            })).await?;
-            get_room(db, &room.id).await?.ok_or_else(|| "room not found after join".to_string())
+            None => {
+                let room = rules::create_room(user_id, get_now_ms());
+                match db.insert("game_liar_rooms", rules::room_insert_body(&room)).await {
+                    Ok(()) => return Ok(room),
+                    Err(e) => last_err = e,
+                }
+            }
         }
-        Some(room) => Ok(room),
     }
+    Err(last_err)
 }
 
-pub async fn leave(db: &DbClient, user_id: &str) -> Result<Option<LiarRoom>, String> {
-    let Some(room) = get_latest(db).await? else { return Ok(None) };
-    if room.phase != "waiting" { return Ok(None); }
-    if !room.participants.iter().any(|p| p.user_id == user_id) { return Ok(None); }
-    let remaining: Vec<LiarParticipant> = room.participants.into_iter().filter(|p| p.user_id != user_id).collect();
-    db.update("game_liar_rooms", &format!("id=eq.{}", room.id), json!({
-        "participants": participants_json(&remaining), "updated_at": get_now_ms(),
-    })).await?;
-    get_room(db, &room.id).await
-}
-
-pub async fn toggle_ready(db: &DbClient, room_id: &str, user_id: &str) -> Result<LiarRoom, String> {
-    let room = get_room(db, room_id).await?.ok_or("room not found")?;
-    if room.phase != "waiting" { return Err("이미 시작된 게임입니다".to_string()); }
-    if !room.participants.iter().any(|p| p.user_id == user_id) {
-        return Err("참가자가 아닙니다".to_string());
-    }
-
-    let participants: Vec<LiarParticipant> = room.participants.iter().map(|p| {
-        if p.user_id == user_id {
-            LiarParticipant { ready: !p.ready, ..p.clone() }
-        } else {
-            p.clone()
+pub async fn leave_room(db: &DbClient, user_id: &str) -> Result<Vec<String>, String> {
+    if get_room(db).await?.is_none() { return Ok(Vec::new()); }
+    let uid = user_id.to_string();
+    let result = mutate_room(db, |room| {
+        let outcome = rules::leave_room(room, &uid, get_now_ms());
+        Ok((outcome != LeaveOutcome::NotMember, outcome))
+    }).await;
+    let (room, changed, outcome) = match result {
+        Ok(v) => v,
+        Err(e) if e.starts_with("방이 없습니다") => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    if !changed { return Ok(Vec::new()); }
+    match outcome {
+        LeaveOutcome::Empty => {
+            let filter = format!("id=eq.{}&updated_at=eq.{}", ROOM_ID, room.updated_at);
+            let _ = db.delete("game_liar_rooms", &filter).await;
+            if get_room(db).await?.is_none() { delete_messages(db).await; }
         }
-    }).collect();
-
-    let all_ready = !participants.is_empty() && participants.iter().all(|p| p.ready);
-
-    let mut body = json!({ "participants": participants_json(&participants), "updated_at": get_now_ms() });
-
-    if all_ready {
-        let word_rows = db.select("game_liar_words", "select=word").await?;
-        let words: Vec<String> = word_rows.iter().filter_map(|r| r["word"].as_str().map(String::from)).collect();
-        if words.is_empty() {
-            return Err("등록된 제시어가 없습니다. game_liar_words 테이블에 단어를 추가해주세요".to_string());
-        }
-
-        let (word, liar_user_id) = {
-            let mut rng = rand::thread_rng();
-            let word = words.choose(&mut rng).cloned().unwrap_or_default();
-            let liar = participants.choose(&mut rng).ok_or("no participants")?;
-            (word, liar.user_id.clone())
-        };
-
-        body["phase"] = json!("playing");
-        body["word"] = json!(word);
-        body["liar_user_id"] = json!(liar_user_id);
+        LeaveOutcome::Reset => delete_messages(db).await,
+        _ => {}
     }
-
-    db.update("game_liar_rooms", &format!("id=eq.{}", room_id), body).await?;
-    get_room(db, room_id).await?.ok_or_else(|| "room not found after toggle_ready".to_string())
+    Ok(room.participants.iter().map(|p| p.user_id.clone()).collect())
 }
 
-pub async fn open_voting(db: &DbClient, room_id: &str) -> Result<LiarRoom, String> {
-    let room = get_room(db, room_id).await?.ok_or("room not found")?;
-    if room.phase != "playing" { return Err("게임 진행 중이 아닙니다".to_string()); }
-    db.update("game_liar_rooms", &format!("id=eq.{}", room_id), json!({
-        "phase": "voting", "votes": Vec::<Value>::new(), "updated_at": get_now_ms(),
-    })).await?;
-    get_room(db, room_id).await?.ok_or_else(|| "room not found after open_voting".to_string())
+pub async fn start_game(db: &DbClient, user_id: &str) -> Result<Room, String> {
+    let rows = db.select("game_liar_words", "select=word").await?;
+    let words: Vec<String> = rows.iter().filter_map(|r| r["word"].as_str().map(String::from)).collect();
+    if words.is_empty() {
+        return Err("등록된 제시어가 없습니다. game_liar_words 테이블에 단어를 추가해주세요".to_string());
+    }
+    let (word, pick) = {
+        let mut rng = rand::thread_rng();
+        (words[rng.gen_range(0..words.len())].clone(), rng.gen_range(0..1000usize))
+    };
+    let uid = user_id.to_string();
+    let (room, changed, _) = mutate_room(db, |room| Ok((rules::start_game(room, &uid, &word, pick, get_now_ms())?, ()))).await?;
+    if changed { delete_messages(db).await; }
+    Ok(room)
 }
 
-pub async fn cast_vote(db: &DbClient, room_id: &str, user_id: &str, target_user_id: &str) -> Result<LiarRoom, String> {
-    let room = get_room(db, room_id).await?.ok_or("room not found")?;
-    if room.phase != "voting" { return Err("투표 중이 아닙니다".to_string()); }
-    if !room.participants.iter().any(|p| p.user_id == user_id) {
-        return Err("참가자가 아닙니다".to_string());
-    }
-
-    let mut votes: Vec<LiarVote> = room.votes.into_iter().filter(|v| v.user_id != user_id).collect();
-    votes.push(LiarVote { user_id: user_id.to_string(), target_user_id: target_user_id.to_string(), voted_at: get_now_ms() });
-
-    let mut body = json!({ "votes": votes_json(&votes), "updated_at": get_now_ms() });
-
-    if votes.len() >= room.participants.len() {
-        let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-        for v in &votes {
-            *counts.entry(v.target_user_id.clone()).or_insert(0) += 1;
-        }
-        let max = counts.values().copied().max().unwrap_or(0);
-        let top: Vec<&String> = counts.iter().filter(|(_, &c)| c == max).map(|(k, _)| k).collect();
-        let liar_id = room.liar_user_id.clone().unwrap_or_default();
-        let found = top.len() == 1 && top[0] == &liar_id;
-
-        let muted: Vec<String> = if found {
-            vec![]
-        } else {
-            votes.iter().filter(|v| v.target_user_id != liar_id).map(|v| v.user_id.clone()).collect()
-        };
-
-        body["phase"] = json!("ended");
-        body["result"] = json!(if found { "citizens_win" } else { "liar_win" });
-        body["muted_user_ids"] = json!(muted);
-    }
-
-    db.update("game_liar_rooms", &format!("id=eq.{}", room_id), body).await?;
-    get_room(db, room_id).await?.ok_or_else(|| "room not found after vote".to_string())
+pub async fn select_vote(db: &DbClient, user_id: &str, target_user_id: &str) -> Result<Room, String> {
+    let (uid, target) = (user_id.to_string(), target_user_id.to_string());
+    let (room, _, _) = mutate_room(db, |room| Ok((rules::select_vote(room, &uid, &target, get_now_ms())?, ()))).await?;
+    Ok(room)
 }
 
-pub async fn is_muted(db: &DbClient, user_id: &str) -> bool {
-    match get_latest(db).await {
-        Ok(Some(room)) => room.phase == "ended" && room.muted_user_ids.iter().any(|m| m == user_id),
-        _ => false,
-    }
+pub async fn confirm_vote(db: &DbClient, user_id: &str) -> Result<Room, String> {
+    let uid = user_id.to_string();
+    let (room, _, _) = mutate_room(db, |room| Ok((rules::confirm_vote(room, &uid, get_now_ms())?, ()))).await?;
+    Ok(room)
 }
 
-fn parse_messages(rows: &[Value]) -> Vec<LiarMessage> {
-    rows.iter().map(|r| LiarMessage {
+pub async fn list_messages(db: &DbClient, user_id: &str) -> Result<Vec<LiarMessage>, String> {
+    let Some(room) = get_room(db).await? else { return Ok(Vec::new()) };
+    if !rules::can_send_message(&room, user_id) { return Ok(Vec::new()); }
+    let rows = db.select("game_liar_messages", &format!("room_id=eq.{}&order=created_at.asc", ROOM_ID)).await?;
+    Ok(rows.iter().map(|r| LiarMessage {
         id: read_str_field(r, "id"),
         user_id: read_str_field(r, "user_id"),
         text: read_str_field(r, "text"),
         created_at: r["created_at"].as_i64().unwrap_or(0),
-    }).collect()
+    }).collect())
 }
 
-pub async fn list_messages(db: &DbClient, room_id: &str) -> Result<Vec<LiarMessage>, String> {
-    let rows = db.select("game_liar_messages", &format!("room_id=eq.{}&order=created_at.asc", room_id)).await?;
-    Ok(parse_messages(&rows))
-}
-
-pub async fn send_message(db: &DbClient, room_id: &str, user_id: &str, text: &str) -> Result<(), String> {
-    if is_muted(db, user_id).await {
-        return Err("라이어 게임에서 라이어를 찾지 못해 채팅이 제한되었습니다".to_string());
-    }
+pub async fn send_message(db: &DbClient, user_id: &str, text: &str) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() { return Ok(()); }
+    if text.chars().count() > MAX_MESSAGE_CHARS { return Err("메시지가 너무 깁니다".to_string()); }
+    let room = get_room(db).await?.ok_or("방이 없습니다")?;
+    if !rules::can_send_message(&room, user_id) { return Err("지금은 대화할 수 없습니다".to_string()); }
     db.insert("game_liar_messages", json!({
         "id": Uuid::new_v4().to_string(),
-        "room_id": room_id, "user_id": user_id, "text": text,
+        "room_id": ROOM_ID, "user_id": user_id, "text": text,
         "created_at": get_now_ms(),
     })).await
 }
 
-pub async fn ping_room_participants(db: &DbClient, port: u16, room_id: &str, my_id: &str) {
-    let Ok(Some(room)) = get_room(db, room_id).await else { return };
-    let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
-    let mut handles = Vec::new();
-    for row in &rows {
-        let Some(id) = row["id"].as_str() else { continue };
-        if id == my_id || !room.participants.iter().any(|p| p.user_id == id) { continue; }
-        let Some(ip) = row["ip"].as_str() else { continue };
-        let ip = ip.to_string();
-        handles.push(tokio::spawn(async move {
-            let _ = admin::send_game_ping(&ip, port).await;
-        }));
-    }
-    for h in handles { let _ = h.await; }
-}
-
-pub async fn reset(db: &DbClient) -> Result<(), String> {
+pub async fn reset_game(db: &DbClient) -> Result<(), String> {
     const NIL: &str = "00000000-0000-0000-0000-000000000000";
     db.delete("game_liar_messages", &format!("id=neq.{}", NIL)).await?;
     db.delete("game_liar_rooms", &format!("id=neq.{}", NIL)).await?;
     Ok(())
 }
 
-pub async fn ping_all_online_users(db: &DbClient, port: u16, my_id: &str) {
+pub async fn ping_users(db: &DbClient, port: u16, user_ids: &[String], my_id: &str) {
     let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
     let mut handles = Vec::new();
     for row in &rows {
-        if row["id"].as_str() == Some(my_id) { continue; }
+        let Some(id) = row["id"].as_str() else { continue };
+        if id == my_id || !user_ids.iter().any(|u| u == id) { continue; }
         let Some(ip) = row["ip"].as_str() else { continue };
         let ip = ip.to_string();
         handles.push(tokio::spawn(async move {
@@ -359,4 +168,10 @@ pub async fn ping_all_online_users(db: &DbClient, port: u16, my_id: &str) {
         }));
     }
     for h in handles { let _ = h.await; }
+}
+
+pub async fn ping_all_online_users(db: &DbClient, port: u16, my_id: &str) {
+    let Ok(rows) = db.select("users", "select=id,ip&is_online=eq.true").await else { return };
+    let ids: Vec<String> = rows.iter().filter_map(|r| r["id"].as_str().map(String::from)).collect();
+    ping_users(db, port, &ids, my_id).await;
 }
