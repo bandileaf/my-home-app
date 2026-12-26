@@ -33,7 +33,7 @@ export function AdminPage() {
     while (Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 600))
       try {
-        await invoke('admin_fetch_log', { ip })
+        await invoke('fetch_client_log', { ip })
         return true
       } catch { }
     }
@@ -73,12 +73,12 @@ export function AdminPage() {
     const key = ip + '/toggle'
     set_button_state(key, 'loading')
     try {
-      const cmd = currently_disabled ? 'admin_enable' : 'admin_disable'
+      const cmd = currently_disabled ? 'enable_client' : 'disable_client'
       await invoke(cmd, { ip })
       const now_disabled = !currently_disabled
       set_local_disabled(d => ({ ...d, [ip]: now_disabled }))
       set_button_state(key, 'ok')
-      if (now_disabled) void run_client_command_and_wait(ip + '/restart', ip, 'admin_restart')
+      if (now_disabled) void run_client_command_and_wait(ip + '/restart', ip, 'restart_client')
     } catch { set_button_state(key, 'error') }
   }
 
@@ -87,7 +87,7 @@ export function AdminPage() {
     const key = ip + '/log'
     set_button_state(key, 'loading')
     try {
-      const text = await invoke<string>('admin_fetch_log', { ip })
+      const text = await invoke<string>('fetch_client_log', { ip })
       set_log_text(text)
       set_log_from(hostname)
       set_button_state(key, 'ok')
@@ -98,7 +98,7 @@ export function AdminPage() {
     const key = ip + '/settings-get'
     set_button_state(key, 'loading')
     try {
-      const text = await invoke<string>('admin_fetch_settings', { ip })
+      const text = await invoke<string>('fetch_client_settings', { ip })
       try { set_settings_text(JSON.stringify(JSON.parse(text), null, 2)) } catch { set_settings_text(text) }
       set_settings_from(hostname)
       set_settings_ip(ip)
@@ -111,7 +111,7 @@ export function AdminPage() {
     try {
       const parsed = JSON.parse(settings_text)
       set_button_state(key, 'loading')
-      await invoke('admin_send_settings', { ip, body: parsed })
+      await invoke('send_client_settings', { ip, body: parsed })
       set_button_state(key, 'ok')
       set_settings_ip(null)
     } catch { set_button_state(key, 'error') }
@@ -147,11 +147,11 @@ export function AdminPage() {
             <div className="admin-toolbar">
               <span className="admin-found">{clients.length}개 발견</span>
               <button className="admin-btn" disabled={btn['all/restart'] === 'loading'}
-                onClick={() => void Promise.all(clients.map(c => run_client_command_and_wait('all/restart', c.ip, 'admin_restart')))}>
+                onClick={() => void Promise.all(clients.map(c => run_client_command_and_wait('all/restart', c.ip, 'restart_client')))}>
                 <BtnIcon state={btn['all/restart'] ?? 'idle'} idle={<RotateCcw size={14} />} /> 전체 재시작
               </button>
               <button className="admin-btn" disabled={btn['all/update'] === 'loading'}
-                onClick={() => void Promise.all(clients.map(c => run_client_command_and_wait('all/update', c.ip, 'admin_update')))}>
+                onClick={() => void Promise.all(clients.map(c => run_client_command_and_wait('all/update', c.ip, 'update_client')))}>
                 <BtnIcon state={btn['all/update'] ?? 'idle'} idle={<Download size={14} />} /> 전체 업데이트
               </button>
             </div>
@@ -174,11 +174,11 @@ export function AdminPage() {
                     </div>
                     <div className="admin-client-actions">
                       <button className="admin-btn" disabled={btn[c.ip + '/restart'] === 'loading'}
-                        onClick={() => void run_client_command_and_wait(c.ip + '/restart', c.ip, 'admin_restart')}>
+                        onClick={() => void run_client_command_and_wait(c.ip + '/restart', c.ip, 'restart_client')}>
                         <BtnIcon state={btn[c.ip + '/restart'] ?? 'idle'} idle={<RotateCcw size={13} />} /> 재시작
                       </button>
                       <button className="admin-btn" disabled={btn[c.ip + '/update'] === 'loading'}
-                        onClick={() => void run_client_command_and_wait(c.ip + '/update', c.ip, 'admin_update')}>
+                        onClick={() => void run_client_command_and_wait(c.ip + '/update', c.ip, 'update_client')}>
                         <BtnIcon state={btn[c.ip + '/update'] ?? 'idle'} idle={<Download size={13} />} /> 업데이트
                       </button>
                       <button className={`admin-btn ${!is_disabled ? 'admin-btn-stop' : 'admin-btn-ok'}`}

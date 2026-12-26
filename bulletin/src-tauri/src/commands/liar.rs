@@ -14,7 +14,7 @@ pub fn spawn_liar_ping(state: &State<'_, Arc<AppState>>, room_id: String, user_i
 }
 
 #[tauri::command]
-pub async fn liar_get_room(state: State<'_, Arc<AppState>>) -> Result<Option<liar::LiarRoomView>, String> {
+pub async fn get_liar_room(state: State<'_, Arc<AppState>>) -> Result<Option<liar::LiarRoomView>, String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
@@ -22,7 +22,7 @@ pub async fn liar_get_room(state: State<'_, Arc<AppState>>) -> Result<Option<lia
 }
 
 #[tauri::command]
-pub async fn liar_join(state: State<'_, Arc<AppState>>) -> Result<liar::LiarRoomView, String> {
+pub async fn join_liar_room(state: State<'_, Arc<AppState>>) -> Result<liar::LiarRoomView, String> {
     let user_id = state.get_user_id().await?;
     let room = {
         let guard = state.db.lock().await;
@@ -34,7 +34,7 @@ pub async fn liar_join(state: State<'_, Arc<AppState>>) -> Result<liar::LiarRoom
 }
 
 #[tauri::command]
-pub async fn liar_leave(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+pub async fn leave_liar_room(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let room = {
         let guard = state.db.lock().await;
@@ -48,7 +48,7 @@ pub async fn liar_leave(state: State<'_, Arc<AppState>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn liar_toggle_ready(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
+pub async fn toggle_liar_ready(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
     let user_id = state.get_user_id().await?;
     let room = {
         let guard = state.db.lock().await;
@@ -60,7 +60,7 @@ pub async fn liar_toggle_ready(state: State<'_, Arc<AppState>>, room_id: String)
 }
 
 #[tauri::command]
-pub async fn liar_open_voting(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
+pub async fn open_liar_voting(state: State<'_, Arc<AppState>>, room_id: String) -> Result<liar::LiarRoomView, String> {
     let user_id = state.get_user_id().await?;
     let room = {
         let guard = state.db.lock().await;
@@ -72,7 +72,7 @@ pub async fn liar_open_voting(state: State<'_, Arc<AppState>>, room_id: String) 
 }
 
 #[tauri::command]
-pub async fn liar_cast_vote(state: State<'_, Arc<AppState>>, room_id: String, target_user_id: String) -> Result<liar::LiarRoomView, String> {
+pub async fn cast_liar_vote(state: State<'_, Arc<AppState>>, room_id: String, target_user_id: String) -> Result<liar::LiarRoomView, String> {
     let user_id = state.get_user_id().await?;
     let room = {
         let guard = state.db.lock().await;
@@ -84,14 +84,14 @@ pub async fn liar_cast_vote(state: State<'_, Arc<AppState>>, room_id: String, ta
 }
 
 #[tauri::command]
-pub async fn liar_list_messages(state: State<'_, Arc<AppState>>, room_id: String) -> Result<Vec<liar::LiarMessage>, String> {
+pub async fn list_liar_messages(state: State<'_, Arc<AppState>>, room_id: String) -> Result<Vec<liar::LiarMessage>, String> {
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
     liar::list_messages(db, &room_id).await
 }
 
 #[tauri::command]
-pub async fn liar_send_message(state: State<'_, Arc<AppState>>, room_id: String, text: String) -> Result<(), String> {
+pub async fn send_liar_message(state: State<'_, Arc<AppState>>, room_id: String, text: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     {
         let guard = state.db.lock().await;
@@ -103,7 +103,7 @@ pub async fn liar_send_message(state: State<'_, Arc<AppState>>, room_id: String,
 }
 
 #[tauri::command]
-pub async fn liar_reset(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+pub async fn reset_liar_game(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     {
         let guard = state.db.lock().await;

@@ -72,23 +72,23 @@ pub fn set_active_page(state: State<'_, Arc<AppState>>, page: String) {
 }
 
 #[tauri::command]
-pub fn chat_enter(state: State<'_, Arc<AppState>>, app: AppHandle) {
+pub fn refresh_chat_page(state: State<'_, Arc<AppState>>, app: AppHandle) {
     chat::purge_and_refresh_chat(state.inner().clone(), app);
 }
 
 #[tauri::command]
-pub fn get_toast_event(window: tauri::WebviewWindow, pending: State<'_, PendingEvents>) -> Option<notify::ToastEvent> {
+pub fn take_toast_event(window: tauri::WebviewWindow, pending: State<'_, PendingEvents>) -> Option<notify::ToastEvent> {
     pending.0.lock().unwrap().remove(window.label())
 }
 
 #[tauri::command]
-pub fn toast_closed(window: tauri::WebviewWindow, state: State<'_, Arc<AppState>>) {
+pub fn notify_toast_closed(window: tauri::WebviewWindow, state: State<'_, Arc<AppState>>) {
     let label = window.label().to_string();
     state.log(&format!("toast_closed cmd: label={}", label));
     state.notify.window_closed(label);
 }
 
 #[tauri::command]
-pub fn log_msg(msg: String, state: State<'_, Arc<AppState>>) {
+pub fn write_front_log(msg: String, state: State<'_, Arc<AppState>>) {
     state.log(&format!("[front] {}", msg));
 }

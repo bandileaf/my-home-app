@@ -234,14 +234,14 @@ lib.rs
 |--------|------|
 | `list_notices` | 알림 목록 |
 | `create_notice` | 알림 생성 |
-| `create_reply` | 알림 답글 |
-| `cast_vote` | Yes/No 투표 |
+| `create_notice_reply` | 알림 답글 |
+| `cast_notice_vote` | Yes/No 투표 |
 | `update_notice` | 알림 수정 |
 | `delete_notice` | 알림 삭제 |
-| `list_messages` | 채팅 목록 |
-| `send_message` | 메시지 전송 |
-| `delete_message` | 메시지 삭제 |
-| `mark_read` | 읽음 처리 |
+| `list_chat_messages` | 채팅 목록 |
+| `send_chat_message` | 메시지 전송 |
+| `delete_chat_message` | 메시지 삭제 |
+| `mark_messages_read` | 읽음 처리 |
 | `list_schedules` | 일정 목록 |
 | `create_schedule` | 일정 생성 |
 | `delete_schedule` | 일정 삭제 |
@@ -259,13 +259,13 @@ lib.rs
 | `cancel_update` | 업데이트 취소 |
 | `get_pending_toasts` | 대기 중인 toast 이벤트 조회 (toast 창 마운트 시 호출) |
 | `scan_subnet` | 서브넷 스캔 |
-| `admin_fetch_log` | 원격 로그 조회 |
-| `admin_fetch_settings` | 원격 설정 조회 |
-| `admin_send_settings` | 원격 설정 전송 |
-| `admin_restart` | 원격 재시작 |
-| `admin_update` | 원격 업데이트 |
-| `admin_disable` | 원격 정지 |
-| `admin_enable` | 원격 정지 해제 |
+| `fetch_client_log` | 원격 로그 조회 |
+| `fetch_client_settings` | 원격 설정 조회 |
+| `send_client_settings` | 원격 설정 전송 |
+| `restart_client` | 원격 재시작 |
+| `update_client` | 원격 업데이트 |
+| `disable_client` | 원격 정지 |
+| `enable_client` | 원격 정지 해제 |
 
 ---
 

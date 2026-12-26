@@ -4,7 +4,7 @@ use crate::state::AppState;
 use crate::modules::{chat, games};
 
 #[tauri::command]
-pub async fn list_messages(state: State<'_, Arc<AppState>>) -> Result<Vec<chat::ChatMessage>, String> {
+pub async fn list_chat_messages(state: State<'_, Arc<AppState>>) -> Result<Vec<chat::ChatMessage>, String> {
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
     chat::list_messages(db).await
@@ -21,7 +21,7 @@ pub async fn notify_online_users_chat(state: &Arc<AppState>, text: &str) {
 }
 
 #[tauri::command]
-pub async fn send_message(state: State<'_, Arc<AppState>>, text: String) -> Result<(), String> {
+pub async fn send_chat_message(state: State<'_, Arc<AppState>>, text: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     {
         let guard = state.db.lock().await;
@@ -38,7 +38,7 @@ pub async fn send_message(state: State<'_, Arc<AppState>>, text: String) -> Resu
 }
 
 #[tauri::command]
-pub async fn delete_message(state: State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+pub async fn delete_chat_message(state: State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
@@ -46,7 +46,7 @@ pub async fn delete_message(state: State<'_, Arc<AppState>>, id: String) -> Resu
 }
 
 #[tauri::command]
-pub async fn mark_read(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+pub async fn mark_messages_read(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;

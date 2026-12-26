@@ -19,7 +19,7 @@ pub async fn create_notice(state: State<'_, Arc<AppState>>, text: String, kind: 
 }
 
 #[tauri::command]
-pub async fn create_reply(state: State<'_, Arc<AppState>>, notice_id: String, text: String) -> Result<(), String> {
+pub async fn create_notice_reply(state: State<'_, Arc<AppState>>, notice_id: String, text: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;
@@ -27,7 +27,7 @@ pub async fn create_reply(state: State<'_, Arc<AppState>>, notice_id: String, te
 }
 
 #[tauri::command]
-pub async fn cast_vote(state: State<'_, Arc<AppState>>, notice_id: String, vote: String) -> Result<(), String> {
+pub async fn cast_notice_vote(state: State<'_, Arc<AppState>>, notice_id: String, vote: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;

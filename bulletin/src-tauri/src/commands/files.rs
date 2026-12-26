@@ -7,7 +7,7 @@ use crate::modules::{notice, chat, games};
 use crate::core::system::get_now_ms;
 
 #[tauri::command]
-pub async fn chat_share_file(state: State<'_, Arc<AppState>>, path: String) -> Result<(), String> {
+pub async fn share_chat_file(state: State<'_, Arc<AppState>>, path: String) -> Result<(), String> {
     let user_id = state.get_user_id().await?;
     let pb = PathBuf::from(&path);
     let name = pb.file_name().map(|s| s.to_string_lossy().into_owned()).ok_or("invalid path")?;
@@ -44,7 +44,7 @@ pub async fn register_shared_files(state: &AppState, paths: &[String]) -> Result
 }
 
 #[tauri::command]
-pub async fn notice_share_file(state: State<'_, Arc<AppState>>, title: String, paths: Vec<String>) -> Result<notice::Notice, String> {
+pub async fn share_notice_files(state: State<'_, Arc<AppState>>, title: String, paths: Vec<String>) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
     let metas = register_shared_files(&state, &paths).await?;
     let text = notice::encode_file_share(&title, &metas);
@@ -54,7 +54,7 @@ pub async fn notice_share_file(state: State<'_, Arc<AppState>>, title: String, p
 }
 
 #[tauri::command]
-pub async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String, paths: Vec<String>) -> Result<notice::Notice, String> {
+pub async fn add_notice_files(state: State<'_, Arc<AppState>>, notice_id: String, paths: Vec<String>) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
     let (title, mut files) = {
         let guard = state.db.lock().await;
@@ -74,7 +74,7 @@ pub async fn notice_add_files(state: State<'_, Arc<AppState>>, notice_id: String
 }
 
 #[tauri::command]
-pub async fn notice_mark_downloaded(state: State<'_, Arc<AppState>>, notice_id: String, file_id: String) -> Result<notice::Notice, String> {
+pub async fn mark_notice_downloaded(state: State<'_, Arc<AppState>>, notice_id: String, file_id: String) -> Result<notice::Notice, String> {
     let user_id = state.get_user_id().await?;
     let guard = state.db.lock().await;
     let db = guard.as_ref().ok_or("no db")?;

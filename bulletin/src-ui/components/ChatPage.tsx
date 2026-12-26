@@ -69,7 +69,7 @@ export function ChatPage({ session, get_profile, online_users, hook }: ChatPageP
   const my_id = session?.userId
 
   useEffect(() => {
-    invoke('chat_enter').catch(() => {})
+    invoke('refresh_chat_page').catch(() => {})
     const unsub = listen('refresh', async () => {
       await hook.refresh()
       await hook.read()
@@ -81,7 +81,7 @@ export function ChatPage({ session, get_profile, online_users, hook }: ChatPageP
     const unsub = getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type === 'drop') {
         for (const path of event.payload.paths) {
-          invoke('chat_share_file', { path }).catch(hook.report_error)
+          invoke('share_chat_file', { path }).catch(hook.report_error)
         }
       }
     })

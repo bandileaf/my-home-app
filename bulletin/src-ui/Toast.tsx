@@ -20,13 +20,13 @@ type UpdateState = { msg: string; pct: number | null; done: boolean }
 const win = getCurrentWebviewWindow()
 
 function log(msg: string) {
-  invoke('log_msg', { msg: `[${win.label}] ${msg}` }).catch(() => {})
+  invoke('write_front_log', { msg: `[${win.label}] ${msg}` }).catch(() => {})
 }
 
 function close_self(reason: string) {
   log(`close_self called: reason=${reason}`)
   win.hide()
-  invoke('toast_closed').catch(e => { log(`toast_closed error: ${e}`) })
+  invoke('notify_toast_closed').catch(e => { log(`toast_closed error: ${e}`) })
 }
 
 function open_main(page: string) {
@@ -45,7 +45,7 @@ export function ToastApp() {
   useEffect(() => {
     log(`ToastApp mounted, label=${win.label}`)
 
-    invoke<ToastEvent | null>('get_toast_event')
+    invoke<ToastEvent | null>('take_toast_event')
       .then(ev => {
         log(`get_toast_event result: ${ev ? ev.kind : 'null'}`)
         if (!ev) {

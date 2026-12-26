@@ -29,32 +29,32 @@ export function useNotices() {
 
   const share_files = async (title: string, paths: string[]) => {
     try {
-      await invoke('notice_share_file', { title, paths })
+      await invoke('share_notice_files', { title, paths })
       await refresh()
     } catch (e) { report_error(e) }
   }
 
   const add_files = async (noticeId: string, paths: string[]) => {
     try {
-      await invoke('notice_add_files', { noticeId, paths })
+      await invoke('add_notice_files', { noticeId, paths })
       await refresh()
     } catch (e) { report_error(e) }
   }
 
   const mark_downloaded = async (noticeId: string, fileId: string) => {
     try {
-      await invoke('notice_mark_downloaded', { noticeId, fileId })
+      await invoke('mark_notice_downloaded', { noticeId, fileId })
       await refresh()
     } catch (e) { report_error(e) }
   }
 
   const reply = async (noticeId: string, text: string) => {
-    await invoke('create_reply', { noticeId, text })
+    await invoke('create_notice_reply', { noticeId, text })
     await refresh()
   }
 
   const vote = async (noticeId: string, vote: string) => {
-    await invoke('cast_vote', { noticeId, vote })
+    await invoke('cast_notice_vote', { noticeId, vote })
     await refresh()
   }
 
